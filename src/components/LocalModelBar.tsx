@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, Alert, AppState, StyleSheet, Text, TouchableOpacity, View } from "react-native"
-import { useFocusEffect } from "expo-router"
+import { router, useFocusEffect } from "expo-router"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
 import { cyber } from "../theme/cyber"
+import { useTheme, useThemedStyles } from "../theme/useTheme"
 import { useConnections } from "../stores/connections"
 import { getLocalModels, setLocalModel, type LauncherTarget } from "../lib/launcher-api"
 import { modelLabel, waitForLocalModelState, type LocalModel } from "../lib/local-model"
@@ -16,6 +17,9 @@ const REFRESH_MS = 15_000
  */
 export function LocalModelBar() {
   const { t } = useTranslation()
+  const palette = useTheme()
+  const s = useThemedStyles(baseStyles)
+  const [expanded, setExpanded] = useState(false)
   const activeConnection = useConnections((state) => state.activeConnection)
   const serverUrl = activeConnection?.url
   const launcherPort = activeConnection?.launcherPort
@@ -37,6 +41,7 @@ export function LocalModelBar() {
   useEffect(() => {
     setModels(target ? undefined : null)
     setBusy(null)
+    setExpanded(false)
     return () => {
       refreshVersion.current += 1
       active.current?.abort()
@@ -99,17 +104,23 @@ export function LocalModelBar() {
   if (!activeConnection) return null
   return (
     <View style={s.wrap} testID="local-model-bar">
-      <Text style={s.heading}>{t("localModel.title")}</Text>
-      {models === undefined ? <ActivityIndicator color={cyber.cyan} /> : null}
-      {models?.length ? null : models === undefined ? null : <Text style={s.hint}>{t("localModel.unavailable")}</Text>}
-      {models?.map((m) => {
+      <TouchableOpacity onPress={() => setExpanded(v => !v)} style={s.headingRow} accessibilityRole="button" accessibilityState={{expanded}}>
+        <Ionicons name="hardware-chip-outline" size={18} color={palette.muted}/>
+        <Text style={s.heading}>{t("localModel.title")}</Text>
+        {models === undefined ? <ActivityIndicator size="small" color={palette.cyan}/> : <View style={{width:7,height:7,borderRadius:4,backgroundColor:models?.some(m=>m.state==="loaded")?palette.green:palette.muted}}/>}
+        {!!models?.length && <Text style={s.state}>{models.filter(m=>m.state==="loaded").length}/{models.length}</Text>}
+        <Ionicons name={expanded?"chevron-up":"chevron-down"} color={palette.muted} size={16}/>
+      </TouchableOpacity>
+      <TouchableOpacity style={s.phoneShortcut} onPress={()=>router.push("/phone-models")} accessibilityRole="button"><Ionicons name="phone-portrait-outline" color={palette.cyan} size={17}/><Text style={s.buttonText}>{t("workspace.phoneModels")}</Text><Ionicons name="chevron-forward" color={palette.muted} size={16}/></TouchableOpacity>
+      {expanded && !models?.length && models !== undefined ? <Text style={s.hint}>{t("localModel.unavailable")}</Text> : null}
+      {expanded && models?.map((m) => {
         const action = busy?.id === m.id ? busy.action : null
         const state = action === "unload" ? "unloading" : action === "load" ? "loading" : m.state
         const loaded = state === "loaded"
         const working = state === "loading" || state === "unloading"
         return (
           <View key={m.id} style={s.row}>
-            <Ionicons name="hardware-chip-outline" size={16} color={loaded ? cyber.green : cyber.muted} />
+            <Ionicons name="hardware-chip-outline" size={16} color={loaded ? palette.green : palette.muted} />
             <View style={s.text}>
               <Text style={s.name} numberOfLines={1}>
                 {modelLabel(m.id)}
@@ -117,7 +128,7 @@ export function LocalModelBar() {
               <Text accessibilityLiveRegion="polite" style={[s.state, loaded && { color: cyber.green }]}>{t(`localModel.state.${state}`)}</Text>
             </View>
             {working ? (
-              <ActivityIndicator size="small" color={cyber.cyan} />
+              <ActivityIndicator size="small" color={palette.cyan} />
             ) : (
               <TouchableOpacity style={[s.button, loaded && s.unload, busy && s.disabled]} disabled={!!busy} onPress={() => void toggle(m)} testID={`local-model-${loaded ? "unload" : "load"}`}>
                 <Text style={[s.buttonText, loaded && { color: cyber.amber }]}>{t(loaded ? "localModel.unload" : "localModel.load")}</Text>
@@ -130,9 +141,11 @@ export function LocalModelBar() {
   )
 }
 
-const s = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: { marginHorizontal: 16, marginTop: 8, borderRadius: 10, borderWidth: 1, borderColor: cyber.border, backgroundColor: cyber.surface },
-  heading: { color: cyber.text, fontWeight: "600", paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
+  headingRow: {flexDirection:"row",alignItems:"center",paddingHorizontal:12,paddingVertical:10,gap:8},
+  heading: { color: cyber.text, fontWeight: "600", flex:1 },
+  phoneShortcut:{flexDirection:"row",alignItems:"center",gap:8,paddingHorizontal:12,paddingVertical:10,borderTopWidth:1,borderTopColor:cyber.border},
   hint: { color: cyber.muted, fontSize: 12, paddingHorizontal: 12, paddingBottom: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
   text: { flex: 1 },
