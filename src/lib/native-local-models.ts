@@ -17,6 +17,7 @@ interface LocalNative {
  download(repo:string,revision:string,name:string,hash:string,size:number):Promise<string>
  remove(hash:string):Promise<void>
  installed(hash:string):Promise<boolean>
+ inspectModel?(hash:string,size:number):Promise<string>
  generate(hash:string,prompt:string,context:number,threads:number,limit:number,backendMode:number):Promise<Result>
 }
 function engine():LocalNative {
@@ -47,4 +48,13 @@ export async function modelCatalog(url:string):Promise<unknown>{return JSON.pars
 export async function modelReadme(repo:string,revision:string):Promise<string>{
  if(!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/.test(repo)||! /^[a-f0-9]{40}$/i.test(revision))throw Error("Invalid model README source")
  return engine().catalog("https://huggingface.co/"+repo+"/resolve/"+revision+"/README.md")
+}
+
+export type LocalModelState="installed"|"partial"|"missing"|"invalid"|"unknown"
+export async function inspectLocalModel(m:HfFile):Promise<LocalModelState>{
+ if(!validModel(m))return "invalid"
+ const native=engine()
+ if(!native.inspectModel)return await native.installed(m.sha256)?"installed":"unknown"
+ const state=await native.inspectModel(m.sha256,m.bytes)
+ return state==="installed"||state==="partial"||state==="missing"||state==="invalid"?state:"unknown"
 }
