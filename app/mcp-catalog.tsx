@@ -4,7 +4,10 @@ import {router} from "expo-router"
 import * as Clipboard from "expo-clipboard"
 import {useTranslation} from "react-i18next"
 import {useTheme} from "../src/theme/useTheme"
-import {useConnections} from "../src/stores/connections"
+import {useConnections,getConnectionTarget} from "../src/stores/connections"
+import {call} from "../src/lib/acp/api"
+import {privateRemoteUrl} from "../src/lib/remote-proposal"
+import * as Crypto from "expo-crypto"
 import {MCP_PRESETS,searchMcpRegistry,type CatalogEntry} from "../src/lib/mcp-catalog"
 import {httpsEndpoint} from "../src/lib/phone-agent-pure"
 import {explainMcpError} from "../src/lib/mcp-diagnostics"
@@ -33,11 +36,32 @@ export default function McpCatalog(){
   setStatus(tr("Подключён на ПК до перезапуска OpenCode","Connected on PC until OpenCode restarts"))
  })}])
  }
- const copyInstall=()=>void run(async()=>{
+ const commandFor=()=>{
   const endpoint=httpsEndpoint(url)
-  // Strict URL alphabet and identifier keep a copied command safe in both PowerShell and POSIX shells.
   if(!/^[a-zA-Z0-9_-]{1,80}$/.test(name)||!/^[a-zA-Z0-9:/._%~-]+$/.test(endpoint))throw Error("Use a simple HTTPS URL and alphanumeric connector name")
-  await Clipboard.setStringAsync('opencode mcp add '+name+' --global --url "'+endpoint+'"')
+  return 'opencode mcp add '+name+' --global --url "'+endpoint+'"'
+ }
+ const permanentPC=()=>void run(async()=>{
+  if(!connection||!client)throw Error("No PC connection")
+  const id=connection.id,command=commandFor(),target=await getConnectionTarget(id)
+  if(!target||target.tunnel||!target.auth?.password||!privateRemoteUrl(target.serverUrl))throw Error(tr("Требуется защищённое подключение LAN/Tailscale и разрешение удалённого управления на ПК.","Private LAN/Tailscale connection and PC remote-control permission required."))
+  type Grant={enabled:boolean;shell:boolean;until:number;roots:string[]}
+  const grant=await call<Grant>(target,"/remote/status",{},8000)
+  if(!grant.enabled||!grant.shell||!grant.roots.length)throw Error(tr("Включите управление ПК и выполнение команд на компьютере.","Enable remote control and shell access on the PC."))
+  const before=await client.mcp.status()
+  if(Object.prototype.hasOwnProperty.call(before,name))throw Error("HTTP 409: connector already exists; remove or edit it on PC first")
+  const approved=await new Promise<boolean>(resolve=>Alert.alert(tr("Постоянная установка MCP","Permanent MCP installation"),connection.name+"\n"+command+"\n"+tr("Изменит глобальную конфигурацию OpenCode на ПК. Перезапуск может понадобиться.","Changes global OpenCode configuration on the PC. A restart may be needed."),[{text:t("common.cancel"),style:"cancel",onPress:()=>resolve(false)},{text:t("common.ok"),onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)}))
+  if(!approved)return
+  const liveTarget=await getConnectionTarget(id)
+  if(useConnections.getState().activeConnection?.id!==id||JSON.stringify(liveTarget)!==JSON.stringify(target))throw Error("PC connection changed")
+  const live=await call<Grant>(target,"/remote/status",{},8000)
+  if(!live.enabled||!live.shell||live.until!==grant.until||JSON.stringify(live.roots)!==JSON.stringify(grant.roots))throw Error("PC permission changed")
+  const result=await call<{exitCode:number|null;stdout?:string;stderr?:string;timedOut?:boolean;truncated?:boolean}>(target,"/remote/action",{method:"POST",body:JSON.stringify({action:"shell",command,root:0,path:"",id:Crypto.randomUUID()})},45000)
+  if(result.timedOut||result.exitCode!==0)throw Error((result.stderr||result.stdout||"Install failed").slice(0,500))
+  setStatus(tr("Команда завершилась успешно. Проверьте конфигурацию и подключение после перезапуска OpenCode.","Command exited successfully. Verify config and connection after restarting OpenCode."))
+ })
+ const copyInstall=()=>void run(async()=>{
+  await Clipboard.setStringAsync(commandFor())
   setStatus(tr("Команда постоянной установки скопирована. Выполните в терминале ПК с актуальным OpenCode.","Permanent installation command copied. Run in the PC terminal with current OpenCode."))
  })
  const box={backgroundColor:p.surface,borderWidth:1,borderColor:p.border,borderRadius:12,padding:12,gap:8} as const,txt={color:p.text,fontSize:14} as const,hint={color:p.muted,fontSize:13} as const
@@ -47,7 +71,7 @@ export default function McpCatalog(){
  const advice=error?explainMcpError(error,ru,name):null
  return <ScrollView style={{backgroundColor:p.bg,flex:1}} contentContainerStyle={{padding:14,gap:10}} keyboardShouldPersistTaps="handled">
  <View style={box}><Text style={{...txt,fontSize:18,fontWeight:"700"}}>{tr("Каталог MCP","MCP catalog")}</Text><Text style={hint}>{tr("Поиск по официальному MCP Registry. Записи сообщества не означают, что сервер проверен. Автоматически подключаются только HTTPS Streamable HTTP; пакеты и команды не запускаются.","Search official MCP Registry. Community entries are not verified for safety. Only HTTPS Streamable HTTP is connected automatically; packages and commands are not executed.")}</Text>{field(query,setQuery,tr("Поиск: github, filesystem…","Search: github, filesystem…"))}{btn(tr("Найти в реестре","Search registry"),search)}{btn(tr("Добавить вручную","Add manually"),()=>choose({name:"",description:"",source:"curated"}))}</View>
- {selected&&<View style={box}><Text style={txt}>{selected.name||tr("Новый коннектор","New connector")}</Text>{field(name,setName,tr("Имя коннектора","Connector name"))}{field(url,setUrl,"https://…/mcp")}{btn(tr("На телефон","On phone"),installPhone,!name||!url)}{btn(tr("На ПК: ","On PC: ")+(connection?.name||"—"),installPC,!client||!connection||!name||!url)}{btn(tr("Копировать команду постоянной установки на ПК","Copy permanent PC install command"),copyInstall,!name||!url)}<Text style={hint}>{tr("На телефоне — сохранение в защищённом хранилище после подтверждения. На ПК — временная регистрация через OpenCode.","Phone: encrypted storage after confirmation. PC: runtime registration through OpenCode.")}</Text>{btn(t("common.close"),()=>setSelected(null))}</View>}
+ {selected&&<View style={box}><Text style={txt}>{selected.name||tr("Новый коннектор","New connector")}</Text>{field(name,setName,tr("Имя коннектора","Connector name"))}{field(url,setUrl,"https://…/mcp")}{btn(tr("На телефон","On phone"),installPhone,!name||!url)}{btn(tr("На ПК: ","On PC: ")+(connection?.name||"—"),installPC,!client||!connection||!name||!url)}{btn(tr("Установить постоянно на ПК","Install permanently on PC"),permanentPC,!connection?.launcherPort||!name||!url)}{btn(tr("Копировать команду постоянной установки на ПК","Copy permanent PC install command"),copyInstall,!name||!url)}<Text style={hint}>{tr("На телефоне — сохранение в защищённом хранилище после подтверждения. На ПК — временная регистрация через OpenCode.","Phone: encrypted storage after confirmation. PC: runtime registration through OpenCode.")}</Text>{btn(t("common.close"),()=>setSelected(null))}</View>}
  {error&&advice?<View style={box}><Text style={{color:p.red,fontWeight:"700"}}>{advice.code} · {advice.description}</Text><Text selectable style={hint}>{advice.recommendation}</Text><Text selectable style={hint}>{error.slice(0,500)}</Text></View>:null}
  {status?<Text style={{color:p.green}}>{status}</Text>:null}
  {all.map((entry,i)=><View key={entry.name+":"+entry.url+":"+i} style={box}><Text style={{...txt,fontWeight:"600"}}>{entry.name}</Text><Text style={hint}>{entry.description}</Text><Text style={hint}>{entry.source==="registry"?"MCP Registry":"AgentLink"} {entry.version||""} · {entry.url?"HTTPS":tr("Нет поддерживаемого endpoint","No supported endpoint")}</Text>{entry.notes?<Text style={hint}>{entry.notes}</Text>:null}{entry.url?<Text selectable style={hint}>{entry.url}</Text>:null}{btn(tr("Настроить","Configure"),()=>choose(entry),!entry.url)}</View>)}
