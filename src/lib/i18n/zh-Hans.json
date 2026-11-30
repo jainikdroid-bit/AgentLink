@@ -77,6 +77,7 @@
       "notificationsDisabledMessage": "请在设备设置中为 OpenCode 启用通知以接收提醒。"
     },
     "mcp": {
+      "catalog": "MCP 目录",
       "description": "智能体在电脑上可使用的工具：邮件、浏览器、手机等。可在此开启或关闭。",
       "empty": "此服务器没有报告任何连接器。",
       "refresh": "刷新",
@@ -659,6 +660,8 @@
     "failedMessage": "无法准备分享的内容，请重试。"
   },
   "phone": {
+    "agentTitle": "手机智能体",
+    "agentTermuxHelp": "手机智能体无需电脑即可使用 Termux。仅在电脑上运行的智能体需要电脑桥接。",
     "section": "AI 代理的手机功能",
     "master": "允许代理使用我的手机",
     "masterHint": "仅在应用打开时有效。下列功能默认全部关闭。",
@@ -939,6 +942,14 @@
     "failed": "无法更改模型"
   },
   "workspace": {
+    "exitReceiveConfirm": "使用此已批准的出口节点访问 Hugging Face 目录和传输模型？如果节点不可用，请求将失败，而不会直接连接互联网。",
+    "exitShareConfirm": "允许已批准的 tailnet 设备通过本手机访问互联网，最长一小时？需要管理员批准、tailnet 连接和运行中的 AgentLink。可能消耗移动数据和电量。",
+    "exitStop": "停止共享或接收",
+    "exitShare": "共享手机网络一小时",
+    "exitOff": "互联网共享已关闭",
+    "exitReceiving": "已选择模型下载出口节点",
+    "exitSharing": "已发布出口节点（需要管理员批准）",
+    "exitRefresh": "刷新互联网共享",
     "remoteInspect": "Inspect accessible window controls",
     "remotePrivate": "Select a paired private LAN or Tailscale IPv4 address; public tunnels are not supported.",
     "remotePermissionChanged": "Permissions changed; refresh computer status.",
