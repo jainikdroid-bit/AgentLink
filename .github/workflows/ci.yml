@@ -83,10 +83,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Build offline editor and companion assets
+      - name: Build offline editor and all avatar assets
         run: |
           npm run build:editor
-          node scripts/build-companions3d.mjs
+          node scripts/build-cheri3d.mjs
+          test -s android/app/src/main/assets/cheri3d/index.html
       - name: Assemble Android APK with freshly built native bridge
         working-directory: android
         run: bash ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
