@@ -12,3 +12,15 @@ export function modelFiles(repo:string,raw:unknown):HfFile[]{
  if(r.private||r.gated||!Array.isArray(r.siblings))return []
  return r.siblings.filter(f=>f&&typeof f==="object").map(f=>({repo,revision:r.sha||"",file:f.rfilename||"",bytes:f.lfs?.size??f.size??0,sha256:f.lfs?.sha256||""})).filter(validModel).sort((a,b)=>a.bytes-b.bytes)
 }
+
+export function localModelKey(model:HfFile):string{return model.sha256.toLowerCase()}
+export function restoreModelLibrary(raw:unknown):HfFile[]{
+ if(!Array.isArray(raw))return []
+ const seen=new Set<string>()
+ return raw.filter(validModel).filter(m=>{const key=localModelKey(m);if(seen.has(key))return false;seen.add(key);return true})
+}
+export function searchLocalModels(models:HfFile[],query:string,lastHash:string|null):HfFile[]{
+ const normalize=(s:string)=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()
+ const terms=normalize(query).split(/\s+/).filter(Boolean)
+ return models.filter(m=>{const value=normalize(m.repo+" "+m.file+" "+m.sha256);return terms.every(term=>value.includes(term))}).sort((a,b)=>Number(localModelKey(b)===lastHash)-Number(localModelKey(a)===lastHash))
+}
