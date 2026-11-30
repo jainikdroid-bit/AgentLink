@@ -600,6 +600,7 @@ export default function SessionsScreen() {
             <Mascot state="offline" size={120} />
           </TouchableOpacity>
         )}
+        <TouchableOpacity style={[styles.addButton,isDark&&styles.addButtonDark,{marginBottom:10}]} onPress={()=>router.push("/phone-agent")}><Text style={[styles.addButtonText,isDark&&styles.addButtonTextDark]}>{t("phone.agentTitle",{defaultValue:"Phone agent"})}</Text></TouchableOpacity>
         <Text style={[styles.emptyTitle, isDark && styles.textDark]}>{t("sessionsList.empty.noConnectionTitle")}</Text>
         <Text style={[styles.emptySubtitle, isDark && styles.metaDark]}>
           {t("sessionsList.empty.noConnectionSubtitle")}
@@ -739,6 +740,7 @@ export default function SessionsScreen() {
       ) : null}
 
       <UpdateBanner isDark={isDark} />
+      <TouchableOpacity style={{marginHorizontal:16,marginTop:8,padding:12,borderRadius:12,backgroundColor:palette.surface,borderWidth:1,borderColor:palette.border,flexDirection:"row",alignItems:"center",gap:8}} onPress={()=>router.push("/phone-agent")}><Ionicons name="phone-portrait-outline" size={18} color={palette.cyan}/><Text style={{flex:1,color:palette.text}}>{t("phone.agentTitle",{defaultValue:"Phone agent"})}</Text><Ionicons name="chevron-forward" size={16} color={palette.muted}/></TouchableOpacity>
       <LocalModelBar />
 
       {selection.active ? (
