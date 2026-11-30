@@ -29,6 +29,7 @@ import type BottomSheet from "@gorhom/bottom-sheet"
 import type { Session, Project } from "../../src/lib/sdk"
 import { DirectorySwitcher, DirectoryBrowserSheet } from "../../src/components/chat"
 import { groupByDirectory } from "../../src/lib/session-grouping"
+import { displaySessionTitle, sessionModelSearchText, isDefaultSessionTitle, type SessionPresentation } from "../../src/lib/session-presentation"
 import { UpdateBanner } from "../../src/components/UpdateBanner"
 import { nameOf } from "../../src/lib/path-utils"
 import { SETUP_GUIDE_URL } from "../../src/lib/links"
@@ -59,6 +60,7 @@ function formatTime(timestamp: number, t: (key: string, opts?: Record<string, un
 
 function SessionItem({
   session,
+  presentation,
   isDark,
   pinned,
   selecting,
@@ -67,6 +69,7 @@ function SessionItem({
   onEnterSelect,
 }: {
   session: Session
+  presentation?: SessionPresentation
   pinned: boolean
   isDark: boolean
   selecting: boolean
@@ -95,7 +98,9 @@ function SessionItem({
   }
 
   // Extract short directory name from session
-  const shortDir = session.directory ? session.directory.split("/").filter(Boolean).pop() : null
+  const shortDir = session.directory ? nameOf(session.directory) : null
+  const model = presentation?.model
+  const modelLabel = model ? [model.modelID, model.providerID].filter(Boolean).join(" · ") : t("sessionsList.modelUnknown", { defaultValue: "Model unknown" })
 
   return (
     <TouchableOpacity
@@ -117,8 +122,15 @@ function SessionItem({
       <View style={styles.sessionContent}>
         <View style={styles.sessionHeader}>
           {pinned ? <Ionicons name="pin" size={13} color={palette.cyan} style={{ marginRight: 6 }} /> : null}
-          <Text style={[styles.sessionTitle, isDark && styles.textDark]} numberOfLines={1}>
-            {session.title || t("sessionsList.untitledSession")}
+          <Text style={[styles.sessionTitle, isDark && styles.textDark]} numberOfLines={2}>
+            {displaySessionTitle(session.title, presentation, t("sessionsList.untitledSession"))}
+          </Text>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 5 }}>
+          <Ionicons name="hardware-chip-outline" size={14} color={model ? palette.cyan : palette.muted} />
+          <Text style={{ flex: 1, color: model ? palette.cyan : palette.muted, fontSize: 12 }} numberOfLines={2}>
+            {model ? (presentation?.requestedOnly ? t("sessionsList.modelRequested", { defaultValue: "Requested: {{model}}", model: modelLabel }) : modelLabel) : modelLabel}
+            {!!presentation?.otherModels.length && " · " + t("sessionsList.otherModels", { defaultValue: "+{{count}} other models", count: presentation.otherModels.length })}
           </Text>
         </View>
         <View style={styles.sessionMetaRow}>
@@ -215,7 +227,7 @@ export default function SessionsScreen() {
   const creatingInFlight = useRef(false)
   const [serverProjects, setServerProjects] = useState<Project[]>([])
 
-  const { sessions, isLoading, error, loadSessions, createSession, deleteSession } = useSessions()
+  const { sessions, sessionPresentation, presentationConnection, isLoading, error, loadSessions, createSession, deleteSession } = useSessions()
   const {
     activeConnection,
     client,
@@ -266,10 +278,16 @@ export default function SessionsScreen() {
     })
   }, [])
 
+  const presentationFor = useCallback((s: Session) => {
+    if (presentationConnection !== activeConnection?.id) return undefined
+    const entry = sessionPresentation[s.id]
+    return entry?.updated === s.time.updated ? entry : undefined
+  }, [sessionPresentation, presentationConnection, activeConnection?.id])
+
   // Flatten sessions into header+item rows. Skip headers entirely when
   // everything lives in one directory — a lone header adds noise, not clarity.
   const rows = useMemo<ListRow[]>(() => {
-    const matching = filterSessions(sessions, query)
+    const matching = filterSessions(sessions, query, s => `${displaySessionTitle(s.title, presentationFor(s), "")} ${sessionModelSearchText(presentationFor(s))}`)
     const { pinned, rest } = splitPinned(matching, pinnedIds)
     const out: ListRow[] = []
     if (pinned.length > 0) {
@@ -295,7 +313,7 @@ export default function SessionsScreen() {
       }
     }
     return out
-  }, [sessions, collapsedDirs, query, pinnedIds])
+  }, [sessions, collapsedDirs, query, pinnedIds, presentationFor])
 
   // Fetch server-known projects when the new session modal opens
 
@@ -339,9 +357,9 @@ export default function SessionsScreen() {
   }, [loadSessions, refreshProject])
 
   const handleRename = useCallback((session: Session) => {
-    setRenameText(session.title || "")
+    setRenameText(isDefaultSessionTitle(session.title) ? presentationFor(session)?.title || "" : session.title)
     setRenaming(session)
-  }, [])
+  }, [presentationFor])
 
   const submitRename = useCallback(async () => {
     const title = renameText.trim()
@@ -795,6 +813,7 @@ export default function SessionsScreen() {
           ) : (
             <SessionItem
               session={row.session}
+              presentation={presentationFor(row.session)}
               isDark={isDark}
               pinned={pinnedIds.includes(row.session.id)}
               selecting={selection.active}
@@ -1293,6 +1312,7 @@ const baseStyles = StyleSheet.create({
     marginBottom: 2,
   },
   sessionTitle: {
+    flex: 1,
     fontSize: 16,
     fontWeight: "500",
     color: "#07080c",
