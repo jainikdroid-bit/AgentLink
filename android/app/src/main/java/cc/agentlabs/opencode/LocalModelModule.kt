@@ -269,6 +269,22 @@ class LocalModelModule(private val ctx: ReactApplicationContext) : ReactContextB
         for (f in listOf(file(hash), part(hash))) if (f.exists()) check(f.delete()) { "Could not delete model" }
         null
     }
+    // Cheap inventory check, not a full SHA-256 verification (performed before generation).
+    @ReactMethod fun inspectModel(hash: String, size: Double, promise: Promise) {
+        try {
+            require(size.isFinite() && size > 0 && size == size.toLong().toDouble()) { "Invalid model size" }
+            val model = file(hash)
+            val temp = part(hash)
+            val state = when {
+                model.isFile && model.length() == size.toLong() && isGguf(model) -> "installed"
+                model.exists() -> "invalid"
+                temp.isFile && temp.length() in 1L..size.toLong() -> "partial"
+                temp.exists() -> "invalid"
+                else -> "missing"
+            }
+            promise.resolve(state)
+        } catch (e: Exception) { promise.reject("model_inventory", e) }
+    }
     @ReactMethod fun installed(hash: String, promise: Promise) {
         try { promise.resolve(file(hash).isFile) } catch (e: Exception) { promise.reject("invalid_model", e) }
     }
