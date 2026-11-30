@@ -33,7 +33,7 @@ export default function McpCatalog(){
  })}])
  }
  const box={backgroundColor:p.surface,borderWidth:1,borderColor:p.border,borderRadius:12,padding:12,gap:8} as const,txt={color:p.text,fontSize:14} as const,hint={color:p.muted,fontSize:13} as const
- const btn=(label:string,fn:()=>void,disabled=false)=><TouchableOpacity disabled={busy||disabled} onPress={fn} style={{padding:11,borderWidth:1,borderColor:p.border,borderRadius:9,opacity:busy||disabled?.5:1}}><Text style={{color:p.cyan,fontWeight:"600"}}>{label}</Text></TouchableOpacity>
+ const btn=(label:string,fn:()=>void,disabled=false)=><TouchableOpacity disabled={busy||disabled} onPress={fn} style={{padding:11,borderWidth:1,borderColor:p.border,borderRadius:9,opacity:busy||disabled?0.5:1}}><Text style={{color:p.cyan,fontWeight:"600"}}>{label}</Text></TouchableOpacity>
  const field=(value:string,onChangeText:(v:string)=>void,placeholder:string)=><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={p.muted} editable={!busy} maxLength={2048} autoCapitalize="none" autoCorrect={false} style={{backgroundColor:p.surface2,color:p.text,borderColor:p.border,borderWidth:1,borderRadius:8,padding:11}}/>
  const all=[...MCP_PRESETS.filter(x=>(x.name+" "+x.description).toLowerCase().includes(query.toLowerCase().trim())),...entries]
  const advice=error?explainMcpError(error,ru,name):null
