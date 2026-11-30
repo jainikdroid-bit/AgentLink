@@ -1,5 +1,5 @@
 import { useTheme, useThemedStyles } from "../../theme/useTheme"
-import { useState, useCallback, useMemo, useRef } from "react"
+import { useState, useCallback, useMemo } from "react"
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import BottomSheet, { BottomSheetBackdrop, BottomSheetSectionList, BottomSheetTextInput } from "@gorhom/bottom-sheet"
@@ -38,18 +38,15 @@ export function ModelPicker({ providers, selected, isDark, onSelect, sheetRef }:
 
   const sections = useMemo(() => {
     const list = Array.isArray(providers) ? providers : []
-    const q = search.toLowerCase()
+    const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean)
     const result = list
       .filter((p) => matchesSource(p, source))
       .map((p) => {
         const models = (p.models || [])
-          .filter(
-            (m) =>
-              !q ||
-              m.id.toLowerCase().includes(q) ||
-              m.name.toLowerCase().includes(q) ||
-              p.name.toLowerCase().includes(q),
-          )
+          .filter(m => {
+            const haystack = [m.id, m.name, p.id, p.name].filter(Boolean).join(" ").toLowerCase()
+            return words.every(word => haystack.includes(word))
+          })
           .map((m) => ({
             providerID: p.id,
             providerName: p.name || p.id,
@@ -91,7 +88,7 @@ export function ModelPicker({ providers, selected, isDark, onSelect, sheetRef }:
     <BottomSheet
       ref={sheetRef}
       index={-1}
-      snapPoints={["50%", "80%"]}
+      snapPoints={["65%", "90%"]}
       // See DirectoryBrowserSheet.tsx for why this is required alongside
       // static snapPoints (issue #104): without it the sheet can never open.
       enableDynamicSizing={false}
@@ -116,16 +113,20 @@ export function ModelPicker({ providers, selected, isDark, onSelect, sheetRef }:
               key={key}
               style={[s.sourceChip, isDark && s.sourceChipDark, source === key && s.sourceChipActive]}
               onPress={() => setSource(key)}
+              accessibilityRole="button"
+              accessibilityState={{selected:source===key}}
               testID={`model-source-${key}`}
             >
-              <Text style={[s.sourceText, isDark && s.textWhite, source === key && s.sourceTextActive]}>
+              <Text style={[s.sourceText, isDark && s.textWhite, source === key && [s.sourceTextActive,{color:palette.bg}]]}>
                 {t(`chat.modelPicker.source.${key}`)} · {counts[key]}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
+        <View style={[s.searchRow,{backgroundColor:palette.surface2,borderColor:palette.border}]}>
+        <Ionicons name="search-outline" size={19} color={palette.muted}/>
         <BottomSheetTextInput
-          style={[s.search, isDark && s.searchDark]}
+          style={[s.searchInput,{color:palette.text}]}
           placeholder={t("chat.modelPicker.searchPlaceholder")}
           placeholderTextColor={isDark ? palette.muted : palette.muted}
           value={search}
@@ -133,6 +134,9 @@ export function ModelPicker({ providers, selected, isDark, onSelect, sheetRef }:
           autoCorrect={false}
           autoCapitalize="none"
         />
+        {search.length>0&&<TouchableOpacity onPress={()=>setSearch("")} accessibilityLabel={t("common.cancel")} hitSlop={8}><Ionicons name="close-circle" size={20} color={palette.muted}/></TouchableOpacity>}
+        <Text style={{color:palette.muted,fontSize:12}}>{sections.reduce((n,s)=>n+s.data.length,0)}</Text>
+        </View>
       </View>
       <BottomSheetSectionList
         sections={sections}
@@ -154,10 +158,12 @@ export function ModelPicker({ providers, selected, isDark, onSelect, sheetRef }:
             <TouchableOpacity
               style={[s.row, isDark && s.rowDark, active && (isDark ? s.rowSelectedDark : s.rowSelected)]}
               onPress={() => handleSelect(item.providerID, item.modelID)}
+              accessibilityRole="radio"
+              accessibilityState={{selected:active}}
               testID={`model-option-${item.providerID}-${item.modelID}`}
             >
               <View style={s.rowText}>
-                <Text style={[s.rowName, isDark && s.textWhite]} numberOfLines={1}>
+                <Text style={[s.rowName, isDark && s.textWhite]} numberOfLines={2}>
                   {item.modelName || item.modelID}
                 </Text>
                 <Text style={[s.rowProvider, isDark && s.metaDark]}>{item.providerName || item.providerID}</Text>
@@ -199,7 +205,9 @@ const baseStyles = StyleSheet.create({
   },
   localBadge: { flexDirection: "row", alignItems: "center", gap: 3 },
   localBadgeText: { fontSize: 11, fontWeight: "600", color: "#16a34a" },
-  sourceRow: { flexDirection: "row", gap: 8 },
+  sourceRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  searchRow: {flexDirection:"row",alignItems:"center",gap:8,paddingHorizontal:12,borderRadius:12,borderWidth:1},
+  searchInput: {flex:1,minHeight:46,fontSize:15,paddingVertical:8},
   sourceChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
