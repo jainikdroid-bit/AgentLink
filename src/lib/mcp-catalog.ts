@@ -1,7 +1,8 @@
 import {fetch as expoFetch} from "expo/fetch"
 import {httpsEndpoint} from "./phone-agent-pure"
-export type CatalogEntry={name:string;description:string;url?:string;version?:string;source:"curated"|"registry";notes?:string}
+export type CatalogEntry={name:string;description:string;url?:string;version?:string;source:"curated"|"registry";notes?:string;localPackage?:"filesystem"}
 export const MCP_PRESETS:CatalogEntry[]=[
+ {name:"Filesystem",description:"File tools in an explicitly selected workspace",version:"2.4.0",source:"curated",localPackage:"filesystem",notes:"npm · Node.js 24+ · stdio"},
  {name:"GitHub",description:"Repositories, issues and pull requests",url:"https://api.githubcopilot.com/mcp/readonly",source:"curated",notes:"Read-only · PAT/OAuth"},
  {name:"Context7",description:"Current library documentation",url:"https://mcp.context7.com/mcp",source:"curated",notes:"May require API key"},
 ]
