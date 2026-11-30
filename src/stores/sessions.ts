@@ -9,6 +9,7 @@ import { classifyFailure, failureMessageKey } from "../lib/failure-kind"
 import { extractPromptFromParts, type PromptFromParts } from "../lib/prompt-from-parts"
 import { mergeIncomingMessage } from "../lib/message-merge"
 import { isColdSessionLoad, isLiveEventForSession } from "../lib/session-load-reconcile"
+import { summarizeSession, type SessionPresentation } from "../lib/session-presentation"
 
 // Helper to convert API response to our internal format
 function parseMessages(response: MessageWithParts[]): { messages: Message[]; parts: Record<string, Part[]> } {
@@ -35,6 +36,8 @@ function pageSize(): number {
 
 interface SessionsState {
   sessions: Session[]
+  sessionPresentation: Record<string, SessionPresentation>
+  presentationConnection: string | null
   currentSession: Session | null
   messages: Message[]
   parts: Record<string, Part[]>
@@ -84,6 +87,7 @@ export const abortedSessions = new Set<string>()
 // overwrite the messages/currentSession of a newer selection. Each call takes
 // the next value and only commits its result if still the latest.
 let selectSeq = 0
+let listSeq = 0
 
 // Get the right client for a session's directory
 function clientFor(directory?: string): Client | null {
@@ -96,6 +100,8 @@ function clientFor(directory?: string): Client | null {
 
 export const useSessions = create<SessionsState>((set, get) => ({
   sessions: [],
+  sessionPresentation: {},
+  presentationConnection: null,
   currentSession: null,
   messages: [],
   parts: {},
@@ -107,6 +113,10 @@ export const useSessions = create<SessionsState>((set, get) => ({
 
   loadSessions: async () => {
     const connState = useConnections.getState()
+    const connectionID = connState.activeConnection?.id ?? null
+    const seq = ++listSeq
+    const current = () => seq === listSeq && (useConnections.getState().activeConnection?.id ?? null) === connectionID
+    if (get().presentationConnection !== connectionID) set({ sessionPresentation: {}, presentationConnection: connectionID, sessions: [] })
     // Use a directory-less client so the server returns sessions from ALL projects,
     // not just the one matching the active connection's directory header.
     const client = connState.clientForDirectory(undefined) || connState.client
@@ -120,9 +130,30 @@ export const useSessions = create<SessionsState>((set, get) => ({
       // A directory-less list includes sessions across projects. Each row carries
       // its own directory into the session route so subsequent operations stay scoped.
       const sessions = await client.session.list({ roots: true, limit: 50 })
-      set({ sessions, isLoading: false })
+      if (!current()) return
+      const cache = get().sessionPresentation
+      const retained = Object.fromEntries(sessions.filter(s => cache[s.id]).map(s => [s.id, cache[s.id]]))
+      set({ sessions, sessionPresentation: retained, isLoading: false })
+      // Do not block list rendering or download entire conversations. Two workers,
+      // at most 12 recent messages per changed session; reuse unchanged metadata.
+      const pending = sessions.filter(s => retained[s.id]?.updated !== s.time.updated)
+      let next = 0
+      const worker = async () => {
+        while (current() && next < pending.length) {
+          const s = pending[next++]
+          try {
+            const scoped = s.directory ? connState.clientForDirectory(s.directory) : client
+            if (!scoped) continue
+            const history = await scoped.session.messages(s.id, { limit: 12 })
+            if (!current()) return
+            const summary = summarizeSession(s, history, retained[s.id])
+            set(state => ({ sessionPresentation: { ...state.sessionPresentation, [s.id]: summary } }))
+          } catch { /* Leave unavailable metadata unknown; retry on next refresh. */ }
+        }
+      }
+      void Promise.all([worker(), worker()])
     } catch (error) {
-      set({ error: failureText(error, "load"), isLoading: false })
+      if (current()) set({ error: failureText(error, "load"), isLoading: false })
     }
   },
 
@@ -252,6 +283,7 @@ export const useSessions = create<SessionsState>((set, get) => ({
       await client.session.delete(sessionID)
       set((state) => ({
         sessions: state.sessions.filter((s) => s.id !== sessionID),
+        sessionPresentation: Object.fromEntries(Object.entries(state.sessionPresentation).filter(([id]) => id !== sessionID)),
         currentSession: state.currentSession?.id === sessionID ? null : state.currentSession,
         messages: state.currentSession?.id === sessionID ? [] : state.messages,
         parts: state.currentSession?.id === sessionID ? {} : state.parts,
