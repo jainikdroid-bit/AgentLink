@@ -77,6 +77,7 @@
       "notificationsDisabledMessage": "Activa las notificaciones de OpenCode en los ajustes de tu dispositivo para recibir alertas."
     },
     "mcp": {
+      "catalog": "Catálogo MCP",
       "description": "Herramientas que tu agente puede usar en la computadora: correo, navegador, teléfono y más. Actívalas o desactívalas aquí.",
       "empty": "Este servidor no reporta conectores.",
       "refresh": "Actualizar",
@@ -659,6 +660,8 @@
     "failedMessage": "No se pudo preparar el contenido compartido. Inténtalo de nuevo."
   },
   "phone": {
+    "agentTitle": "Agente en el teléfono",
+    "agentTermuxHelp": "El agente del teléfono puede usar Termux sin PC. El puente solo es necesario para agentes que se ejecutan en el PC.",
     "section": "Herramientas de teléfono para el agente de IA",
     "master": "Permitir que el agente use mi teléfono",
     "masterHint": "Funciona mientras esta app está abierta. Todo lo de abajo comienza desactivado.",
@@ -939,6 +942,14 @@
     "failed": "No se pudo cambiar el modelo"
   },
   "workspace": {
+    "exitReceiveConfirm": "¿Usar este nodo de salida aprobado para el catálogo de Hugging Face y las transferencias de modelos? Si deja de estar disponible, la solicitud falla en lugar de usar Internet directamente.",
+    "exitShareConfirm": "¿Permitir que los dispositivos autorizados de la red tailnet usen Internet a través de este teléfono durante una hora? Requiere aprobación del administrador, conexión a la tailnet y AgentLink en ejecución. Puede consumir datos móviles y batería.",
+    "exitStop": "Detener compartir / recibir",
+    "exitShare": "Compartir Internet del teléfono durante una hora",
+    "exitOff": "Internet compartido desactivado",
+    "exitReceiving": "Nodo de salida seleccionado para descargar modelos",
+    "exitSharing": "Nodo de salida anunciado (requiere aprobación)",
+    "exitRefresh": "Actualizar Internet compartido",
     "remoteInspect": "Inspect accessible window controls",
     "remotePrivate": "Select a paired private LAN or Tailscale IPv4 address; public tunnels are not supported.",
     "remotePermissionChanged": "Permissions changed; refresh computer status.",
