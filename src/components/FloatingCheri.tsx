@@ -22,7 +22,7 @@ export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "
   const source = character === "cheri" ? SOURCE : COMPANION_SOURCES[character]
   const pathname = usePathname()
   // Keep the companion out of full-screen tools and model selection controls.
-  const toolScreen = ["/phone-models", "/files", "/terminal", "/remote-control", "/scan", "/pair-code"].some(route => pathname === route || pathname.startsWith(route + "/"))
+  const toolScreen = ["/phone-models", "/phone-agent", "/mcp-catalog", "/mcp-oauth", "/termux-setup", "/files", "/terminal", "/remote-control", "/scan", "/pair-code"].some(route => pathname === route || pathname.startsWith(route + "/"))
   const avatar = useSettings((s) => s.avatar)
   const setAvatar = useSettings((s) => s.setAvatar)
   const activity = useAvatar((s) => s.activity)
