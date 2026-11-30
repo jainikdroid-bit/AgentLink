@@ -4,11 +4,11 @@ import type { Session } from "./sdk"
 export const PINNED_KEY = "oc_pinned_sessions"
 
 /** Sessions whose title, folder or id contain every word of the query (case-insensitive). Empty query keeps all. */
-export function filterSessions<T extends Pick<Session, "id" | "title" | "directory">>(sessions: T[], query: string): T[] {
+export function filterSessions<T extends Pick<Session, "id" | "title" | "directory">>(sessions: T[], query: string, extraSearch?: (session: T) => string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return sessions
   return sessions.filter((s) => {
-    const hay = `${s.title ?? ""} ${s.directory ?? ""} ${s.id}`.toLowerCase()
+    const hay = `${s.title ?? ""} ${s.directory ?? ""} ${s.id} ${extraSearch?.(s) ?? ""}`.toLowerCase()
     return words.every((w) => hay.includes(w))
   })
 }
