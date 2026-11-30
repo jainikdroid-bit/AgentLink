@@ -30,6 +30,7 @@ interface Settings {
 
 export interface AvatarSettings {
   enabled: boolean
+  wander: boolean
   opacity: number
   size: AvatarSize
   /** Width in dp after a pinch; null = the size preset. */
@@ -43,12 +44,12 @@ const DEFAULTS: Settings = {
   notifications: { ...defaultPreferences },
   locale: "system",
   mascot: DEFAULT_MASCOT,
-  theme: "cyber",
+  theme: "graphite",
   avatarCharacter: "cheri",
   showThinking: true,
   showActions: false,
   replyInMyLanguage: true,
-  avatar: { enabled: true, opacity: 0.75, size: "m", width: null, pos: null },
+  avatar: { enabled: true, wander: true, opacity: 0.65, size: "s", width: null, pos: null },
 }
 
 interface SettingsState extends Settings {
