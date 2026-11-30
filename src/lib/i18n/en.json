@@ -89,6 +89,7 @@
       }
     },
     "appearance": {
+      "graphite": "Graphite",
       "title": "Appearance",
       "character3d": "3D floating character",
       "cyber": "Cyber",
@@ -311,6 +312,9 @@
     }
   },
   "sessionsList": {
+    "modelUnknown": "Model unknown",
+    "modelRequested": "Requested: {{model}}",
+    "otherModels": "+{{count}} other models",
     "untitledSession": "Untitled Session",
     "time": {
       "justNow": "Just now",
@@ -845,6 +849,7 @@
     }
   },
   "avatar": {
+    "wander": "Walk around the screen",
     "show": "Show 3D Cheri",
     "showHint": "She floats over the app and reacts to the agent. Drag her with one finger, pinch with two to resize, hold for this menu.",
     "opacity": "Transparency",
