@@ -77,6 +77,7 @@
       "notificationsDisabledMessage": "Activez les notifications pour OpenCode dans les paramètres de votre appareil pour recevoir des alertes."
     },
     "mcp": {
+      "catalog": "Catalogue MCP",
       "description": "Outils que votre agent peut utiliser sur l'ordinateur : messagerie, navigateur, téléphone et plus. Activez-les ou désactivez-les ici.",
       "empty": "Ce serveur ne signale aucun connecteur.",
       "refresh": "Actualiser",
@@ -659,6 +660,8 @@
     "failedMessage": "Impossible de préparer le contenu partagé. Réessayez."
   },
   "phone": {
+    "agentTitle": "Agent sur le téléphone",
+    "agentTermuxHelp": "L’agent du téléphone peut utiliser Termux sans PC. Le pont est nécessaire uniquement pour les agents exécutés sur le PC.",
     "section": "Outils téléphone pour l'agent IA",
     "master": "Permettre à l'agent d'utiliser mon téléphone",
     "masterHint": "Fonctionne tant que cette application est ouverte. Tout le reste est désactivé.",
@@ -939,6 +942,14 @@
     "failed": "Impossible de modifier le modèle"
   },
   "workspace": {
+    "exitReceiveConfirm": "Utiliser ce nœud de sortie approuvé pour le catalogue Hugging Face et les transferts de modèles ? S’il devient indisponible, la requête échoue sans connexion directe à Internet.",
+    "exitShareConfirm": "Autoriser les appareils tailnet approuvés à accéder à Internet via ce téléphone pendant une heure ? Nécessite l’approbation administrateur, une connexion tailnet et AgentLink actif. Peut consommer des données mobiles et la batterie.",
+    "exitStop": "Arrêter le partage / la réception",
+    "exitShare": "Partager Internet du téléphone pendant une heure",
+    "exitOff": "Partage Internet désactivé",
+    "exitReceiving": "Nœud de sortie sélectionné pour les modèles",
+    "exitSharing": "Nœud de sortie annoncé (approbation requise)",
+    "exitRefresh": "Actualiser le partage Internet",
     "remoteInspect": "Inspect accessible window controls",
     "remotePrivate": "Select a paired private LAN or Tailscale IPv4 address; public tunnels are not supported.",
     "remotePermissionChanged": "Permissions changed; refresh computer status.",
