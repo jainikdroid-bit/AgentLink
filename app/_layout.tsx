@@ -206,6 +206,7 @@ function RootLayout() {
               <Stack.Screen name="team-control" options={{ title: t("workspace.teamControl") }} />
               <Stack.Screen name="remote-control" options={{ title: t("workspace.remoteControl") }} />
               <Stack.Screen name="phone-models" options={{ title: t("workspace.phoneModels") }} />
+              <Stack.Screen name="mcp-oauth" options={{title:"MCP · OAuth"}} />
               <Stack.Screen name="mcp-catalog" options={{ title: t("settings.mcp.catalog",{defaultValue:"MCP catalog"}) }} />
               <Stack.Screen name="phone-agent" options={{ title: t("phone.agentTitle", {defaultValue: "Phone agent"}) }} />
               <Stack.Screen name="agent-chat" options={{ title: "" }} />
