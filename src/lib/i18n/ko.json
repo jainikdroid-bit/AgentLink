@@ -89,6 +89,7 @@
       }
     },
     "appearance": {
+      "graphite": "Graphite",
       "title": "디자인",
       "character3d": "플로팅 3D 캐릭터",
       "cyber": "Cyber",
@@ -311,6 +312,9 @@
     }
   },
   "sessionsList": {
+    "modelUnknown": "알 수 없는 모델",
+    "modelRequested": "요청 모델: {{model}}",
+    "otherModels": "외 {{count}}개 모델",
     "untitledSession": "제목 없는 세션",
     "time": {
       "justNow": "방금 전",
@@ -845,6 +849,7 @@
     }
   },
   "avatar": {
+    "wander": "화면에서 걷기",
     "show": "3D 체리 표시",
     "showHint": "앱 위에 떠서 에이전트에 반응합니다. 끌어서 옮기고, 길게 누르면 이 메뉴가 열립니다.",
     "opacity": "투명도",
