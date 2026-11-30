@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { View, Text, Switch, StyleSheet, ActivityIndicator, TouchableOpacity } from "react-native"
+import { router } from "expo-router"
+import { explainMcpError } from "../lib/mcp-diagnostics"
 import { useTranslation } from "react-i18next"
 import { useConnections } from "../stores/connections"
 import { toMcpRows, isOn, type McpRow } from "../lib/mcp-status"
@@ -8,7 +10,8 @@ import { toMcpRows, isOn, type McpRow } from "../lib/mcp-status"
 // on/off switch each, so they can be enabled from the phone instead of editing
 // the server's config. Uses GET /mcp and POST /mcp/{name}/connect|disconnect.
 export function McpConnectors({ isDark }: { isDark: boolean }) {
-  const { t } = useTranslation()
+  const { t,i18n } = useTranslation()
+  const ru=i18n.language.startsWith("ru")
   const client = useConnections((s) => s.client)
   const [rows, setRows] = useState<McpRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -52,6 +55,7 @@ export function McpConnectors({ isDark }: { isDark: boolean }) {
   return (
     <View testID="mcp-connectors">
       <Text style={hint}>{t("settings.mcp.description")}</Text>
+      <TouchableOpacity onPress={()=>router.push("/mcp-catalog")} style={styles.refresh}><Text style={styles.refreshText}>{ru?"Каталог MCP · ПК и телефон":"MCP catalog · PC and phone"}</Text></TouchableOpacity>
       {rows === null ? <ActivityIndicator style={styles.spinner} /> : null}
       {rows !== null && rows.length === 0 ? <Text style={hint}>{t("settings.mcp.empty")}</Text> : null}
       {(rows ?? []).map((row) => (
@@ -60,8 +64,9 @@ export function McpConnectors({ isDark }: { isDark: boolean }) {
             <Text style={text}>{row.name}</Text>
             <Text style={[hint, row.state === "failed" && styles.failed]}>
               {label(row)}
-              {row.state === "failed" && row.error ? `: ${row.error.slice(0, 80)}` : ""}
+              {row.state === "failed" && row.error ? `: ${explainMcpError(row.error,ru,row.name).code} · ${explainMcpError(row.error,ru,row.name).description}` : ""}
             </Text>
+            {row.state==="failed"&&row.error?<><Text selectable style={hint}>{explainMcpError(row.error,ru,row.name).recommendation}</Text><Text selectable style={hint}>{row.error.slice(0,500)}</Text></>:null}
           </View>
           {busy === row.name ? (
             <ActivityIndicator />
@@ -74,7 +79,7 @@ export function McpConnectors({ isDark }: { isDark: boolean }) {
           )}
         </View>
       ))}
-      {error ? <Text style={[hint, styles.failed]}>{error.slice(0, 160)}</Text> : null}
+      {error ? <><Text style={[hint,styles.failed]}>{explainMcpError(error,ru).description}</Text><Text selectable style={hint}>{explainMcpError(error,ru).recommendation}</Text><Text selectable style={hint}>{error.slice(0,500)}</Text></> : null}
       <TouchableOpacity onPress={() => void refresh()} style={styles.refresh}>
         <Text style={[styles.refreshText, isDark && styles.textDark]}>{t("settings.mcp.refresh")}</Text>
       </TouchableOpacity>
