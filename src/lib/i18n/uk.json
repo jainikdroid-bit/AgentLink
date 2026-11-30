@@ -89,6 +89,7 @@
       }
     },
     "appearance": {
+      "graphite": "Graphite",
       "title": "Оформлення",
       "character3d": "Плаваючий 3D-персонаж",
       "cyber": "Cyber",
@@ -311,6 +312,9 @@
     }
   },
   "sessionsList": {
+    "modelUnknown": "Модель невідома",
+    "modelRequested": "Вибрано: {{model}}",
+    "otherModels": "+{{count}} інших моделей",
     "untitledSession": "Сесія без назви",
     "time": {
       "justNow": "Щойно",
@@ -845,6 +849,7 @@
     }
   },
   "avatar": {
+    "wander": "Ходити екраном",
     "show": "Показувати 3D-Чері",
     "showHint": "Плаває поверх застосунку й реагує на агента. Її можна перетягувати; довге натискання відкриває це меню.",
     "opacity": "Прозорість",
