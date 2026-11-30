@@ -198,7 +198,8 @@ class LocalModelModule(private val ctx: ReactApplicationContext) : ReactContextB
 
     @ReactMethod fun catalog(url: String, promise: Promise) = task("catalog", promise) {
         val source = URL(url)
-        require(trusted(source) && source.host.equals("huggingface.co", true) && (source.path == "/api/models" || source.path.startsWith("/api/models/"))) { "Invalid catalog URL" }
+        val readme = source.path.matches(Regex("/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}/resolve/[a-fA-F0-9]{40}/README\\.md")) && source.query == null
+        require(trusted(source) && source.host.equals("huggingface.co", true) && (source.path == "/api/models" || source.path.startsWith("/api/models/") || readme)) { "Invalid catalog URL" }
         val conn = open(source, 0)
         try {
             check(conn.responseCode == 200) { "Catalog HTTP " + conn.responseCode }
@@ -209,7 +210,7 @@ class LocalModelModule(private val ctx: ReactApplicationContext) : ReactContextB
                     checkCancelled()
                     val n = input.read(bytes)
                     if (n < 0) break
-                    require(output.size() + n <= 4 * 1024 * 1024) { "Catalog response too large" }
+                    require(output.size() + n <= (if (readme) 1024 * 1024 else 4 * 1024 * 1024)) { "Catalog response too large" }
                     output.write(bytes, 0, n)
                 }
             }
