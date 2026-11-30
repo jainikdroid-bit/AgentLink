@@ -2,11 +2,11 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { THEME_IDS, PALETTES, resolveTheme, themeColor, themeStyles } from "./palettes.ts"
 
-test("four palettes, backwards compatible default", () => {
-  assert.equal(THEME_IDS.length, 4)
+test("five palettes, calm fallback and preserved existing choices", () => {
+  assert.equal(THEME_IDS.length, 5)
   for (const theme of THEME_IDS) assert.equal(resolveTheme(theme), theme)
-  for (const bad of [null, undefined, 3, "unknown"]) assert.equal(resolveTheme(bad), "cyber")
-  assert.equal(new Set(THEME_IDS.map(id => PALETTES[id].bg)).size, 4)
+  for (const bad of [null, undefined, 3, "unknown"]) assert.equal(resolveTheme(bad), "graphite")
+  assert.equal(new Set(THEME_IDS.map(id => PALETTES[id].bg)).size, 5)
 })
 
 test("semantic colors and non-color style fields stay unchanged", () => {
