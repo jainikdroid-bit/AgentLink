@@ -733,13 +733,17 @@ function createV2Client(config: ClientConfig) {
     },
 
     mcp: {
+      // Runtime registration only: server persistence is not implied.
+      add: async (name: string, remote: {type:"remote";url:string;headers?:Record<string,string>;oauth?:false}): Promise<void> => {
+        await request<unknown>(config, appendQuery(`/api/experimental/mcp/${encodeURIComponent(name)}`, loc()), {method:"PUT",body:JSON.stringify(remote)})
+      },
       // Connector (MCP server) status as the server reports it, keyed by name.
-      status: () => request<Record<string, McpStatus>>(config, "/mcp"),
+      status: () => request<Record<string, McpStatus>>(config, appendQuery("/api/mcp", loc())),
       connect: async (name: string): Promise<void> => {
-        await request<unknown>(config, `/mcp/${encodeURIComponent(name)}/connect`, { method: "POST" })
+        await request<unknown>(config, appendQuery(`/api/experimental/mcp/${encodeURIComponent(name)}/connect`, loc()), { method: "POST" })
       },
       disconnect: async (name: string): Promise<void> => {
-        await request<unknown>(config, `/mcp/${encodeURIComponent(name)}/disconnect`, { method: "POST" })
+        await request<unknown>(config, appendQuery(`/api/experimental/mcp/${encodeURIComponent(name)}/disconnect`, loc()), { method: "POST" })
       },
     },
 
