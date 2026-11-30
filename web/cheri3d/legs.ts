@@ -22,7 +22,11 @@ function placeKnee(
   chain: Vector3, bend: Vector3, knee: Vector3,
 ) {
   chain.subVectors(ankle, hip)
-  const length = MathUtils.clamp(chain.length(), Math.abs(upperLength - lowerLength) + 0.02, upperLength + lowerLength - 0.002)
+  // Bound extension below straight lockout to prevent a pole flip on contact.
+  const maxReach = (upperLength + lowerLength) * 0.998
+  const minReach = Math.min(maxReach, Math.abs(upperLength - lowerLength) + 0.002)
+  const length = MathUtils.clamp(chain.length(), minReach, maxReach)
+  if (chain.lengthSq() < 1e-10) chain.set(0, -1, 0)
   chain.normalize()
   ankle.copy(hip).addScaledVector(chain, length)
   bend.copy(forward).addScaledVector(chain, -forward.dot(chain)).normalize()
@@ -50,11 +54,12 @@ export function createLegRig(model: VRM) {
     const lowerLength = foot.position.length()
     const restFoot = foot.getWorldPosition(new Vector3()).sub(anchor)
     const footOrientation = foot.getWorldQuaternion(new Quaternion())
-    const bindForward = FORWARD.clone().applyQuaternion(upper.getWorldQuaternion(new Quaternion()).invert())
-    const upperBind = bindFrame(lower, bindForward)
-    const lowerBind = bindFrame(foot, bindForward)
-    // Relax the knees a few degrees in the standing pose, with feet below the hips.
-    const offset = (index === 0 ? 1 : -1) * 0.1
+    const upperForward = FORWARD.clone().applyQuaternion(upper.getWorldQuaternion(new Quaternion()).invert())
+    const lowerForward = FORWARD.clone().applyQuaternion(lower.getWorldQuaternion(new Quaternion()).invert())
+    const upperBind = bindFrame(lower, upperForward)
+    const lowerBind = bindFrame(foot, lowerForward)
+    // Use this skeleton’s actual foot separation (not a fixed left/right guess).
+    const offset = restFoot.x
     return [{ index, upper, lower, foot, toes, upperLength, lowerLength, upperBind, lowerBind, restFoot, footOrientation, offset }]
   })
   const hip = new Vector3()
@@ -85,7 +90,9 @@ export function createLegRig(model: VRM) {
     if (hips && restHips) {
       hips.position.copy(restHips)
       const stride = time * 1000 / WALK_MILLISECONDS
-      hips.position.y -= walk * (0.027 + 0.009 * Math.cos(stride * 4 * Math.PI))
+      // A deep constant pelvis drop forces both knees into a squat while walking.
+      // Use a shallower, smooth double-frequency gait instead.
+      hips.position.y -= walk * (0.009 + 0.005 * Math.cos(stride * 4 * Math.PI))
       if (lift < 0) {
         hips.parent!.getWorldQuaternion(parent).invert()
         waist.copy(forward).multiplyScalar(lift * 0.66).applyQuaternion(parent)
@@ -101,7 +108,7 @@ export function createLegRig(model: VRM) {
         .addScaledVector(sideAxis, leg.offset)
         .addScaledVector(forward, leg.restFoot.z + walk * step.forward)
       // The supporting shoe stays on the floor during a crouch; both feet lift in a jump.
-      ankle.y = anchor.y + leg.restFoot.y + Math.max(0, lift) * 1.37 + walk * step.lift
+      ankle.y = waist.y + leg.restFoot.y + Math.max(0, -lift) + walk * step.lift
       placeKnee(hip, ankle, forward, leg.upperLength, leg.lowerLength, chain, bend, knee)
       axis.crossVectors(chain, bend).normalize()
       orient(leg.upper, boneFrame(dir.subVectors(knee, hip), axis, matrix, desired, y, z).multiply(leg.upperBind))
