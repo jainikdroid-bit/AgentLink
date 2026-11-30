@@ -1,4 +1,5 @@
-export type PhoneConnector = { id: string; name: string; url: string; token: string; enabled: boolean; protocol: "2025-06-18" | "2026-07-28" }
+import {validStdioArgv} from "./termux-mcp-pure.ts"
+export type PhoneConnector = { id: string; name: string; url: string; token: string; enabled: boolean; protocol: "2025-06-18" | "2026-07-28"; argv?:string[] }
 export type PhoneTool = { name: string; description?: string; inputSchema?: unknown }
 export type PhoneProposal = { action: "final"; text: string } | { action: "termux"; command: string; cwd?: string; timeoutSec?: number } | { action: "mcp"; connector: string; tool: string; arguments: Record<string, unknown> }
 export type PhoneCloud = { url: string; model: string; token: string }
@@ -10,7 +11,8 @@ export function httpsEndpoint(value: string): string {
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
 export function connectorValid(v: unknown): v is PhoneConnector {
   if (!object(v)) return false
-  try { if (typeof v.url !== "string" || httpsEndpoint(v.url) !== v.url) return false } catch { return false }
+  if(v.argv!==undefined){if(!validStdioArgv(v.argv)||v.url!==""||v.token!==""||v.protocol!=="2025-06-18")return false}
+  else {try { if (typeof v.url !== "string" || httpsEndpoint(v.url) !== v.url) return false } catch { return false }}
   return typeof v.id === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(v.id) && typeof v.name === "string" && v.name.trim().length > 0 && v.name.length <= 80 && typeof v.token === "string" && v.token.length <= 4096 && !/[\r\n]/.test(v.token) && typeof v.enabled === "boolean" && (v.protocol === "2025-06-18" || v.protocol === "2026-07-28")
 }
 export function parsePhoneProposal(raw: string): PhoneProposal | null {
