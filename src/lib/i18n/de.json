@@ -77,6 +77,7 @@
       "notificationsDisabledMessage": "Aktivieren Sie Benachrichtigungen für OpenCode in Ihren Geräteeinstellungen, um Benachrichtigungen zu erhalten."
     },
     "mcp": {
+      "catalog": "MCP-Katalog",
       "description": "Tools, die Ihr Agent auf dem Computer verwenden kann: E-Mail, Browser, Telefon und mehr. Schalten Sie sie hier ein oder aus.",
       "empty": "Dieser Server meldet keine Connectors.",
       "refresh": "Aktualisieren",
@@ -659,6 +660,8 @@
     "failedMessage": "Geteilter Inhalt konnte nicht vorbereitet werden. Erneut versuchen."
   },
   "phone": {
+    "agentTitle": "Agent auf dem Telefon",
+    "agentTermuxHelp": "Der Telefon-Agent kann Termux ohne PC verwenden. Die PC-Brücke ist nur für Agenten auf dem PC erforderlich.",
     "section": "Phone-Tools für den KI-Agenten",
     "master": "Agent darf mein Telefon verwenden",
     "masterHint": "Funktioniert, während diese App geöffnet ist. Alles unten ist ausgeschaltet.",
@@ -939,6 +942,14 @@
     "failed": "Modell konnte nicht geändert werden"
   },
   "workspace": {
+    "exitReceiveConfirm": "Diesen genehmigten Exit-Knoten für Hugging Face-Katalog und Modellübertragungen nutzen? Wenn er ausfällt, wird die Anfrage abgebrochen, statt direkt ins Internet zu gehen.",
+    "exitShareConfirm": "Genehmigten Tailnet-Geräten bis zu einer Stunde Internet über dieses Telefon erlauben? Admin-Genehmigung, verbundenes Tailnet und laufender AgentLink-Prozess erforderlich. Dies kann mobile Daten und Akku verbrauchen.",
+    "exitStop": "Freigabe / Empfang beenden",
+    "exitShare": "Telefon-Internet eine Stunde teilen",
+    "exitOff": "Internetfreigabe aus",
+    "exitReceiving": "Exit-Knoten für Modell-Downloads ausgewählt",
+    "exitSharing": "Exit-Knoten angekündigt (Admin-Genehmigung erforderlich)",
+    "exitRefresh": "Internetfreigabe aktualisieren",
     "remoteInspect": "Inspect accessible window controls",
     "remotePrivate": "Select a paired private LAN or Tailscale IPv4 address; public tunnels are not supported.",
     "remotePermissionChanged": "Permissions changed; refresh computer status.",
