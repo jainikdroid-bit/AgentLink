@@ -1,6 +1,6 @@
 import { cyber } from "./cyber.ts"
 
-export const THEME_IDS = ["cyber", "aurora", "nebula", "ember"] as const
+export const THEME_IDS = ["cyber", "aurora", "nebula", "ember", "graphite"] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 export type ThemePalette = { [K in keyof typeof cyber]: string }
 
@@ -8,13 +8,14 @@ const base: ThemePalette = { ...cyber }
 // Keep warning, success and error meanings independent from appearance.
 export const PALETTES: Record<ThemeId, ThemePalette> = {
   cyber: base,
+  graphite: { ...base, bg: "#101114", surface: "#191B20", surface2: "#24272E", border: "#333741", borderGlow: "#3C4350", text: "#F1F2F5", muted: "#A6ABB6", cyan: "#A5B9FF", cyanDim: "#687FC9", magenta: "#C9B8F4" },
   aurora: { ...base, bg: "#071310", surface: "#10221D", surface2: "#18332B", border: "#2B493E", borderGlow: "#285B4B", text: "#E6F6ED", muted: "#A0BCAF", cyan: "#75EBC2", cyanDim: "#247D65", magenta: "#B8E986" },
   nebula: { ...base, bg: "#100C1D", surface: "#1B142D", surface2: "#291F40", border: "#423455", borderGlow: "#53437B", text: "#F0EAFE", muted: "#B7ABCF", cyan: "#BEA5FF", cyanDim: "#7652B5", magenta: "#F4A6DC" },
   ember: { ...base, bg: "#17110D", surface: "#251B15", surface2: "#38271C", border: "#513A2A", borderGlow: "#754B2C", text: "#FFF0DF", muted: "#C8B2A1", cyan: "#FFC080", cyanDim: "#985421", magenta: "#F1A28D" },
 }
 
 export function resolveTheme(value: unknown): ThemeId {
-  return typeof value === "string" && (THEME_IDS as readonly string[]).includes(value) ? value as ThemeId : "cyber"
+  return typeof value === "string" && (THEME_IDS as readonly string[]).includes(value) ? value as ThemeId : "graphite"
 }
 
 // The existing app uses both cyber tokens and their literal hex equivalents.
