@@ -17,7 +17,7 @@ export function isDefaultSessionTitle(title: string | null | undefined): boolean
 
 export function readablePromptTitle(text: string): string | undefined {
   const clean = text.slice(0, 4096)
-    .replace(/^s*(?:#{1,6}\s+|[-*]\s+|>\s+|\d+\.\s+)/gm, "")
+    .replace(/^\s*(?:#{1,6}\s+|[-*]\s+|>\s+|\d+\.\s+)/gm, "")
     .replace(/\s+/g, " ").trim()
   if (!clean) return undefined
   const chars = Array.from(clean)
@@ -39,7 +39,7 @@ export function summarizeSession(session: Pick<Session, "time" | "revert">, mess
   const actual = new Map<string, SessionModel>()
   let lastActual: SessionModel | undefined
   let lastRequested: SessionModel | undefined
-  let title = previous?.title
+  let title = boundary ? undefined : previous?.title
   for (const {info, parts} of visible) {
     if (info.role === "user") {
       if (info.model?.modelID) lastRequested = {providerID: info.model.providerID, modelID: info.model.modelID}
