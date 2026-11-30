@@ -519,6 +519,10 @@ export function createV1Client(config: ClientConfig) {
     },
 
     mcp: {
+      // Runtime registration only: server persistence is not implied.
+      add: async (name: string, remote: {type:"remote";url:string;headers?:Record<string,string>;oauth?:false}): Promise<void> => {
+        await request<unknown>(config, "/mcp", {method:"POST",body:JSON.stringify({name,config:remote})})
+      },
       // Connector (MCP server) status as the server reports it, keyed by name.
       status: () => request<Record<string, McpStatus>>(config, "/mcp"),
       connect: async (name: string): Promise<void> => {
