@@ -62,6 +62,10 @@ export function PhoneTools() {
 
   return (
     <View style={s.root}>
+      <TouchableOpacity style={s.row} onPress={()=>router.push("/phone-agent")} accessibilityRole="button">
+        <Ionicons name="phone-portrait-outline" size={20} color={cyber.cyan}/><View style={s.text}><Text style={s.label}>{t("phone.agentTitle")}</Text><Text style={s.hint}>{t("phone.agentTermuxHelp")}</Text></View><Ionicons name="chevron-forward" size={18} color={cyber.muted}/>
+      </TouchableOpacity>
+      <TermuxSetup />
       <View style={s.row}>
         <Ionicons name="hardware-chip-outline" size={20} color={cyber.cyan} />
         <View style={s.text}>
@@ -80,7 +84,7 @@ export function PhoneTools() {
               </View>
               <Switch value={!!allowed[tool.name]} onValueChange={(v) => void setAllowed(tool.name, v)} />
             </View>
-          )).concat(allowed.phone_termux_run ? [<TermuxSetup key="termux-setup" />] : [])
+          ))
         : null}
       {enabled && log.length > 0 ? (
         <View style={s.log}>
