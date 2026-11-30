@@ -77,6 +77,7 @@
       "notificationsDisabledMessage": "デバイス設定で OpenCode の通知を有効にしてください。"
     },
     "mcp": {
+      "catalog": "MCPカタログ",
       "description": "エージェントがパソコンで使えるツール：メール、ブラウザ、電話など。ここでオン/オフを切り替えます。",
       "empty": "このサーバーはコネクタを報告していません。",
       "refresh": "更新",
@@ -659,6 +660,8 @@
     "failedMessage": "共有コンテンツを準備できませんでした。再度お試しください。"
   },
   "phone": {
+    "agentTitle": "スマートフォンのエージェント",
+    "agentTermuxHelp": "スマートフォンのエージェントはPCなしでTermuxを使用できます。PCブリッジはPC上のエージェントにのみ必要です。",
     "section": "AI エージェント用の電話ツール",
     "master": "エージェントに電話を使わせる",
     "masterHint": "このアプリを開いている間動作。すべて以下はオフで始まります。",
@@ -939,6 +942,14 @@
     "failed": "モデルを変更できませんでした"
   },
   "workspace": {
+    "exitReceiveConfirm": "承認済みの出口ノードをHugging Faceカタログとモデル転送に使用しますか？利用できなくなった場合は直接接続せず、リクエストが失敗します。",
+    "exitShareConfirm": "承認済みのtailnet端末に、このスマートフォン経由のインターネット接続を最大1時間許可しますか？管理者の承認、tailnet接続、AgentLinkの実行が必要です。モバイルデータとバッテリーを消費することがあります。",
+    "exitStop": "共有・受信を停止",
+    "exitShare": "スマートフォンのインターネットを1時間共有",
+    "exitOff": "インターネット共有オフ",
+    "exitReceiving": "モデル取得用の出口ノードを選択済み",
+    "exitSharing": "出口ノードを通知済み（管理者の承認が必要）",
+    "exitRefresh": "インターネット共有を更新",
     "remoteInspect": "Inspect accessible window controls",
     "remotePrivate": "Select a paired private LAN or Tailscale IPv4 address; public tunnels are not supported.",
     "remotePermissionChanged": "Permissions changed; refresh computer status.",
