@@ -283,7 +283,8 @@ export default function TermuxSetupScreen() {
       ))}
       <View style={[s.card, allDone && s.cardDone]}>
         <Text style={s.cardTitle}>{t("termuxSetup.finish.title")}</Text>
-        <Text style={s.text}>{t("termuxSetup.finish.body")}</Text>
+        <Text style={s.text}>{t("phone.agentTermuxHelp",{defaultValue:"The phone agent can use Termux without a PC. The computer bridge is only required for agents running on a PC."})}</Text>
+        <Btn id="termux-to-phone-agent" label={t("phone.agentTitle",{defaultValue:"Phone agent"})} onPress={()=>router.push("/phone-agent")} />
         <Btn id="termux-to-settings" secondary label={t("termuxSetup.finish.settings")} onPress={() => router.navigate("/settings")} />
       </View>
     </ScrollView>
