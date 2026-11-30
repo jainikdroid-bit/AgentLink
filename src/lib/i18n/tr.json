@@ -89,6 +89,7 @@
       }
     },
     "appearance": {
+      "graphite": "Graphite",
       "title": "Görünüm",
       "character3d": "Yüzen 3D karakter",
       "cyber": "Cyber",
@@ -311,6 +312,9 @@
     }
   },
   "sessionsList": {
+    "modelUnknown": "Model bilinmiyor",
+    "modelRequested": "İstenen: {{model}}",
+    "otherModels": "+{{count}} diğer model",
     "untitledSession": "Adsız Oturum",
     "time": {
       "justNow": "Az önce",
@@ -845,6 +849,7 @@
     }
   },
   "avatar": {
+    "wander": "Ekranda gezin",
     "show": "3D Cheri'yi göster",
     "showHint": "Uygulamanın üzerinde süzülür ve ajana tepki verir. Sürükleyebilirsin; uzun basınca bu menü açılır.",
     "opacity": "Saydamlık",
