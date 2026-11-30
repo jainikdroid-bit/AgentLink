@@ -77,6 +77,7 @@
       "notificationsDisabledMessage": "OpenCode 알림을 받으려면 기기 설정에서 알림을 활성화하세요."
     },
     "mcp": {
+      "catalog": "MCP 카탈로그",
       "description": "메일, 브라우저, 전화 등 컴퓨터에서 에이전트가 사용할 수 있는 도구입니다. 여기에서 켜고 끌 수 있습니다.",
       "empty": "이 서버에서 연결자를 보고하지 않았습니다.",
       "refresh": "새로고침",
@@ -659,6 +660,8 @@
     "failedMessage": "공유 내용을 준비할 수 없습니다. 다시 시도하세요."
   },
   "phone": {
+    "agentTitle": "휴대폰 에이전트",
+    "agentTermuxHelp": "휴대폰 에이전트는 PC 없이 Termux를 사용할 수 있습니다. PC 브리지는 PC에서 실행되는 에이전트에만 필요합니다.",
     "section": "AI 에이전트용 전화 도구",
     "master": "에이전트가 내 전화를 사용하도록 허용",
     "masterHint": "이 앱이 열린 동안 작동합니다. 아래 모든 항목은 기본적으로 꺼져 있습니다.",
@@ -939,6 +942,14 @@
     "failed": "모델을 변경하지 못했습니다"
   },
   "workspace": {
+    "exitReceiveConfirm": "승인된 출구 노드를 Hugging Face 카탈로그 및 모델 전송에 사용하시겠습니까? 사용할 수 없으면 직접 인터넷에 연결하지 않고 요청이 실패합니다.",
+    "exitShareConfirm": "승인된 tailnet 기기가 최대 한 시간 동안 이 휴대폰을 통해 인터넷에 접속하도록 허용하시겠습니까? 관리자 승인, tailnet 연결 및 AgentLink 실행이 필요합니다. 모바일 데이터와 배터리가 소모될 수 있습니다.",
+    "exitStop": "공유 / 수신 중지",
+    "exitShare": "휴대폰 인터넷 한 시간 공유",
+    "exitOff": "인터넷 공유 꺼짐",
+    "exitReceiving": "모델 다운로드용 출구 노드 선택됨",
+    "exitSharing": "출구 노드 광고됨 (관리자 승인 필요)",
+    "exitRefresh": "인터넷 공유 새로고침",
     "remoteInspect": "Inspect accessible window controls",
     "remotePrivate": "Select a paired private LAN or Tailscale IPv4 address; public tunnels are not supported.",
     "remotePermissionChanged": "Permissions changed; refresh computer status.",
