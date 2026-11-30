@@ -77,6 +77,7 @@
       "notificationsDisabledMessage": "Ative as notificações do OpenCode nas configurações do dispositivo para receber alertas."
     },
     "mcp": {
+      "catalog": "Catálogo MCP",
       "description": "Ferramentas que seu agente pode usar no computador: e-mail, navegador, telefone e mais. Ative ou desative aqui.",
       "empty": "Este servidor não reporta conectores.",
       "refresh": "Atualizar",
@@ -659,6 +660,8 @@
     "failedMessage": "Não foi possível preparar o conteúdo compartilhado. Tente novamente."
   },
   "phone": {
+    "agentTitle": "Agente no telefone",
+    "agentTermuxHelp": "O agente no telefone pode usar o Termux sem PC. A ponte só é necessária para agentes executados no PC.",
     "section": "Ferramentas de telefone para o agente de IA",
     "master": "Permitir que o agente use meu telefone",
     "masterHint": "Funciona enquanto este app estiver aberto. Tudo abaixo começa desligado.",
@@ -939,6 +942,14 @@
     "failed": "Não foi possível alterar o modelo"
   },
   "workspace": {
+    "exitReceiveConfirm": "Usar este nó de saída aprovado para o catálogo Hugging Face e transferências de modelos? Se ficar indisponível, a solicitação falhará sem usar a Internet diretamente.",
+    "exitShareConfirm": "Permitir que dispositivos tailnet aprovados usem a Internet por este telefone durante até uma hora? Requer aprovação do administrador, tailnet conectada e AgentLink em execução. Pode consumir dados móveis e bateria.",
+    "exitStop": "Parar compartilhamento / recebimento",
+    "exitShare": "Compartilhar Internet do telefone por uma hora",
+    "exitOff": "Compartilhamento de Internet desligado",
+    "exitReceiving": "Nó de saída selecionado para modelos",
+    "exitSharing": "Nó de saída anunciado (aprovação necessária)",
+    "exitRefresh": "Atualizar compartilhamento de Internet",
     "remoteInspect": "Inspect accessible window controls",
     "remotePrivate": "Select a paired private LAN or Tailscale IPv4 address; public tunnels are not supported.",
     "remotePermissionChanged": "Permissions changed; refresh computer status.",
