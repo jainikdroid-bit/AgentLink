@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Animated, Easing, Modal, NativeEventEmitter, NativeModules, PixelRatio, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native"
 import { WebView, type WebViewMessageEvent } from "react-native-webview"
-import { router } from "expo-router"
+import { router, usePathname } from "expo-router"
+import { useTheme, useThemedStyles } from "../theme/useTheme"
 import { useTranslation } from "react-i18next"
 import { cyber } from "../theme/cyber"
 import { useSettings } from "../stores/settings"
@@ -17,7 +18,11 @@ const CELEBRATE_MS = 6000
 // The floating 3D Cheri (three.js + VRM in a transparent WebView, see web/cheri3d). She floats over every
 // screen, can be dragged, reacts to what the agent does, and a long press opens her menu.
 export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "byte" | "orbit" }) {
+  const s = useThemedStyles(baseStyles)
   const source = character === "cheri" ? SOURCE : COMPANION_SOURCES[character]
+  const pathname = usePathname()
+  // Keep the companion out of full-screen tools and model selection controls.
+  const toolScreen = ["/phone-models", "/files", "/terminal", "/remote-control", "/scan", "/pair-code"].some(route => pathname === route || pathname.startsWith(route + "/"))
   const avatar = useSettings((s) => s.avatar)
   const setAvatar = useSettings((s) => s.setAvatar)
   const activity = useAvatar((s) => s.activity)
@@ -57,15 +62,17 @@ export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w, h, sw, sh, avatar.pos])
 
+  useEffect(() => { if (toolScreen || !avatar.enabled) setReady(false) }, [toolScreen, avatar.enabled])
   const [menu, setMenu] = useState(false)
   const box = useRef<View>(null)
   // Tell Android where she is: taps there pass through, a hold picks her up (CheriTouch.kt).
   const publishRect = useCallback(() => {
     const native = NativeModules.CheriTouch as { setRect?: (x: number, y: number, w: number, h: number, on: boolean) => void } | undefined
     if (!native?.setRect) return
+    if (!avatar.enabled || toolScreen) { native.setRect(0, 0, 0, 0, false); return }
     const r = PixelRatio.get()
     box.current?.measureInWindow((x, y, ww, hh) => native.setRect?.(x * r, y * r, ww * r, hh * r, true))
-  }, [])
+  }, [avatar.enabled, toolScreen])
   useEffect(() => {
     const timer = setTimeout(publishRect, 50)
     return () => clearTimeout(timer)
@@ -116,7 +123,7 @@ export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "
     web.current?.injectJavaScript("window.cheri && cheri.walk(0); true;")
   }
   useEffect(() => {
-    if (!ready || mood !== "idle" || menu) return
+    if (!ready || mood !== "idle" || menu || !avatar.enabled || !avatar.wander || toolScreen) return
     const timer = setTimeout(() => {
       if (walkAnim.current || Date.now() - lastTouch.current < 20_000) return
       const from = current.current
@@ -144,11 +151,11 @@ export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "
     }, 25_000 + Math.random() * 25_000)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, mood, menu, sw, w, h, avatar.pos])
+  }, [ready, mood, menu, sw, w, h, avatar.pos, avatar.enabled, avatar.wander, toolScreen])
   useEffect(() => {
-    if (mood !== "idle") stopWalk()
+    if (mood !== "idle" || menu || !avatar.enabled || !avatar.wander || toolScreen) stopWalk()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mood])
+  }, [mood, menu, avatar.enabled, avatar.wander, toolScreen])
 
   const handleRef = useRef(handle)
   handleRef.current = handle
@@ -165,7 +172,7 @@ export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "
     return () => sub.remove()
   }, [])
 
-  if (Platform.OS !== "android" || !avatar.enabled) return null
+  if (Platform.OS !== "android" || !avatar.enabled || toolScreen) return null
   return (
     <>
       <Animated.View ref={box} pointerEvents="none" onLayout={publishRect} style={[s.window, { width: w, height: h, opacity: avatar.opacity, transform: pos.getTranslateTransform() }]} testID="floating-cheri">
@@ -193,6 +200,8 @@ export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "
 /** Long press on Cheri: hide her, make her more see-through, resize, put her back, or open Settings. */
 function AvatarMenu({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useTranslation()
+  const s = useThemedStyles(baseStyles)
+  const palette = useTheme()
   const avatar = useSettings((s) => s.avatar)
   const setAvatar = useSettings((s) => s.setAvatar)
   return (
@@ -221,7 +230,7 @@ function AvatarMenu({ visible, onClose }: { visible: boolean; onClose: () => voi
             }}
             testID="avatar-hide"
           >
-            <Text style={[s.link, { color: cyber.red }]}>{t("avatar.hide")}</Text>
+            <Text style={[s.link, { color: palette.red }]}>{t("avatar.hide")}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={s.row} onPress={onClose}>
             <Text style={s.muted}>{t("common.close")}</Text>
@@ -235,11 +244,15 @@ function AvatarMenu({ visible, onClose }: { visible: boolean; onClose: () => voi
 /** Transparency and size chips, shared by the long-press menu and Settings. */
 export function AvatarControls() {
   const { t } = useTranslation()
+  const s = useThemedStyles(baseStyles)
   const avatar = useSettings((s) => s.avatar)
   const setAvatar = useSettings((s) => s.setAvatar)
   const sizes: AvatarSize[] = ["s", "m", "l"]
   return (
     <View style={s.controls}>
+      <TouchableOpacity style={[s.chip, avatar.wander && s.chipOn]} accessibilityRole="switch" accessibilityState={{checked: avatar.wander}} onPress={() => void setAvatar({ wander: !avatar.wander })}>
+        <Text style={[s.chipText, avatar.wander && s.chipTextOn]}>{t("avatar.wander", { defaultValue: "Walk around the screen" })} · {avatar.wander ? "✓" : "—"}</Text>
+      </TouchableOpacity>
       <Text style={s.label}>{t("avatar.opacity")}</Text>
       <View style={s.chips}>
         {AVATAR_OPACITIES.map((o) => (
@@ -260,7 +273,7 @@ export function AvatarControls() {
   )
 }
 
-const s = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   window: { position: "absolute", left: 0, top: 0, zIndex: 50, elevation: 50 },
   transparent: { backgroundColor: "transparent", flex: 1 },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 24 },
