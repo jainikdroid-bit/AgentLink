@@ -10,6 +10,8 @@ import {inspectLocalModel,generateLocal,cancelLocal,vaultRead,vaultWrite} from "
 import {termuxState,runInTermux,type TermuxState} from "../src/lib/termux"
 import {httpsEndpoint,connectorValid,parsePhoneProposal,phoneAgentPrompt,type PhoneConnector,type PhoneTool,type PhoneCloud,type PhoneProposal} from "../src/lib/phone-agent-pure"
 import {explainMcpError} from "../src/lib/mcp-diagnostics"
+import {TermuxMcpClient} from "../src/lib/termux-mcp"
+import {validStdioArgv,FILESYSTEM_INSTALL,FILESYSTEM_ARGV} from "../src/lib/termux-mcp-pure"
 import {PhoneMcpClient,cloudPhoneGenerate} from "../src/lib/phone-agent-network"
 
 const KEY="phone_agent_config_v1"
@@ -26,14 +28,15 @@ function readConfig(raw:unknown):Config{
 }
 export default function PhoneAgent(){
  const p=useTheme(),{i18n,t}=useTranslation(),tr=(ru:string,en:string)=>i18n.language.startsWith("ru")?ru:en
- const params=useLocalSearchParams<{hash?:string;mcpName?:string;mcpUrl?:string}>()
+ const params=useLocalSearchParams<{hash?:string;mcpName?:string;mcpUrl?:string;stdio?:string}>()
  const [config,setConfig]=useState<Config>(EMPTY),[cloudDraft,setCloudDraft]=useState<PhoneCloud>(EMPTY_CLOUD)
  const [models,setModels]=useState<HfFile[]>([]),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("")
  const [termux,setTermux]=useState<TermuxState>("unavailable"),[termuxEnabled,setTermuxEnabled]=useState(false)
  const [catalog,setCatalog]=useState<Record<string,PhoneTool[]>>({}),[errors,setErrors]=useState<Record<string,string>>({})
- const clients=useRef(new Map<string,PhoneMcpClient>()),lock=useRef(false),alive=useRef(true)
+ const clients=useRef(new Map<string,PhoneMcpClient|TermuxMcpClient>()),lock=useRef(false),alive=useRef(true)
  const [task,setTask]=useState(""),[results,setResults]=useState<string[]>([]),[proposal,setProposal]=useState<PhoneProposal|null>(null),[answer,setAnswer]=useState("")
  const [editId,setEditId]=useState(""),[name,setName]=useState(""),[url,setUrl]=useState(""),[token,setToken]=useState(""),[protocol,setProtocol]=useState<PhoneConnector["protocol"]>("2025-06-18")
+ const [transport,setTransport]=useState<"http"|"stdio">("http"),[argvText,setArgvText]=useState("")
  const model=models.find(m=>localModelKey(m)===config.hash)
  const invalidate=()=>{setProposal(null);setResults([]);setAnswer("")}
  useEffect(()=>{alive.current=true;void (async()=>{
@@ -45,23 +48,27 @@ export default function PhoneAgent(){
    if(!alive.current)return
    const hash=params.hash&&installed.some(m=>localModelKey(m)===params.hash)?params.hash:saved.hash
    setModels(installed);setConfig({...saved,hash:installed.some(m=>localModelKey(m)===hash)?hash:installed[0]?localModelKey(installed[0]):"",mode:params.hash?"local":saved.mode});setCloudDraft(saved.cloud);setTermux(await termuxState().catch(():TermuxState=> "unavailable"));setReady(true)
-   if(typeof params.mcpName==="string"&&typeof params.mcpUrl==="string"){setName(params.mcpName.slice(0,80));setUrl(params.mcpUrl.slice(0,2048));setToken("");setEditId("")}
+   if(typeof params.mcpName==="string"&&typeof params.mcpUrl==="string"){setName(params.mcpName.slice(0,80));setUrl(params.mcpUrl.slice(0,2048));setToken("");setEditId("");setTransport("http")}
+   if(params.stdio==="filesystem"){setName("Filesystem");setTransport("stdio");setArgvText(JSON.stringify(FILESYSTEM_ARGV));setEditId("")}
   }catch(e){if(alive.current)setStatus(String(e))}
- })();return()=>{alive.current=false;void cancelLocal().catch(()=>{})}},[params.hash,params.mcpName,params.mcpUrl])
+ })();return()=>{alive.current=false;void cancelLocal().catch(()=>{})}},[params.hash,params.mcpName,params.mcpUrl,params.stdio])
  const run=async(fn:()=>Promise<void>)=>{if(lock.current||!ready)return;lock.current=true;setBusy(true);setStatus("");try{await fn()}catch(e){if(alive.current)setStatus(e instanceof Error?e.message:String(e))}finally{lock.current=false;if(alive.current)setBusy(false)}}
  const persist=async(next:Config)=>{await vaultWrite(KEY,next);if(alive.current)setConfig(next)}
  const changeConfig=(next:Config)=>void run(async()=>{await persist(next);invalidate()})
- const resetConnectorForm=()=>{setEditId("");setName("");setUrl("");setToken("");setProtocol("2025-06-18")}
+ const resetConnectorForm=()=>{setEditId("");setName("");setUrl("");setToken("");setProtocol("2025-06-18");setTransport("http");setArgvText("")}
  const saveConnector=()=>void run(async()=>{
   const existing=config.connectors.find(c=>c.id===editId)
-  const c:PhoneConnector={id:existing?.id||Crypto.randomUUID(),name:name.trim(),url:httpsEndpoint(url),token:token.trim(),enabled:existing?.enabled??false,protocol}
+  const argv:unknown=transport==="stdio"?JSON.parse(argvText):undefined
+  if(transport==="stdio"&&!validStdioArgv(argv))throw Error("Expected JSON argv array, e.g. [\"python\",\"server.py\"]")
+  const c:PhoneConnector={id:existing?.id||Crypto.randomUUID(),name:name.trim(),url:transport==="stdio"?"":httpsEndpoint(url),token:transport==="stdio"?"":token.trim(),enabled:false,protocol:transport==="stdio"?"2025-06-18":protocol,...(validStdioArgv(argv)?{argv}:{})}
   if(!connectorValid(c)||!existing&&config.connectors.length>=12)throw Error(tr("Проверьте имя, URL и токен. Максимум 12 коннекторов.","Check name, URL and token. Maximum 12 connectors."))
   await persist({...config,connectors:[...config.connectors.filter(x=>x.id!==c.id),c]})
   clients.current.delete(c.id);setCatalog(old=>Object.fromEntries(Object.entries(old).filter(([id])=>id!==c.id)));setErrors(old=>({...old,[c.id]:""}));invalidate();resetConnectorForm()
  })
  const refreshConnector=async(c:PhoneConnector)=>{
   if(!c.enabled)throw Error(tr("Сначала включите коннектор.","Enable connector first."))
-  try{const client=new PhoneMcpClient(c),tools=await client.listTools();clients.current.set(c.id,client);setCatalog(old=>({...old,[c.id]:tools}));setErrors(old=>({...old,[c.id]:""}))}
+  try{if(c.argv){const approved=await new Promise<boolean>(resolve=>Alert.alert(tr("Запустить локальный MCP?","Launch local MCP?"),JSON.stringify(c.argv)+"\n"+tr("Процесс получает права Termux. Используйте только доверенное ПО.","Process has Termux permissions. Use only trusted software."),[{text:t("common.cancel"),style:"cancel",onPress:()=>resolve(false)},{text:t("common.ok"),onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)}));if(!approved)return}
+  const client=c.argv?new TermuxMcpClient(c.argv):new PhoneMcpClient(c),tools=await client.listTools();clients.current.set(c.id,client);setCatalog(old=>({...old,[c.id]:tools}));setErrors(old=>({...old,[c.id]:""}))}
   catch(e){clients.current.delete(c.id);setCatalog(old=>Object.fromEntries(Object.entries(old).filter(([id])=>id!==c.id)));setErrors(old=>({...old,[c.id]:e instanceof Error?e.message:String(e)}))}
  }
  const toggleConnector=(c:PhoneConnector,on:boolean)=>void run(async()=>{
@@ -70,7 +77,8 @@ export default function PhoneAgent(){
   clients.current.delete(c.id);setCatalog(old=>Object.fromEntries(Object.entries(old).filter(([id])=>id!==c.id)));invalidate()
   if(on)await refreshConnector(next)
  })
- const selectEdit=(c:PhoneConnector)=>{setEditId(c.id);setName(c.name);setUrl(c.url);setToken(c.token);setProtocol(c.protocol)}
+ const selectEdit=(c:PhoneConnector)=>{setEditId(c.id);setName(c.name);setUrl(c.url);setToken(c.token);setProtocol(c.protocol);setTransport(c.argv?"stdio":"http");setArgvText(c.argv?JSON.stringify(c.argv):"")}
+ const installFilesystem=()=>Alert.alert(tr("Установить Filesystem MCP в Termux?","Install Filesystem MCP in Termux?"),FILESYSTEM_INSTALL+"\n"+tr("Требуются Python, Node.js 24+ и npm. Будет скачан сторонний npm-пакет.","Requires Python, Node.js 24+ and npm. Downloads a third-party npm package."),[{text:t("common.cancel"),style:"cancel"},{text:t("common.ok"),onPress:()=>void run(async()=>{if(await termuxState()!=="ready")throw Error("Termux not authorized");const r=await runInTermux(FILESYSTEM_INSTALL,"","240");if(r.error||r.exitCode!==0)throw Error(r.error||r.stderr||"Install failed; check Python, Node.js 24+ and npm");setName("Filesystem");setTransport("stdio");setArgvText(JSON.stringify(FILESYSTEM_ARGV));setEditId("");setStatus(tr("Пакет установлен. Сохраните коннектор и включите его.","Package installed. Save connector and enable it."))})}])
  const removeConnector=(c:PhoneConnector)=>Alert.alert(tr("Удалить коннектор?","Remove connector?"),c.name,[{text:t("common.cancel"),style:"cancel"},{text:t("common.delete"),style:"destructive",onPress:()=>void run(async()=>{await persist({...config,connectors:config.connectors.filter(x=>x.id!==c.id)});clients.current.delete(c.id);setCatalog(old=>Object.fromEntries(Object.entries(old).filter(([id])=>id!==c.id)));invalidate();resetConnectorForm()})}])
  const saveCloud=()=>void run(async()=>{
   const cloud={url:httpsEndpoint(cloudDraft.url),model:cloudDraft.model.trim(),token:cloudDraft.token.trim()}
@@ -133,15 +141,16 @@ export default function PhoneAgent(){
   <View style={box}><Text style={title}>{tr("MCP на телефоне","MCP on phone")}</Text>{btn(tr("Каталог MCP","MCP catalog"),()=>router.push("/mcp-catalog"))}<Text style={hint}>{tr("Собственные HTTPS Streamable HTTP коннекторы. Токены хранятся зашифрованными и не передаются модели.","Your HTTPS Streamable HTTP connectors. Tokens are encrypted and never included in the model prompt.")}</Text>
   {config.connectors.map(c=><View key={c.id} style={{padding:10,borderWidth:1,borderColor:p.border,borderRadius:10,gap:6}}>
    <View style={{flexDirection:"row",alignItems:"center"}}><Text style={[txt,{flex:1}]}>{c.name}</Text><Switch disabled={busy} value={c.enabled} onValueChange={v=>toggleConnector(c,v)}/></View>
-   <Text selectable style={hint}>{c.url} · {c.protocol}</Text><Text style={hint}>{!c.enabled?tr("Выключен","Disabled"):catalog[c.id]?tr("Инструментов: ","Tools: ")+catalog[c.id].length:tr("Не проверен","Not tested")}</Text>
+   <Text selectable style={hint}>{c.argv?JSON.stringify(c.argv):c.url} · {c.argv?"stdio":c.protocol}</Text><Text style={hint}>{!c.enabled?tr("Выключен","Disabled"):catalog[c.id]?tr("Инструментов: ","Tools: ")+catalog[c.id].length:tr("Не проверен","Not tested")}</Text>
    {errors[c.id]?<View style={{gap:4}}><Text selectable style={{color:p.red}}>{explainMcpError(errors[c.id],i18n.language.startsWith("ru"),c.name).code} · {explainMcpError(errors[c.id],i18n.language.startsWith("ru"),c.name).description}</Text><Text selectable style={hint}>{explainMcpError(errors[c.id],i18n.language.startsWith("ru"),c.name).recommendation}</Text><Text selectable style={hint}>{errors[c.id].slice(0,500)}</Text></View>:null}
    {catalog[c.id]?.length?<Text selectable style={hint}>{catalog[c.id].map(x=>x.name).join(" · ")}</Text>:null}
    {btn(tr("Подключить / проверить","Connect / test"),()=>void run(()=>refreshConnector(c)),!c.enabled)}{btn(tr("Редактировать","Edit"),()=>selectEdit(c))}{btn(t("common.delete"),()=>removeConnector(c))}
   </View>)}
   <Text style={title}>{editId?tr("Изменить коннектор","Edit connector"):tr("Добавить коннектор","Add connector")}</Text>
   {btn(tr("Шаблон GitHub MCP (только чтение)","GitHub MCP preset (read-only)"),()=>{resetConnectorForm();setName("GitHub");setUrl("https://api.githubcopilot.com/mcp/readonly")},!ready)}
-  {field(name,setName,tr("Название","Name"),false,false,80)}{field(url,setUrl,"https://…/mcp")}{field(token,setToken,tr("Bearer-токен (если нужен)","Bearer token (optional)"),true,false,4096)}
-  {btn("MCP "+protocol,()=>setProtocol(old=>old==="2025-06-18"?"2026-07-28":"2025-06-18"),!ready)}{btn(t("common.save"),saveConnector,!ready||!name.trim()||!url.trim())}{editId?btn(t("common.cancel"),resetConnectorForm):null}
+  {field(name,setName,tr("Название","Name"),false,false,80)}{btn("Transport: "+(transport==="stdio"?"Termux stdio":"HTTPS"),()=>setTransport(v=>v==="http"?"stdio":"http"),!ready)}
+  {transport==="stdio"?<>{field(argvText,setArgvText,'["python","server.py"]',false,true,6000)}<Text style={hint}>{tr("Массив аргументов установленной программы, без shell. Для stdio нужен Python в Termux. Не вводите секреты в аргументы.","JSON argv of installed program, no shell. Requires Python in Termux. Do not put secrets in arguments.")}</Text>{btn(tr("Установить Filesystem MCP (npm)","Install Filesystem MCP (npm)"),installFilesystem,termux!=="ready")}</>:<>{field(url,setUrl,"https://…/mcp")}{field(token,setToken,tr("Bearer-токен (если нужен)","Bearer token (optional)"),true,false,4096)}</>}
+  {transport==="http"&&btn("MCP "+protocol,()=>setProtocol(old=>old==="2025-06-18"?"2026-07-28":"2025-06-18"),!ready)}{btn(t("common.save"),saveConnector,!ready||!name.trim()||!(transport==="stdio"?argvText.trim():url.trim()))}{editId?btn(t("common.cancel"),resetConnectorForm):null}
   </View>
   <View style={box}><Text style={title}>{tr("Задача агента","Agent task")}</Text>{field(task,v=>{setTask(v);invalidate()},tr("Например: проверь версию Python в Termux","For example: check Python version in Termux"),false,true,4000)}
    {btn(results.length?tr("Следующий шаг","Next step"):tr("Запустить агента","Run agent"),startProposal,!ready||!task.trim()||!!proposal||results.length>=8||(config.mode==="local"?!model:!config.cloud.token))}
