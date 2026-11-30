@@ -15,11 +15,13 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: palette.cyan,
         tabBarInactiveTintColor: palette.muted,
-        tabBarLabelStyle: { fontFamily: palette.mono, fontSize: 10, letterSpacing: 0.5 },
-        tabBarStyle: { backgroundColor: palette.bg, borderTopColor: palette.borderGlow },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: "500" },
+        tabBarActiveBackgroundColor: palette.surface,
+        tabBarItemStyle: { borderRadius: 16, marginHorizontal: 5, marginTop: 4, paddingVertical: 3 },
+        tabBarStyle: { backgroundColor: palette.bg, borderTopColor: palette.border },
         headerStyle: { backgroundColor: palette.bg },
         headerTintColor: palette.cyan,
-        headerTitleStyle: { color: palette.text, fontFamily: palette.mono, fontSize: 15 },
+        headerTitleStyle: { color: palette.text, fontSize: 20, fontWeight: "600" },
         headerShadowVisible: false,
       }}
     >
