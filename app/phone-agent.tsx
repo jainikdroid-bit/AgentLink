@@ -44,7 +44,7 @@ export default function PhoneAgent(){
    for(const m of all)if(await inspectLocalModel(m).catch(()=> "unknown")==="installed")installed.push(m)
    if(!alive.current)return
    const hash=params.hash&&installed.some(m=>localModelKey(m)===params.hash)?params.hash:saved.hash
-   setModels(installed);setConfig({...saved,hash:installed.some(m=>localModelKey(m)===hash)?hash:installed[0]?localModelKey(installed[0]):"",mode:params.hash?"local":saved.mode});setCloudDraft(saved.cloud);setTermux(await termuxState().catch(()=> "unavailable"));setReady(true)
+   setModels(installed);setConfig({...saved,hash:installed.some(m=>localModelKey(m)===hash)?hash:installed[0]?localModelKey(installed[0]):"",mode:params.hash?"local":saved.mode});setCloudDraft(saved.cloud);setTermux(await termuxState().catch(():TermuxState=> "unavailable"));setReady(true)
    if(typeof params.mcpName==="string"&&typeof params.mcpUrl==="string"){setName(params.mcpName.slice(0,80));setUrl(params.mcpUrl.slice(0,2048));setToken("");setEditId("")}
   }catch(e){if(alive.current)setStatus(String(e))}
  })();return()=>{alive.current=false;void cancelLocal().catch(()=>{})}},[params.hash,params.mcpName,params.mcpUrl])
