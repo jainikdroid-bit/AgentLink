@@ -89,6 +89,7 @@
       }
     },
     "appearance": {
+      "graphite": "Graphite",
       "title": "外観",
       "character3d": "フローティング3Dキャラクター",
       "cyber": "Cyber",
@@ -311,6 +312,9 @@
     }
   },
   "sessionsList": {
+    "modelUnknown": "モデル不明",
+    "modelRequested": "指定モデル：{{model}}",
+    "otherModels": "他 {{count}} モデル",
     "untitledSession": "タイトルなしセッション",
     "time": {
       "justNow": "たった今",
@@ -845,6 +849,7 @@
     }
   },
   "avatar": {
+    "wander": "画面内を歩く",
     "show": "3Dチェリーを表示",
     "showHint": "アプリの上に浮かび、エージェントに反応します。ドラッグで移動、長押しでこのメニュー。",
     "opacity": "透明度",
