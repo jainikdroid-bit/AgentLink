@@ -89,6 +89,7 @@
       }
     },
     "appearance": {
+      "graphite": "Graphite",
       "title": "Darstellung",
       "character3d": "Schwebender 3D-Charakter",
       "cyber": "Cyber",
@@ -311,6 +312,9 @@
     }
   },
   "sessionsList": {
+    "modelUnknown": "Modell unbekannt",
+    "modelRequested": "Angefordert: {{model}}",
+    "otherModels": "+{{count}} weitere Modelle",
     "untitledSession": "Sitzung ohne Titel",
     "time": {
       "justNow": "Soeben",
@@ -845,6 +849,7 @@
     }
   },
   "avatar": {
+    "wander": "Über den Bildschirm laufen",
     "show": "3D-Cheri anzeigen",
     "showHint": "Sie schwebt über der App und reagiert auf den Agenten. Zieh sie herum; lange drücken öffnet dieses Menü.",
     "opacity": "Transparenz",
