@@ -9,6 +9,7 @@ import {restoreModelLibrary,localModelKey,type HfFile} from "../src/lib/phone-mo
 import {inspectLocalModel,generateLocal,cancelLocal,vaultRead,vaultWrite} from "../src/lib/native-local-models"
 import {termuxState,runInTermux,type TermuxState} from "../src/lib/termux"
 import {httpsEndpoint,connectorValid,parsePhoneProposal,phoneAgentPrompt,type PhoneConnector,type PhoneTool,type PhoneCloud,type PhoneProposal} from "../src/lib/phone-agent-pure"
+import {explainMcpError} from "../src/lib/mcp-diagnostics"
 import {PhoneMcpClient,cloudPhoneGenerate} from "../src/lib/phone-agent-network"
 
 const KEY="phone_agent_config_v1"
@@ -25,7 +26,7 @@ function readConfig(raw:unknown):Config{
 }
 export default function PhoneAgent(){
  const p=useTheme(),{i18n,t}=useTranslation(),tr=(ru:string,en:string)=>i18n.language.startsWith("ru")?ru:en
- const params=useLocalSearchParams<{hash?:string}>()
+ const params=useLocalSearchParams<{hash?:string;mcpName?:string;mcpUrl?:string}>()
  const [config,setConfig]=useState<Config>(EMPTY),[cloudDraft,setCloudDraft]=useState<PhoneCloud>(EMPTY_CLOUD)
  const [models,setModels]=useState<HfFile[]>([]),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("")
  const [termux,setTermux]=useState<TermuxState>("unavailable"),[termuxEnabled,setTermuxEnabled]=useState(false)
@@ -44,8 +45,9 @@ export default function PhoneAgent(){
    if(!alive.current)return
    const hash=params.hash&&installed.some(m=>localModelKey(m)===params.hash)?params.hash:saved.hash
    setModels(installed);setConfig({...saved,hash:installed.some(m=>localModelKey(m)===hash)?hash:installed[0]?localModelKey(installed[0]):"",mode:params.hash?"local":saved.mode});setCloudDraft(saved.cloud);setTermux(await termuxState().catch(()=> "unavailable"));setReady(true)
+   if(typeof params.mcpName==="string"&&typeof params.mcpUrl==="string"){setName(params.mcpName.slice(0,80));setUrl(params.mcpUrl.slice(0,2048));setToken("");setEditId("")}
   }catch(e){if(alive.current)setStatus(String(e))}
- })();return()=>{alive.current=false;void cancelLocal().catch(()=>{})}},[params.hash])
+ })();return()=>{alive.current=false;void cancelLocal().catch(()=>{})}},[params.hash,params.mcpName,params.mcpUrl])
  const run=async(fn:()=>Promise<void>)=>{if(lock.current||!ready)return;lock.current=true;setBusy(true);setStatus("");try{await fn()}catch(e){if(alive.current)setStatus(e instanceof Error?e.message:String(e))}finally{lock.current=false;if(alive.current)setBusy(false)}}
  const persist=async(next:Config)=>{await vaultWrite(KEY,next);if(alive.current)setConfig(next)}
  const changeConfig=(next:Config)=>void run(async()=>{await persist(next);invalidate()})
@@ -128,11 +130,11 @@ export default function PhoneAgent(){
    <Text style={hint}>{tr("Каждая команда требует отдельного подтверждения. Окружение — Termux на этом телефоне, с его обычными правами.","Every command requires separate approval. Environment: Termux on this phone, with its normal permissions.")}</Text>
    {btn(tr("Проверить Termux","Check Termux"),()=>void run(async()=>setTermux(await termuxState())),!ready)}{btn(tr("Настройка Termux","Set up Termux"),()=>router.push("/termux-setup"))}
   </View>
-  <View style={box}><Text style={title}>{tr("MCP на телефоне","MCP on phone")}</Text><Text style={hint}>{tr("Собственные HTTPS Streamable HTTP коннекторы. Токены хранятся зашифрованными и не передаются модели.","Your HTTPS Streamable HTTP connectors. Tokens are encrypted and never included in the model prompt.")}</Text>
+  <View style={box}><Text style={title}>{tr("MCP на телефоне","MCP on phone")}</Text>{btn(tr("Каталог MCP","MCP catalog"),()=>router.push("/mcp-catalog"))}<Text style={hint}>{tr("Собственные HTTPS Streamable HTTP коннекторы. Токены хранятся зашифрованными и не передаются модели.","Your HTTPS Streamable HTTP connectors. Tokens are encrypted and never included in the model prompt.")}</Text>
   {config.connectors.map(c=><View key={c.id} style={{padding:10,borderWidth:1,borderColor:p.border,borderRadius:10,gap:6}}>
    <View style={{flexDirection:"row",alignItems:"center"}}><Text style={[txt,{flex:1}]}>{c.name}</Text><Switch disabled={busy} value={c.enabled} onValueChange={v=>toggleConnector(c,v)}/></View>
    <Text selectable style={hint}>{c.url} · {c.protocol}</Text><Text style={hint}>{!c.enabled?tr("Выключен","Disabled"):catalog[c.id]?tr("Инструментов: ","Tools: ")+catalog[c.id].length:tr("Не проверен","Not tested")}</Text>
-   {errors[c.id]?<Text selectable style={{color:p.red}}>{errors[c.id]}</Text>:null}
+   {errors[c.id]?<View style={{gap:4}}><Text selectable style={{color:p.red}}>{explainMcpError(errors[c.id],i18n.language.startsWith("ru"),c.name).code} · {explainMcpError(errors[c.id],i18n.language.startsWith("ru"),c.name).description}</Text><Text selectable style={hint}>{explainMcpError(errors[c.id],i18n.language.startsWith("ru"),c.name).recommendation}</Text><Text selectable style={hint}>{errors[c.id].slice(0,500)}</Text></View>:null}
    {catalog[c.id]?.length?<Text selectable style={hint}>{catalog[c.id].map(x=>x.name).join(" · ")}</Text>:null}
    {btn(tr("Подключить / проверить","Connect / test"),()=>void run(()=>refreshConnector(c)),!c.enabled)}{btn(tr("Редактировать","Edit"),()=>selectEdit(c))}{btn(t("common.delete"),()=>removeConnector(c))}
   </View>)}
