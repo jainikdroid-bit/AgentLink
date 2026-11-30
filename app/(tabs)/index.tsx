@@ -67,6 +67,7 @@ function SessionItem({
   selected,
   onToggleSelect,
   onEnterSelect,
+  onRename,
 }: {
   session: Session
   presentation?: SessionPresentation
@@ -76,6 +77,7 @@ function SessionItem({
   selected: boolean
   onToggleSelect: () => void
   onEnterSelect: () => void
+  onRename: () => void
 }) {
   const palette = useTheme()
   const styles = useThemedStyles(baseStyles)
@@ -145,12 +147,13 @@ function SessionItem({
           {shortDir && (
             <View style={styles.sessionDirBadge}>
               <Ionicons name="folder-outline" size={12} color={isDark ? palette.muted : palette.muted} />
-              <Text style={[styles.sessionDirText, isDark && styles.metaDark]}>{shortDir}</Text>
+              <Text numberOfLines={1} style={[styles.sessionDirText, isDark && styles.metaDark, {flexShrink:1}]}>{shortDir}</Text>
             </View>
           )}
         </View>
       </View>
-      {selecting ? null : <Ionicons name="chevron-forward" size={20} color={isDark ? palette.muted : palette.muted} />}
+      {!selecting && <TouchableOpacity onPress={e => { e.stopPropagation(); onRename() }} accessibilityLabel={t("sessionsList.selection.rename")} hitSlop={6} style={{padding:10, marginLeft:4}}><Ionicons name="create-outline" size={19} color={palette.muted}/></TouchableOpacity>}
+      {selecting ? null : <Ionicons name="chevron-forward" size={17} color={palette.muted} />}
     </TouchableOpacity>
   )
 }
@@ -820,6 +823,7 @@ export default function SessionsScreen() {
               selected={selection.ids.includes(row.session.id)}
               onToggleSelect={() => dispatchSelection({ type: "toggle", id: row.session.id })}
               onEnterSelect={() => dispatchSelection({ type: "enter", id: row.session.id })}
+              onRename={() => handleRename(row.session)}
             />
           )
         }
@@ -1248,12 +1252,17 @@ const baseStyles = StyleSheet.create({
   sessionItem: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#1c2333",
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    marginHorizontal: 12,
+    marginVertical: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#1c2333",
+    backgroundColor: "#0d1018",
   },
   sessionItemDark: {
-    borderBottomColor: "#0d1018",
+    borderColor: "#1c2333",
   },
   sessionItemSelected: {
     backgroundColor: "rgba(34, 211, 238, 0.12)",
@@ -1314,9 +1323,9 @@ const baseStyles = StyleSheet.create({
   sessionTitle: {
     flex: 1,
     fontSize: 16,
-    fontWeight: "500",
+    fontWeight: "600",
     color: "#07080c",
-    marginBottom: 4,
+    marginBottom: 3,
   },
   textDark: {
     color: "#ffffff",
@@ -1331,6 +1340,7 @@ const baseStyles = StyleSheet.create({
     justifyContent: "space-between",
   },
   sessionDirBadge: {
+    maxWidth: "55%",
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
