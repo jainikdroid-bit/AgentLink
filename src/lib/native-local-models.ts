@@ -43,3 +43,8 @@ export async function vaultWrite(name:string,value:unknown){await engine().vault
 export async function vaultRemove(name:string){await engine().vaultRemove(name)}
 
 export async function modelCatalog(url:string):Promise<unknown>{return JSON.parse(await engine().catalog(url))}
+
+export async function modelReadme(repo:string,revision:string):Promise<string>{
+ if(!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/.test(repo)||! /^[a-f0-9]{40}$/i.test(revision))throw Error("Invalid model README source")
+ return engine().catalog("https://huggingface.co/"+repo+"/resolve/"+revision+"/README.md")
+}
