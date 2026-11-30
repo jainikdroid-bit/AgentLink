@@ -77,6 +77,7 @@
       "notificationsDisabledMessage": "Enable notifications for OpenCode in your device settings to receive alerts."
     },
     "mcp": {
+      "catalog": "MCP catalog",
       "description": "Tools your agent can use on the computer: mail, browser, phone and more. Switch them on or off here.",
       "empty": "This server reports no connectors.",
       "refresh": "Refresh",
@@ -659,6 +660,8 @@
     "failedMessage": "Could not prepare the shared content. Try again."
   },
   "phone": {
+    "agentTitle": "Phone agent",
+    "agentTermuxHelp": "The phone agent can use Termux without a PC. The computer bridge is only required for agents running on a PC.",
     "section": "Phone tools for the AI agent",
     "master": "Let the agent use my phone",
     "masterHint": "Works while this app is open. Everything below starts off.",
