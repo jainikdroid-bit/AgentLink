@@ -89,6 +89,7 @@
       }
     },
     "appearance": {
+      "graphite": "Graphite",
       "title": "外观",
       "character3d": "悬浮 3D 角色",
       "cyber": "Cyber",
@@ -311,6 +312,9 @@
     }
   },
   "sessionsList": {
+    "modelUnknown": "未知模型",
+    "modelRequested": "请求的模型：{{model}}",
+    "otherModels": "另有 {{count}} 个模型",
     "untitledSession": "未命名会话",
     "time": {
       "justNow": "刚刚",
@@ -845,6 +849,7 @@
     }
   },
   "avatar": {
+    "wander": "在屏幕上走动",
     "show": "显示 3D Cheri",
     "showHint": "她漂浮在应用上方，会对智能体作出反应。可以拖动；长按打开此菜单。",
     "opacity": "透明度",
