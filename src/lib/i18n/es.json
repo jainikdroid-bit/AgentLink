@@ -89,6 +89,7 @@
       }
     },
     "appearance": {
+      "graphite": "Graphite",
       "title": "Apariencia",
       "character3d": "Personaje 3D flotante",
       "cyber": "Cyber",
@@ -311,6 +312,9 @@
     }
   },
   "sessionsList": {
+    "modelUnknown": "Modelo desconocido",
+    "modelRequested": "Solicitado: {{model}}",
+    "otherModels": "+{{count}} modelos más",
     "untitledSession": "Sesión sin título",
     "time": {
       "justNow": "Ahora mismo",
@@ -845,6 +849,7 @@
     }
   },
   "avatar": {
+    "wander": "Caminar por la pantalla",
     "show": "Mostrar Cheri 3D",
     "showHint": "Flota sobre la app y reacciona al agente. Arrástrala; mantén pulsado para este menú.",
     "opacity": "Transparencia",
