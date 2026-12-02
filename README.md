@@ -94,7 +94,13 @@ any screen, and the notification has the same buttons.
 
 **Talk to it.** Tap the headset: speak, hear the reply, and it listens again.
 
-**Share to OpenCode.** Send text, links, images and small files from any app into a session. Search and pin sessions.
+**Share to AgentLink.** Send text, links, images and small files from any app into a session. Search, multi-select, merge context and pin sessions.
+
+**Workspace & Git.** Monitor your computer's CPU, RAM, disk and uptime; reopen saved ACP agent sessions; browse project files and diffs; stage, commit, switch branches or create isolated worktrees; edit files with offline syntax highlighting; preview local dev servers; and track all active agents from the global attention center and message queue.
+
+**On-device local AI (no Termux required).** Run GGUF models directly on Android via the built-in native `llama.cpp` module (`:localmodel`), with hardware performance presets, thermal protection and reproducible local benchmarks.
+
+**Themes & automatic verified updates.** Switch between Cyber (default), Aurora, Nebula and Ember themes. Verified APK auto-updates (checked via SHA-256 against GitHub Releases, with Android install confirmation) are enabled by default in v0.27.2, and the desktop launcher (v12) updates itself automatically. See [`docs/UPDATES.md`](docs/UPDATES.md).
 
 **Give the agent a phone (optional).** Ready-made tools let an agent look at and tap the screen, read the
 battery, send notifications, take photos and more, always behind per-action approval. See
@@ -106,21 +112,21 @@ credentials in the Android Keystore, dark mode.
 **Terminal and files.** Open a real shell on the computer (xterm in a WebView, with Esc / Tab / Ctrl and
 arrow keys) or browse the project and read files, straight from the session header.
 
-## Meet Cheri
+## Meet Cheri, Byte, and Orbit
 
 <p align="center"><img src="docs/brand/cheri.png" width="160" alt="Cheri" /></p>
 
-**Cheri** is the AgentLink mascot. Her ear lights and face show what the agent is doing (thinking, working, writing,
-done, offline). She waves, winks, yawns, naps and plays little skits, and reacts when you tap her.
+**Cheri** is the default AgentLink mascot. Her ear lights and face show what the agent is doing (thinking, working, writing,
+done, offline). She waves, winks, yawns, naps and plays skits in rotation, and reacts when you tap her.
 
-- **3D Cheri** floats over the whole app. She types while the agent works, holds her chin under a light bulb while it
-  thinks, celebrates when it is done and sleeps when the computer is off. Drag her anywhere, pinch to resize, a quick tap
-  goes through her to the button underneath, hold to pick her up and hold a little longer for her menu (hide, transparency, size).
-- Turn her on or off in **Settings → Avatar**. Without the 3D model you get the animated 2D Cheri.
-- The earlier robot mascot **RIG** is still selectable in Settings (including the offline runner game, **RIG RUN**).
+- **3D Cheri** floats over the whole app. She types while the agent works, crouches and ponders during long thinking,
+  celebrates when it is done and sleeps when the computer is off. Drag her anywhere, pinch to resize, a quick tap
+  cycles her skit and passes through to the button underneath, hold to pick her up and hold a little longer for her menu (hide, transparency, size).
+- **Byte** (3D companion fox) and **Orbit** (3D companion robot) are original Three.js procedural 3D companions you can select in **Settings → Avatar**, alongside the animated 2D Cheri.
+- The earlier robot mascot **RIG** is also selectable in Settings (including the offline runner game, **RIG RUN**).
 
-Design: dark only, blue-black with neon cyan and magenta accents, monospace in the chrome. Tokens live in
-[`src/theme/cyber.ts`](src/theme/cyber.ts).
+Design: dark themes — Cyber (default neon cyan/magenta), Aurora, Nebula and Ember — with monospace in the chrome. Tokens live in
+[`src/theme/palettes.ts`](src/theme/palettes.ts) and [`src/theme/cyber.ts`](src/theme/cyber.ts).
 
 **Credit.** The 3D model is "Sendagaya Shino" by the VRoid project (pixiv), an official VRoid Studio sample model. Its
 license allows redistribution, modification and commercial use; see
@@ -172,9 +178,9 @@ For trusted home Wi-Fi only, replace the final `sh` with `sh -s -- --mode lan`.
 
 </details>
 
-### Upcoming update: 0.26.6
+### Latest release: v0.27.2
 
-The [development branch](https://github.com/jainikdroid-bit/AgentLink/tree/fix/agentlink-auth-guide) adds an in-app setup wizard with expandable explanations, two-step LAN / three-step Tailscale routes, improved credential checks and clearer retry states. Cheri's drag, pinch and animation behavior is unchanged. These changes are not yet a published APK; check Releases for installable builds.
+[AgentLink v0.27.2](https://github.com/jainikdroid-bit/AgentLink/releases/latest) includes the guided in-app setup wizard (2-step LAN / 3-step Tailscale), Workspace (hardware monitor, saved ACP sessions, Git & worktrees, live editor, dev preview, attention center, message queue), on-device native `llama.cpp` local AI, Aurora/Nebula/Ember themes, Byte and Orbit 3D companions, desktop launcher v12, and verified APK auto-updates enabled by default. Release builds are published as `AgentLink-<version>-<abi>.apk` and `AgentLink-<version>.apk` with `SHA256SUMS-<version>`.
 
 ### Let an AI agent do it
 
@@ -216,8 +222,8 @@ Requirements: Node 22+, JDK 17, Android SDK.
 
 ```bash
 npm ci
-npm run typecheck && npm test      # unit tests
-node scripts/build-cheri3d.mjs     # bundles the 3D Cheri (three, three-vrm, esbuild are devDependencies)
+npm run typecheck && npm run check:versions && npm test      # unit & i18n tests
+node scripts/build-cheri3d.mjs                               # bundles 3D Cheri, Byte and Orbit
 cd android && ./gradlew assembleRelease
 ```
 

@@ -38,7 +38,7 @@ It is safe to run the command again at any time: it repairs instead of duplicati
 ## Step 2. On the phone: install the app
 
 1. Scan the **first** QR code, or open the [Releases page](https://github.com/jainikdroid-bit/AgentLink/releases/latest),
-   download `OpenCode-Mobile-<version>.apk` (the file name still starts with the old app name) and open it. Android asks once to allow installs from your browser: allow it.
+   download `AgentLink-<version>-arm64-v8a.apk` (or the universal `AgentLink-<version>.apk`) and open it. Android asks once to allow installs from your browser: allow it.
 2. Install **Tailscale** from Google Play and sign in with the **same account** as on the computer.
 
 ## Step 3. On the phone: connect
@@ -92,7 +92,7 @@ stays the recommended default.
 
 ## Handy features
 
-- **Share to OpenCode:** in any app tap Share and pick OpenCode; text, links, images and small text files land in a session.
+- **Share to AgentLink:** in any app tap Share and pick AgentLink; text, links, images and small text files land in a session.
 - **Voice conversation:** tap the headset next to the microphone, speak, hear the answer, and it listens again.
 - **Quick permissions:** when the agent asks to run something, a banner (and the notification) has Deny / Always / Allow.
 - **Search and pin sessions:** the search box on the Sessions screen; long-press a session to pin it.

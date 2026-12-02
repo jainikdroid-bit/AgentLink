@@ -37,7 +37,7 @@ Komutu istediğiniz zaman güvenle tekrar çalıştırabilirsiniz: çoğaltmaz, 
 ## Adım 2. Telefonda: uygulamayı kurun
 
 1. **İlk** QR kodunu tarayın ya da [sürümler sayfasını](https://github.com/jainikdroid-bit/AgentLink/releases/latest) açıp
-   `OpenCode-Mobile-<sürüm>.apk` dosyasını indirin ve açın. Android, tarayıcıdan kuruluma bir kez izin sorar: izin verin.
+   `AgentLink-<sürüm>.apk` dosyasını indirin ve açın. Android, tarayıcıdan kuruluma bir kez izin sorar: izin verin.
 2. Google Play'den **Tailscale**'i kurun ve bilgisayardaki **aynı hesapla** giriş yapın.
 
 ## Adım 3. Telefonda: bağlanın

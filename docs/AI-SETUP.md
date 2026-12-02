@@ -59,11 +59,11 @@ cannot be scanned, the person taps **Pair with a code** in the app and types the
 
 ## Step 2: get the app onto the phone
 
-Latest APK: `GET https://api.github.com/repos/jainikdroid-bit/AgentLink/releases/latest`, asset `OpenCode-Mobile-<version>.apk`;
-verify it against the asset `SHA256SUMS`. Pick the first option that applies:
+Latest APK: `GET https://api.github.com/repos/jainikdroid-bit/AgentLink/releases/latest`, asset `AgentLink-<version>-arm64-v8a.apk` (or universal `AgentLink-<version>.apk`);
+verify it against the asset `SHA256SUMS-<version>`. Pick the first option that applies:
 
 1. **Phone already visible to adb** (`adb devices` lists it; wireless debugging counts): download, verify, then
-   `adb install -r OpenCode-Mobile-<version>.apk`. The person does nothing.
+   `adb install -r AgentLink-<version>-arm64-v8a.apk`. The person does nothing.
 2. **No adb:** tell the person to open `https://github.com/jainikdroid-bit/AgentLink/releases/latest` on the phone,
    download the APK and open it (allow installs from the browser when Android asks). Alternatively run Step 1 without
    `-NoOpen`: it opens a page on the computer with a QR code for that download link.

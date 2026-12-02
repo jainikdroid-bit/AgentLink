@@ -37,7 +37,7 @@ curl -fsSL https://raw.githubusercontent.com/jainikdroid-bit/AgentLink/main/tool
 ## 2단계. 휴대폰에서: 앱 설치
 
 1. **첫 번째** QR 코드를 스캔하거나 [릴리스 페이지](https://github.com/jainikdroid-bit/AgentLink/releases/latest)를 열어
-   `OpenCode-Mobile-<버전>.apk`를 내려받아 실행하세요. Android가 브라우저에서의 설치 허용을 한 번 묻습니다. 허용하세요.
+   `AgentLink-<버전>.apk`를 내려받아 실행하세요. Android가 브라우저에서의 설치 허용을 한 번 묻습니다. 허용하세요.
 2. Google Play에서 **Tailscale**을 설치하고 컴퓨터와 **같은 계정**으로 로그인하세요.
 
 ## 3단계. 휴대폰에서: 연결

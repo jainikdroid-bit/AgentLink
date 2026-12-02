@@ -38,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/jainikdroid-bit/AgentLink/main/tool
 ## Крок 2. На телефоні: встановіть застосунок
 
 1. Відскануйте **перший** QR-код або відкрийте [сторінку випусків](https://github.com/jainikdroid-bit/AgentLink/releases/latest),
-   завантажте `OpenCode-Mobile-<версія>.apk` і відкрийте його. Android один раз спитає дозвіл на встановлення з браузера: дозвольте.
+   завантажте `AgentLink-<версія>.apk` і відкрийте його. Android один раз спитає дозвіл на встановлення з браузера: дозвольте.
 2. Встановіть **Tailscale** із Google Play і увійдіть у **той самий обліковий запис**, що й на комп'ютері.
 
 ## Крок 3. На телефоні: підключіться

@@ -38,7 +38,7 @@ Puedes volver a ejecutar el comando cuando quieras sin riesgo: repara en lugar d
 ## Paso 2. En el móvil: instala la app
 
 1. Escanea el **primer** código QR, o abre la [página de versiones](https://github.com/jainikdroid-bit/AgentLink/releases/latest),
-   descarga `OpenCode-Mobile-<versión>.apk` y ábrelo. Android te pedirá una vez permiso para instalar desde el navegador: permítelo.
+   descarga `AgentLink-<versión>.apk` y ábrelo. Android te pedirá una vez permiso para instalar desde el navegador: permítelo.
 2. Instala **Tailscale** desde Google Play e inicia sesión con la **misma cuenta** que en el ordenador.
 
 ## Paso 3. En el móvil: conéctate
