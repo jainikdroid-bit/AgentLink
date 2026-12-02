@@ -33,7 +33,7 @@ import { canInstallApps, installerAvailable, openInstallSettings } from "../../s
 import { CURRENT_VERSION, checkForUpdate, type AvailableUpdate } from "../../src/lib/update-check"
 import { MascotOf } from "../../src/components/Mascot"
 import { AvatarControls } from "../../src/components/FloatingCheri"
-import { MASCOT_KINDS, type MascotKind } from "../../src/lib/mascot-choice"
+import { MASCOT_KINDS, floatingCharacter } from "../../src/lib/mascot-choice"
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type LocalePreference } from "../../src/lib/i18n/locale-resolve"
 import { McpConnectors } from "../../src/components/McpConnectors"
 import { PhoneTools } from "../../src/components/PhoneTools"
@@ -94,7 +94,7 @@ export default function SettingsScreen() {
 
   const { settings, hasBiometrics, updateSettings, lock } = useAuth()
   const {
-    notifications, setNotification, locale, setLocale, mascot, setMascot, theme, setTheme, avatarCharacter, setAvatarCharacter,
+    notifications, setNotification, locale, setLocale, mascot, setMascot, theme, setTheme,
     showThinking, setShowThinking, showActions, setShowActions, replyInMyLanguage, setReplyInMyLanguage, avatar, setAvatar,
     autoUpdateApk, setAutoUpdateApk,
   } = useSettings()
@@ -152,31 +152,59 @@ export default function SettingsScreen() {
     },
     [setLocale],
   )
-  const [showMascots, setShowMascots] = useState(false)
-  const chooseMascot = useCallback(
-    (kind: MascotKind) => {
-      setShowMascots(false)
-      void setMascot(kind)
-    },
-    [setMascot],
-  )
+  const canFloat = floatingCharacter(mascot) !== null
 
   return (
     <ScrollView style={[styles.container, isDark && styles.containerDark]} contentContainerStyle={styles.content}>
       <SettingSection title={t("settings.appearance.title")} isDark={isDark}>
-        <View style={{ padding: 12, gap: 8 }}>
+        <View style={styles.pickerGrid}>
           {THEME_IDS.map(id => (
-            <TouchableOpacity key={id} onPress={() => void setTheme(id)} accessibilityRole="radio" accessibilityState={{ selected: theme === id }} testID={`theme-${id}`} style={{ backgroundColor: PALETTES[id].bg, borderColor: theme === id ? PALETTES[id].cyan : PALETTES[id].border, borderWidth: theme === id ? 2 : 1, borderRadius: 12, padding: 12, flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <TouchableOpacity key={id} onPress={() => void setTheme(id)} accessibilityRole="radio" accessibilityState={{ selected: theme === id }} testID={`theme-${id}`} style={[styles.themeOption, { backgroundColor: PALETTES[id].bg, borderColor: theme === id ? PALETTES[id].cyan : PALETTES[id].border }]}>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: PALETTES[id].text, fontSize: 16, fontWeight: "600" }}>{t(`settings.appearance.${id}`)}</Text>
                 <View style={{ flexDirection: "row", gap: 5, marginTop: 8 }}>
-                  {[PALETTES[id].surface2, PALETTES[id].cyan, PALETTES[id].magenta].map(color => <View key={color} style={{ width: 24, height: 12, borderRadius: 4, backgroundColor: color }} />)}
+                  {[PALETTES[id].surface2, PALETTES[id].cyan, PALETTES[id].magenta].map(color => <View key={color} style={{ width: 12, height: 10, borderRadius: 3, backgroundColor: color }} />)}
                 </View>
               </View>
-              {theme === id && <Ionicons name="checkmark-circle" size={22} color={PALETTES[id].cyan} />}
+              <View style={{ width: 18 }}>{theme === id && <Ionicons name="checkmark-circle" size={18} color={PALETTES[id].cyan} />}</View>
             </TouchableOpacity>
           ))}
         </View>
+      </SettingSection>
+      <SettingSection title={t("settings.sections.avatar")} isDark={isDark}>
+        <View style={styles.pickerGrid}>
+          {MASCOT_KINDS.map(kind => (
+            <TouchableOpacity
+              key={kind}
+              onPress={() => void setMascot(kind)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: mascot === kind }}
+              testID={`avatar-character-${kind}`}
+              style={[styles.avatarOption, { backgroundColor: palette.surface2, borderColor: mascot === kind ? palette.cyan : palette.border }]}
+            >
+              <MascotOf kind={kind} state="idle" size={36} calm />
+              <Text style={{ flex: 1, color: palette.text, fontSize: 13 }}>{t(`settings.mascot.${kind}`)}</Text>
+              <View style={{ width: 16 }}>{mascot === kind && <Ionicons name="checkmark-circle" size={16} color={palette.cyan} />}</View>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {canFloat && (
+          <SettingRow
+            icon="happy-outline"
+            label={t("avatar.show")}
+            description={t("avatar.showHint")}
+            isDark={isDark}
+            right={<Switch value={avatar.enabled} onValueChange={(value) => void setAvatar({ enabled: value })} trackColor={{ false: palette.muted, true: palette.cyanDim }} testID="avatar-enabled" />}
+          />
+        )}
+        {canFloat && avatar.enabled && (
+          <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+            <AvatarControls />
+            <TouchableOpacity onPress={() => void setAvatar({ pos: null })} style={styles.avatarReset}>
+              <Text style={{ color: palette.cyan, fontSize: 14 }}>{t("avatar.reset")}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </SettingSection>
       <SettingSection title={t("settings.sections.mcp")} isDark={isDark}>
         <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
@@ -236,34 +264,6 @@ export default function SettingsScreen() {
             right={<Ionicons name="chevron-forward" size={20} color={isDark ? "#8a93a8" : "#8a93a8"} />}
           />
         )}
-      </SettingSection>
-
-      <SettingSection title={t("settings.sections.avatar")} isDark={isDark}>
-        <Text style={{ color: palette.muted, fontSize: 14, paddingHorizontal: 16, paddingTop: 12 }}>{t("settings.appearance.character3d")}</Text>
-        <View style={{ flexDirection: "row", gap: 8, padding: 12 }}>
-          {(["cheri", "byte", "orbit"] as const).map(kind => (
-            <TouchableOpacity key={kind} onPress={() => void setAvatarCharacter(kind)} accessibilityRole="radio" accessibilityState={{ selected: avatarCharacter === kind }} testID={`avatar-character-${kind}`} style={{ flex: 1, alignItems: "center", padding: 8, backgroundColor: palette.surface2, borderColor: avatarCharacter === kind ? palette.cyan : palette.border, borderWidth: 1, borderRadius: 10 }}>
-              <MascotOf kind={kind} state="idle" size={50} calm />
-              <Text style={{ color: palette.text, fontSize: 13 }}>{t(`settings.mascot.${kind}`)}</Text>
-              {avatarCharacter === kind && <Ionicons name="checkmark-circle" size={16} color={palette.cyan} />}
-            </TouchableOpacity>
-          ))}
-        </View>
-        <SettingRow
-          icon="happy-outline"
-          label={t("avatar.show")}
-          description={t("avatar.showHint")}
-          isDark={isDark}
-          right={<Switch value={avatar.enabled} onValueChange={(value) => void setAvatar({ enabled: value })} trackColor={{ false: "#767577", true: "#34f5a5" }} testID="avatar-enabled" />}
-        />
-        {avatar.enabled ? (
-          <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-            <AvatarControls />
-            <TouchableOpacity onPress={() => void setAvatar({ pos: null })} style={{ paddingTop: 10 }}>
-              <Text style={{ color: "#22d3ee", fontSize: 14 }}>{t("avatar.reset")}</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
       </SettingSection>
 
       <SettingSection title={t("settings.sections.chat")} isDark={isDark}>
@@ -354,14 +354,6 @@ export default function SettingsScreen() {
           right={<Ionicons name="chevron-forward" size={20} color={isDark ? "#8a93a8" : "#8a93a8"} />}
         />
         <SettingRow
-          icon="happy"
-          label={t("settings.mascot.label")}
-          description={t(`settings.mascot.${mascot}`)}
-          isDark={isDark}
-          onPress={() => setShowMascots(true)}
-          right={<MascotOf kind={mascot} state="idle" size={36} calm />}
-        />
-        <SettingRow
           icon="information-circle"
           label={t("settings.about.version")}
           // Was hard-coded "1.0.0" — wrong for every build ever shipped, and the
@@ -434,32 +426,40 @@ export default function SettingsScreen() {
           </View>
         </Pressable>
       </Modal>
-      <Modal visible={showMascots} transparent animationType="fade" onRequestClose={() => setShowMascots(false)}>
-        <Pressable style={styles.langBackdrop} onPress={() => setShowMascots(false)}>
-          <View style={[styles.langSheet, isDark && styles.langSheetDark]}>
-            <Text style={[styles.langTitle, isDark && styles.sectionTitleDark]}>{t("settings.mascot.title")}</Text>
-            {MASCOT_KINDS.map((kind) => (
-              <TouchableOpacity key={kind} style={styles.langRow} onPress={() => chooseMascot(kind)} testID={`mascot-${kind}`}>
-                <View style={styles.mascotOption}>
-                  <MascotOf kind={kind} state="idle" size={56} calm />
-                  <Text style={[styles.langLabel, isDark && { color: "#e8ecf4" }]}>{t(`settings.mascot.${kind}`)}</Text>
-                </View>
-                {mascot === kind ? <Ionicons name="checkmark" size={20} color="#22d3ee" /> : null}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
     </ScrollView>
   )
 }
 
 const baseStyles = StyleSheet.create({
-  mascotOption: {
+  pickerGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    padding: 12,
+  },
+  themeOption: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    minHeight: 60,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 10,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 4,
   },
+  avatarOption: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    padding: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+  },
+  avatarReset: { minHeight: 48, justifyContent: "center" },
   container: {
     flex: 1,
     backgroundColor: "#141926",

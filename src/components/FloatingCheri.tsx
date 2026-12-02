@@ -63,8 +63,15 @@ export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "
   const publishRect = useCallback(() => {
     const native = NativeModules.CheriTouch as { setRect?: (x: number, y: number, w: number, h: number, on: boolean) => void } | undefined
     if (!native?.setRect) return
+    const view = box.current
+    if (!view) {
+      native.setRect(0, 0, 0, 0, false)
+      return
+    }
     const r = PixelRatio.get()
-    box.current?.measureInWindow((x, y, ww, hh) => native.setRect?.(x * r, y * r, ww * r, hh * r, true))
+    view.measureInWindow((x, y, ww, hh) => {
+      if (box.current === view) native.setRect?.(x * r, y * r, ww * r, hh * r, true)
+    })
   }, [])
   useEffect(() => {
     const timer = setTimeout(publishRect, 50)
@@ -171,6 +178,7 @@ export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "
       <Animated.View ref={box} pointerEvents="none" onLayout={publishRect} style={[s.window, { width: w, height: h, opacity: avatar.opacity, transform: pos.getTranslateTransform() }]} testID="floating-cheri">
         <WebView
           ref={web}
+          testID={`floating-character-${character}-${ready ? "ready" : "loading"}`}
           source={source}
           originWhitelist={["*"]}
           allowFileAccess

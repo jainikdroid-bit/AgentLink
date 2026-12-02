@@ -24,6 +24,7 @@ import { usePhoneBridge } from "../src/lib/usePhoneBridge"
 import { useTailnetLifecycle } from "../src/lib/useTailnetLifecycle"
 import { useConnectionHealth } from "../src/lib/useConnectionHealth"
 import { FloatingCheri } from "../src/components/FloatingCheri"
+import { floatingCharacter } from "../src/lib/mascot-choice"
 import { ShareIntentProvider, useShareIntentContext } from "expo-share-intent"
 
 // The app is dark-only: a minimal blue-black look with neon accents.
@@ -32,7 +33,7 @@ Appearance.setColorScheme("dark")
 const queryClient = new QueryClient()
 
 function RootLayout() {
-  const avatarCharacter = useSettings(s => s.avatarCharacter)
+  const avatarCharacter = useSettings(s => s.loaded ? floatingCharacter(s.mascot) : null)
   const palette = useTheme()
   const colorScheme = useColorScheme()
   const isDark = colorScheme === "dark"
@@ -224,8 +225,8 @@ function RootLayout() {
               />
             </Stack>
               <PermissionBanner />
-              <FloatingCheri key={avatarCharacter} character={avatarCharacter} />
-              <StatusBar style={isDark ? "light" : "dark"} />
+              {avatarCharacter && <FloatingCheri key={avatarCharacter} character={avatarCharacter} />}
+              <StatusBar style="light" />
             </AuthGate>
           </QueryClientProvider>
         </BottomSheetModalProvider>

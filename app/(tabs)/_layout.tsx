@@ -1,13 +1,10 @@
 import { useTheme } from "../../src/theme/useTheme"
 import { Tabs } from "expo-router"
-import { useColorScheme } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
 
 export default function TabLayout() {
   const palette = useTheme()
-  const colorScheme = useColorScheme()
-  const isDark = colorScheme === "dark"
   const { t } = useTranslation()
 
   return (
@@ -15,11 +12,11 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: palette.cyan,
         tabBarInactiveTintColor: palette.muted,
-        tabBarLabelStyle: { fontFamily: palette.mono, fontSize: 10, letterSpacing: 0.5 },
-        tabBarStyle: { backgroundColor: palette.bg, borderTopColor: palette.borderGlow },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+        tabBarStyle: { backgroundColor: palette.surface, borderTopColor: palette.border },
         headerStyle: { backgroundColor: palette.bg },
         headerTintColor: palette.cyan,
-        headerTitleStyle: { color: palette.text, fontFamily: palette.mono, fontSize: 15 },
+        headerTitleStyle: { color: palette.text, fontSize: 17, fontWeight: "600" },
         headerShadowVisible: false,
       }}
     >

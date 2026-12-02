@@ -15,3 +15,13 @@ export function isMascotKind(value: unknown): value is MascotKind {
 export function resolveMascot(value: unknown): MascotKind {
   return isMascotKind(value) ? value : DEFAULT_MASCOT
 }
+
+/** Before unification, the floating character and the inline mascot were saved separately. */
+export function resolveStoredMascot(mascot: unknown, legacyAvatar: unknown): MascotKind {
+  if (legacyAvatar === "byte" || legacyAvatar === "orbit") return legacyAvatar
+  return resolveMascot(mascot)
+}
+
+export function floatingCharacter(mascot: MascotKind): Exclude<MascotKind, "rig"> | null {
+  return mascot === "rig" ? null : mascot
+}

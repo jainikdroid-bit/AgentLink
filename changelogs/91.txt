@@ -1,0 +1,3 @@
+v0.27.3 — one avatar picker and clearer navigation
+- Pick Cheri, Byte, Orbit, or RIG in Settings. The same choice controls the inline mascot and the floating character. RIG has no floating 3D model.
+- Themes and avatars are easier to find, and tab labels are larger.
