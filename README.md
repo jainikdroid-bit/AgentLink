@@ -26,22 +26,30 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22d3ee?labelColor=07080c" />
-  <img alt="Platform: Android" src="https://img.shields.io/badge/platform-Android-34f5a5?labelColor=07080c" />
-  <img alt="Built with Expo" src="https://img.shields.io/badge/built%20with-Expo-ff3df0?labelColor=07080c" />
+  <img alt="Platforms: Android & Windows" src="https://img.shields.io/badge/platforms-Android%20%2B%20Windows-34f5a5?labelColor=07080c" />
+  <img alt="Version: v0.27.4" src="https://img.shields.io/badge/release-v0.27.4-ff3df0?labelColor=07080c" />
   <img alt="UI languages" src="https://img.shields.io/badge/UI-11%20languages-8a93a8?labelColor=07080c" />
 </p>
 
+### Fresh screenshots (v0.27.4)
+
+**Android (3D Cheri, Compact Chat Mode, 4 Themes & Unified Avatar Picker)**
+
 <p align="center">
-  <img src="docs/screens/chat.png" width="13%" alt="Chat: the agent's thinking shown open, its actions folded into one line, 3D Cheri floating over the app" />
-  <img src="docs/screens/settings.png" width="13%" alt="Settings: the 3D avatar (transparency, size) and chat options" />
-  <img src="docs/screens/termux.png" width="13%" alt="Set up Termux from the app, step by step" />
-  <img src="docs/screens/models.png" width="13%" alt="Model picker with All / Local / Cloud filter" />
-  <img src="docs/screens/connect.png" width="13%" alt="One-scan pairing with your computer" />
-  <img src="docs/screens/terminal.png" width="13%" alt="A real shell on your computer" />
-  <img src="docs/screens/files.png" width="13%" alt="Project files on your computer" />
+  <img src="docs/screenshots/mobile-sessions.png" width="28%" alt="AgentLink Android v0.27.4: Sessions list with floating 3D Cheri and grouped projects" />
+  <img src="docs/screenshots/mobile-chat.png" width="28%" alt="AgentLink Android v0.27.4: Chat screen with Compact Chat Mode, 3D Cheri, agent and model pickers" />
+  <img src="docs/screenshots/mobile-settings.png" width="28%" alt="AgentLink Android v0.27.4: Settings with Cyber/Aurora/Nebula/Ember themes and unified Cheri/RIG/Byte/Orbit avatar picker" />
 </p>
 
-<p align="center"><sub>Screenshots are from earlier versions, when the mascot was still the robot RIG.</sub></p>
+**Windows Desktop (`AgentLink-Desktop-0.27.4-win-x64-setup.exe`)**
+
+<p align="center">
+  <img src="docs/screenshots/desktop-chats.png" width="88%" alt="AgentLink Desktop v0.27.4: OpenCode chats with Compact Mode, Review/Diff, Auto-Approve, Ctrl+K, PTY Terminal and Live Preview" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/desktop-workspace.png" width="43%" alt="AgentLink Desktop v0.27.4: Workspace, Git diff, file search and Worktrees" />
+  <img src="docs/screenshots/desktop-automations.png" width="43%" alt="AgentLink Desktop v0.27.4: Background Automations scheduler, Project Rules and Prompt Library" />
+</p>
 
 A native Android client for coding agents that run on **your own computer**: [opencode](https://github.com/sst/opencode)
 out of the box, and through the open [Agent Client Protocol](https://agentclientprotocol.com) also Claude Code, Codex,
@@ -134,7 +142,7 @@ license allows redistribution, modification and commercial use; see
 
 ## Get started — choose your connection
 
-[Download Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Windows Desktop Setup (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.3/AgentLink-Desktop-0.27.3-win-x64-setup.exe) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
+[Download Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Windows Desktop Setup (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.4/AgentLink-Desktop-0.27.4-win-x64-setup.exe) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
 
 | Where you connect | Setup |
 |---|---|
@@ -178,9 +186,18 @@ For trusted home Wi-Fi only, replace the final `sh` with `sh -s -- --mode lan`.
 
 </details>
 
-### Latest release: v0.27.3
+### Latest release: v0.27.4
 
-[AgentLink v0.27.3](https://github.com/jainikdroid-bit/AgentLink/releases/latest) includes **AgentLink Desktop for Windows** (`AgentLink-Desktop-0.27.3-win-x64-setup.exe` — native Electron client with Mission Control AttentionBar, OpenCode chats with Auto-Approve / Prompt Queue / Fork / `.md` export / voice input, built-in multi-tab xterm PTY terminal `Ctrl+\``, sandboxed Live Preview, Unified & Side-by-Side Diff Review, Automations scheduler / Project Rules / Prompt Library, `Ctrl+K` Command Palette, `Ctrl+Shift+F` project search, Compact & Undo/Revert, `/` slash commands, smart `@diff`/`@status`/`@terminal`/`@url`/file mentions, attachments, `highlight.js`, MCP manager, ACP agents, multi-tab Workspace/Git & Worktrees editor, local server/launcher control, QR/6-digit phone pairing, native Windows notifications, system tray, autostart, RU/EN, 4 themes), unified Android avatar selection and clearer navigation, the guided in-app setup wizard (2-step LAN / 3-step Tailscale), Workspace, on-device native `llama.cpp` local AI, Aurora/Nebula/Ember themes, Byte and Orbit 3D companions, desktop launcher v13 (UTF-8 body safety, non-blocking ACP discovery, parallel read-only Git queries, resilient rate limiting), and verified APK auto-updates with 24-hour per-version cooldown. Release builds are published as `AgentLink-<version>-<abi>.apk`, `AgentLink-<version>.apk`, `AgentLink-Desktop-<version>-win-x64-setup.exe`, and `AgentLink-launcher-13.cjs` with `SHA256SUMS-<version>`.
+[AgentLink v0.27.4](https://github.com/jainikdroid-bit/AgentLink/releases/latest) delivers community-requested fixes across both **Android** and **Windows Desktop** (`AgentLink-Desktop-0.27.4-win-x64-setup.exe`):
+
+- **Compact Chat Mode** (`opencode-mobile#320`): one-tap/one-click toggle in Settings and chat header folds intermediate reasoning & tool calls into an expandable summary.
+- **OOM-safe long session pagination** (`opencode-mobile#331`): loads the newest 50 messages first with a **Load earlier messages** button and safely truncates giant tool outputs in memory and UI.
+- **Markdown in agent questions** (`opencode#67832`) & **Slash commands on `Enter`** (`opencode#67835`): rich Markdown in interactive agent prompts and instant `/command` selection/send on `Enter` without broken newlines.
+- **Worktree `baseBranch` selector** (`opencode#67824`) + **Launcher v14** (`AgentLink-launcher-14.cjs`): create isolated Git worktrees from any chosen branch, alongside UTF-8 body safety, non-blocking ACP discovery, parallel read-only Git queries, and resilient rate limiting.
+- **Stable session list & explicit ACP `run.failed`** (`cline#15926`, `#15932`): active session stays pinned across SSE updates and ACP errors surface clearly instead of silent completion.
+- **Full AgentLink Desktop for Windows:** Mission Control `AttentionBar`, built-in multi-tab `@xterm/xterm` PTY terminal (`Ctrl+\``), sandboxed Live Preview, Unified & Side-by-Side Diff Review, background Automations scheduler / Project Rules / Prompt Library, `Ctrl+K` Command Palette, `Ctrl+Shift+F` project search, Auto-Approve, Prompt Queue, Fork, `.md` export, smart `@diff`/`@status`/`@terminal`/`@url` contexts, voice input, MCP manager, system tray, autostart, 4 themes, RU/EN.
+
+Release assets: `AgentLink-0.27.4-{arm64-v8a,armeabi-v7a,x86_64}.apk`, universal `AgentLink-0.27.4.apk`, `AgentLink-Desktop-0.27.4-win-x64-setup.exe`, `AgentLink-launcher-14.cjs`, and `SHA256SUMS-0.27.4`.
 
 ### Let an AI agent do it
 
