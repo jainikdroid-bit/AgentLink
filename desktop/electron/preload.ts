@@ -3,7 +3,15 @@ import type {
   AgentLinkBridge,
   ApiRequestOptions,
   ApiResponse,
+  AutomationItem,
+  AutomationRunEvent,
+  AutomationRunRecord,
+  AutomationSaveInput,
   DesktopConfig,
+  ExportMarkdownOptions,
+  ExportMarkdownResult,
+  FetchUrlTextOptions,
+  FetchUrlTextResult,
   LocalActionResult,
   LocalLogsResult,
   LocalProbeResult,
@@ -11,13 +19,20 @@ import type {
   NotifyOptions,
   PairingPayload,
   PickedAttachment,
+  ProjectSearchOptions,
+  ProjectSearchResult,
+  PromptTemplate,
   PtyConnectOptions,
   PtyStatusEvent,
+  ReadProjectRulesOptions,
+  ReadProjectRulesResult,
   ReleaseCheckResult,
   SaveConfigPatch,
   SseEventMessage,
   SseSubscribeOptions,
   StartLauncherResult,
+  WriteProjectRulesOptions,
+  WriteProjectRulesResult,
 } from "../shared/ipc-types.ts"
 
 const sseListeners = new Map<string, (message: SseEventMessage) => void>()
@@ -26,6 +41,7 @@ const ptyListeners = new Map<
   { onData: (data: string) => void; onStatus?: (status: PtyStatusEvent) => void }
 >()
 const focusSessionListeners = new Set<(sessionId: string) => void>()
+const automationRunListeners = new Set<(event: AutomationRunEvent) => void>()
 
 let sseCounter = 0
 let ptyCounter = 0
@@ -80,6 +96,17 @@ ipcRenderer.on("agentlink:focus-session", (_event, sessionId: string) => {
   for (const listener of focusSessionListeners) {
     try {
       listener(sessionId)
+    } catch {
+      // Isolate listener errors
+    }
+  }
+})
+
+ipcRenderer.on("agentlink:automations:run", (_event, payload: AutomationRunEvent) => {
+  if (!payload?.automation || !payload?.run) return
+  for (const listener of automationRunListeners) {
+    try {
+      listener(payload)
     } catch {
       // Isolate listener errors
     }
@@ -185,6 +212,56 @@ const apiBridge: AgentLinkBridge = {
 
   checkRelease(): Promise<ReleaseCheckResult> {
     return ipcRenderer.invoke("agentlink:release:check")
+  },
+
+  searchProjectFiles(options: ProjectSearchOptions): Promise<ProjectSearchResult> {
+    return ipcRenderer.invoke("agentlink:project:search", options)
+  },
+
+  fetchUrlText(options: FetchUrlTextOptions): Promise<FetchUrlTextResult> {
+    return ipcRenderer.invoke("agentlink:net:fetch-url-text", options)
+  },
+
+  readProjectRules(options: ReadProjectRulesOptions): Promise<ReadProjectRulesResult> {
+    return ipcRenderer.invoke("agentlink:project:read-rules", options)
+  },
+
+  writeProjectRules(options: WriteProjectRulesOptions): Promise<WriteProjectRulesResult> {
+    return ipcRenderer.invoke("agentlink:project:write-rules", options)
+  },
+
+  exportMarkdown(options: ExportMarkdownOptions): Promise<ExportMarkdownResult> {
+    return ipcRenderer.invoke("agentlink:dialog:export-markdown", options)
+  },
+
+  prompts: {
+    list(): Promise<PromptTemplate[]> {
+      return ipcRenderer.invoke("agentlink:prompts:list")
+    },
+    save(templates: PromptTemplate[]): Promise<PromptTemplate[]> {
+      return ipcRenderer.invoke("agentlink:prompts:save", templates)
+    },
+  },
+
+  automations: {
+    list(): Promise<AutomationItem[]> {
+      return ipcRenderer.invoke("agentlink:automations:list")
+    },
+    save(item: AutomationSaveInput): Promise<AutomationItem> {
+      return ipcRenderer.invoke("agentlink:automations:save", item)
+    },
+    remove(id: string): Promise<{ ok: boolean }> {
+      return ipcRenderer.invoke("agentlink:automations:remove", id)
+    },
+    runNow(id: string): Promise<AutomationRunRecord> {
+      return ipcRenderer.invoke("agentlink:automations:run-now", id)
+    },
+    onRun(listener: (event: AutomationRunEvent) => void): () => void {
+      automationRunListeners.add(listener)
+      return () => {
+        automationRunListeners.delete(listener)
+      }
+    },
   },
 }
 

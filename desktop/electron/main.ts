@@ -18,6 +18,7 @@ let isQuitting = false
 let configStore: DesktopConfigStore | null = null
 let cleanupAllSse: (() => void) | null = null
 let cleanupAllPty: (() => void) | null = null
+let stopScheduler: (() => void) | null = null
 
 function resolveBuildAsset(filename: string): string {
   const candidates = [
@@ -185,6 +186,7 @@ if (gotLock) {
 
   app.on("before-quit", () => {
     isQuitting = true
+    stopScheduler?.()
     cleanupAllSse?.()
     cleanupAllPty?.()
     tray?.destroy()
@@ -218,6 +220,7 @@ if (gotLock) {
     })
     cleanupAllSse = handlers.cleanupAllSse
     cleanupAllPty = handlers.cleanupAllPty
+    stopScheduler = handlers.stopScheduler
 
     createTray()
     createMainWindow()

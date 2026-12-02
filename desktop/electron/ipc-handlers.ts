@@ -17,17 +17,32 @@ import type {
   ApiRequestOptions,
   ApiResponse,
   ApiTarget,
+  AutomationItem,
+  AutomationRunEvent,
+  AutomationRunRecord,
+  AutomationSaveInput,
   DesktopConfig,
+  ExportMarkdownOptions,
+  ExportMarkdownResult,
+  FetchUrlTextOptions,
+  FetchUrlTextResult,
   LocalServerAction,
   NotifyOptions,
   PickedAttachment,
+  ProjectSearchOptions,
+  ProjectSearchResult,
+  PromptTemplate,
   PtyConnectOptions,
   PtyStatusEvent,
+  ReadProjectRulesOptions,
+  ReadProjectRulesResult,
   ReleaseCheckResult,
   SaveConfigPatch,
   SseEventMessage,
   SseSubscribeOptions,
   ThemeId,
+  WriteProjectRulesOptions,
+  WriteProjectRulesResult,
 } from "../shared/ipc-types.ts"
 import {
   generateLocalPairing,
@@ -39,12 +54,21 @@ import {
   startLocalLauncher,
 } from "./local-control.ts"
 import {
+  fetchUrlText,
+  PromptTemplateStore,
+  readProjectRules,
+  searchProjectFiles,
+  writeProjectRules,
+} from "./project-tools.ts"
+import { AutomationScheduler, type ExecuteAutomationResult } from "./scheduler.ts"
+import {
   buildAttachmentFromBuffer,
   buildProxyHeaders,
   buildPtyHeaders,
   buildPtyWebSocketUrl,
   buildTargetUrl,
   compareSemver,
+  DEFAULT_AUTO_APPROVE,
   DEFAULT_STORED_CONFIG,
   deriveLauncherUrl,
   isAllowedExternalUrl,
@@ -95,6 +119,11 @@ export class DesktopConfigStore {
         mode: parsed.mode === "remote" ? "remote" : "local",
         remotePasswordEncrypted:
           typeof parsed.remotePasswordEncrypted === "string" ? parsed.remotePasswordEncrypted : "",
+        autoApprove: {
+          read: Boolean(parsed.autoApprove?.read),
+          edit: Boolean(parsed.autoApprove?.edit),
+          safeCommands: Boolean(parsed.autoApprove?.safeCommands),
+        },
       }
     } catch {
       return { ...DEFAULT_STORED_CONFIG }
@@ -164,6 +193,17 @@ export class DesktopConfigStore {
     }
     if (typeof patch.minimizeToTray === "boolean") next.minimizeToTray = patch.minimizeToTray
     if (typeof patch.launchAtLogin === "boolean") next.launchAtLogin = patch.launchAtLogin
+    if (patch.autoApprove && typeof patch.autoApprove === "object") {
+      const prevApprove = next.autoApprove ?? DEFAULT_AUTO_APPROVE
+      next.autoApprove = {
+        read: typeof patch.autoApprove.read === "boolean" ? patch.autoApprove.read : prevApprove.read,
+        edit: typeof patch.autoApprove.edit === "boolean" ? patch.autoApprove.edit : prevApprove.edit,
+        safeCommands:
+          typeof patch.autoApprove.safeCommands === "boolean"
+            ? patch.autoApprove.safeCommands
+            : prevApprove.safeCommands,
+      }
+    }
 
     if (patch.remotePassword !== undefined) {
       const rawPwd = String(patch.remotePassword)
@@ -260,8 +300,10 @@ export function registerIpcHandlers(deps: {
   showMainWindow?: () => void
   resolveIconPath?: () => string
   hooks: ConfigStoreHooks
-}): { cleanupAllSse: () => void; cleanupAllPty: () => void } {
+}): { cleanupAllSse: () => void; cleanupAllPty: () => void; stopScheduler: () => void } {
   const { configStore, getMainWindow, showMainWindow, resolveIconPath, hooks } = deps
+  const userDataDir = app.getPath("userData")
+  const promptStore = new PromptTemplateStore(userDataDir)
 
   // Map<webContentsId, Map<subscriptionId, AbortController>>
   const sseStreams = new Map<number, Map<string, AbortController>>()
@@ -693,7 +735,7 @@ export function registerIpcHandlers(deps: {
   })
 
   // ----- Native OS notifications -----
-  ipcMain.handle("agentlink:notify", (_event, options: NotifyOptions): void => {
+  const showDesktopNotification = (options: NotifyOptions): void => {
     if (!Notification.isSupported()) return
     const knownSecrets: string[] = []
     try {
@@ -734,6 +776,10 @@ export function registerIpcHandlers(deps: {
       }
     })
     notification.show()
+  }
+
+  ipcMain.handle("agentlink:notify", (_event, options: NotifyOptions): void => {
+    showDesktopNotification(options)
   })
 
   // ----- Chat attachments file picker (10 MiB max per file) -----
@@ -878,5 +924,192 @@ export function registerIpcHandlers(deps: {
     }
   })
 
-  return { cleanupAllSse, cleanupAllPty }
+  // ----- Stage 3: Project search, URL reader, project rules, markdown export, prompts & automations -----
+  ipcMain.handle(
+    "agentlink:project:search",
+    (_event, options: ProjectSearchOptions): ProjectSearchResult => searchProjectFiles(options),
+  )
+
+  ipcMain.handle(
+    "agentlink:net:fetch-url-text",
+    (_event, options: FetchUrlTextOptions): Promise<FetchUrlTextResult> => fetchUrlText(options),
+  )
+
+  ipcMain.handle(
+    "agentlink:project:read-rules",
+    (_event, options: ReadProjectRulesOptions): ReadProjectRulesResult => readProjectRules(options),
+  )
+
+  ipcMain.handle(
+    "agentlink:project:write-rules",
+    (_event, options: WriteProjectRulesOptions): WriteProjectRulesResult => writeProjectRules(options),
+  )
+
+  ipcMain.handle(
+    "agentlink:dialog:export-markdown",
+    async (_event, options: ExportMarkdownOptions): Promise<ExportMarkdownResult> => {
+      const rawName = String(options?.defaultName || "session-export.md")
+        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
+        .trim()
+      const fileName = rawName.toLowerCase().endsWith(".md") ? rawName : `${rawName || "session-export"}.md`
+      const win = getMainWindow()
+      const saveOpts: Electron.SaveDialogOptions = {
+        defaultPath: fileName,
+        filters: [
+          { name: "Markdown", extensions: ["md"] },
+          { name: "All Files", extensions: ["*"] },
+        ],
+      }
+      const res = win ? await dialog.showSaveDialog(win, saveOpts) : await dialog.showSaveDialog(saveOpts)
+      if (res.canceled || !res.filePath) {
+        return { ok: true, saved: false }
+      }
+      try {
+        fs.writeFileSync(res.filePath, String(options?.content ?? ""), "utf8")
+        return { ok: true, saved: true, filePath: res.filePath }
+      } catch (error) {
+        return {
+          ok: false,
+          saved: false,
+          error: sanitizeText(error instanceof Error ? error.message : String(error)),
+        }
+      }
+    },
+  )
+
+  ipcMain.handle("agentlink:prompts:list", (): PromptTemplate[] => promptStore.list())
+  ipcMain.handle("agentlink:prompts:save", (_event, templates: PromptTemplate[]): PromptTemplate[] =>
+    promptStore.save(templates),
+  )
+
+  const executeAutomationViaOpenCode = async (item: AutomationItem): Promise<ExecuteAutomationResult> => {
+    let secret = ""
+    try {
+      const conn = resolveConnection(configStore, "server")
+      secret = conn.password
+      const dir = item.directory || configStore.getStored().workspaceDir || undefined
+      const title = `[Auto] ${item.name}`.slice(0, 100)
+
+      const postJson = async (apiPath: string, body: unknown, timeoutMs = 30_000) => {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), timeoutMs)
+        try {
+          const res = await fetch(buildTargetUrl(conn.baseUrl, apiPath), {
+            method: "POST",
+            headers: buildProxyHeaders({
+              username: conn.username,
+              password: conn.password,
+              directory: dir,
+              hasBody: true,
+            }),
+            body: JSON.stringify(body),
+            redirect: "manual",
+            signal: controller.signal,
+          })
+          const text = await res.text()
+          let json: Record<string, unknown> | null = null
+          try {
+            const parsed = text ? JSON.parse(text) : null
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              json = parsed as Record<string, unknown>
+            }
+          } catch {
+            // non-JSON
+          }
+          return { ok: res.ok, status: res.status, json, text }
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+
+      // Try OpenCode v2 (/api/session + /prompt), fall back to v1 (/session + /prompt_async).
+      let apiVersion: "v2" | "v1" = "v2"
+      let createRes = await postJson("/api/session", { title })
+      if (createRes.status === 404 || createRes.status === 405) {
+        apiVersion = "v1"
+        createRes = await postJson("/session", { title })
+      }
+      if (!createRes.ok) {
+        return {
+          ok: false,
+          error: sanitizeText(`Failed to create session (HTTP ${createRes.status})`, secret ? [secret] : []),
+        }
+      }
+
+      const dataObj =
+        apiVersion === "v2" && createRes.json?.data && typeof createRes.json.data === "object"
+          ? (createRes.json.data as Record<string, unknown>)
+          : createRes.json
+      const sessionId = typeof dataObj?.id === "string" ? dataObj.id : ""
+      if (!sessionId) {
+        return { ok: false, error: "Server did not return a session id" }
+      }
+
+      const promptRes =
+        apiVersion === "v2"
+          ? await postJson(`/api/session/${encodeURIComponent(sessionId)}/prompt`, {
+              text: item.prompt,
+              files: [],
+            })
+          : await postJson(`/session/${encodeURIComponent(sessionId)}/prompt_async`, {
+              parts: [{ type: "text", text: item.prompt }],
+            })
+
+      if (!promptRes.ok) {
+        return {
+          ok: false,
+          sessionId,
+          error: sanitizeText(`Prompt failed (HTTP ${promptRes.status})`, secret ? [secret] : []),
+        }
+      }
+
+      return {
+        ok: true,
+        sessionId,
+        summary: `Launched in session ${sessionId.slice(0, 12)}`,
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      return { ok: false, error: sanitizeText(msg, secret ? [secret] : []) }
+    }
+  }
+
+  const scheduler = new AutomationScheduler({
+    userDataDir,
+    execute: executeAutomationViaOpenCode,
+    onRun: (event: AutomationRunEvent) => {
+      const win = getMainWindow()
+      if (win && !win.isDestroyed()) {
+        win.webContents.send("agentlink:automations:run", event)
+      }
+      const isRu = configStore.getStored().language !== "en"
+      showDesktopNotification({
+        title: event.run.ok
+          ? isRu
+            ? `Автоматизация запущена: ${event.automation.name}`
+            : `Automation started: ${event.automation.name}`
+          : isRu
+            ? `Ошибка автоматизации: ${event.automation.name}`
+            : `Automation failed: ${event.automation.name}`,
+        body: event.run.ok
+          ? event.run.summary || (isRu ? "Нажмите, чтобы открыть сессию" : "Click to open session")
+          : event.run.error || "Unknown error",
+        sessionId: event.run.sessionId,
+      })
+    },
+  })
+  scheduler.start()
+
+  ipcMain.handle("agentlink:automations:list", (): AutomationItem[] => scheduler.list())
+  ipcMain.handle("agentlink:automations:save", (_event, input: AutomationSaveInput): AutomationItem =>
+    scheduler.save(input),
+  )
+  ipcMain.handle("agentlink:automations:remove", (_event, id: string): { ok: boolean } =>
+    scheduler.remove(String(id || "")),
+  )
+  ipcMain.handle("agentlink:automations:run-now", (_event, id: string): Promise<AutomationRunRecord> =>
+    scheduler.runNow(String(id || "")),
+  )
+
+  return { cleanupAllSse, cleanupAllPty, stopScheduler: () => scheduler.stop() }
 }

@@ -1,6 +1,7 @@
 import crypto from "node:crypto"
 import path from "node:path"
 import type {
+  AutoApproveConfig,
   DesktopConfig,
   LanguageId,
   NotifyOptions,
@@ -10,6 +11,12 @@ import type {
 
 export const VALID_THEMES: readonly ThemeId[] = ["cyber", "aurora", "nebula", "ember"]
 export const VALID_LANGUAGES: readonly LanguageId[] = ["ru", "en"]
+
+export const DEFAULT_AUTO_APPROVE: AutoApproveConfig = {
+  read: false,
+  edit: false,
+  safeCommands: false,
+}
 
 export interface StoredDesktopConfig {
   theme: ThemeId
@@ -26,6 +33,7 @@ export interface StoredDesktopConfig {
   recentWorkspaces: string[]
   minimizeToTray: boolean
   launchAtLogin: boolean
+  autoApprove: AutoApproveConfig
 }
 
 export const DEFAULT_STORED_CONFIG: StoredDesktopConfig = {
@@ -42,6 +50,7 @@ export const DEFAULT_STORED_CONFIG: StoredDesktopConfig = {
   recentWorkspaces: [],
   minimizeToTray: true,
   launchAtLogin: false,
+  autoApprove: { ...DEFAULT_AUTO_APPROVE },
 }
 
 export interface TitleBarOverlayTheme {
@@ -105,6 +114,11 @@ export function redactConfigForRenderer(
     recentWorkspaces: recent,
     minimizeToTray: typeof s.minimizeToTray === "boolean" ? s.minimizeToTray : true,
     launchAtLogin: typeof s.launchAtLogin === "boolean" ? s.launchAtLogin : false,
+    autoApprove: {
+      read: Boolean(s.autoApprove?.read),
+      edit: Boolean(s.autoApprove?.edit),
+      safeCommands: Boolean(s.autoApprove?.safeCommands),
+    },
     appVersion,
   }
 }

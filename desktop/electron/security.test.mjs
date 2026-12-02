@@ -91,6 +91,7 @@ describe("security: config projection never leaks passwords", () => {
     assert.equal(dto.mode, "remote")
     assert.equal(dto.hasRemotePassword, true)
     assert.equal(dto.appVersion, "0.27.3")
+    assert.deepEqual(dto.autoApprove, { read: false, edit: false, safeCommands: false })
     assert.deepEqual(dto.recentWorkspaces, ["C:\\work\\repo"])
     assert.ok(!serialized.includes("ZW5jcnlwdGVkX2J5dGVz"))
     assert.ok(!serialized.includes("SHOULD_NEVER_APPEAR"))

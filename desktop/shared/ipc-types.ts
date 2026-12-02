@@ -3,6 +3,12 @@ export type LanguageId = "ru" | "en"
 export type ConnectionMode = "local" | "remote"
 export type ApiTarget = "server" | "launcher"
 
+export interface AutoApproveConfig {
+  read: boolean
+  edit: boolean
+  safeCommands: boolean
+}
+
 export interface DesktopConfig {
   theme: ThemeId
   language: LanguageId
@@ -27,6 +33,8 @@ export interface DesktopConfig {
   minimizeToTray: boolean
   /** Start AgentLink Desktop when Windows signs in. */
   launchAtLogin: boolean
+  /** Optional per-category auto-approval toggles (all false by default). */
+  autoApprove: AutoApproveConfig
   /** App version from Electron package.json. */
   appVersion: string
 }
@@ -49,6 +57,7 @@ export interface SaveConfigPatch {
   recentWorkspaces?: string[]
   minimizeToTray?: boolean
   launchAtLogin?: boolean
+  autoApprove?: Partial<AutoApproveConfig>
 }
 
 export interface ApiRequestOptions {
@@ -209,6 +218,142 @@ export interface PickedAttachment {
   size: number
 }
 
+export interface ProjectSearchOptions {
+  dir: string
+  query: string
+  maxResults?: number
+}
+
+export interface ProjectSearchMatch {
+  file: string
+  line: number
+  preview: string
+}
+
+export interface ProjectSearchResult {
+  ok: boolean
+  matches: ProjectSearchMatch[]
+  truncated: boolean
+  scannedFiles: number
+  error?: string
+}
+
+export interface FetchUrlTextOptions {
+  url: string
+}
+
+export interface FetchUrlTextResult {
+  ok: boolean
+  url: string
+  title?: string
+  text: string
+  truncated: boolean
+  status?: number
+  error?: string
+}
+
+export type ProjectRuleFileName =
+  | "AGENTS.md"
+  | "CLAUDE.md"
+  | ".cursorrules"
+  | ".github/copilot-instructions.md"
+
+export interface ProjectRuleFile {
+  fileName: ProjectRuleFileName
+  exists: boolean
+  text: string
+}
+
+export interface ReadProjectRulesOptions {
+  dir: string
+}
+
+export interface ReadProjectRulesResult {
+  ok: boolean
+  dir: string
+  files: ProjectRuleFile[]
+  error?: string
+}
+
+export interface WriteProjectRulesOptions {
+  dir: string
+  fileName: ProjectRuleFileName
+  text: string
+}
+
+export interface WriteProjectRulesResult {
+  ok: boolean
+  fileName: ProjectRuleFileName
+  error?: string
+}
+
+export interface ExportMarkdownOptions {
+  defaultName: string
+  content: string
+}
+
+export interface ExportMarkdownResult {
+  ok: boolean
+  saved: boolean
+  filePath?: string
+  error?: string
+}
+
+export interface PromptTemplate {
+  id: string
+  title: string
+  titleEn?: string
+  category?: string
+  text: string
+  builtIn?: boolean
+}
+
+export type AutomationSchedule =
+  | { kind: "interval"; intervalMinutes: number }
+  | { kind: "daily"; time: string }
+  | { kind: "once"; runAt: number }
+
+export interface AutomationRunRecord {
+  id: string
+  automationId: string
+  startedAt: number
+  finishedAt: number
+  ok: boolean
+  sessionId?: string
+  summary?: string
+  error?: string
+}
+
+export interface AutomationItem {
+  id: string
+  name: string
+  prompt: string
+  directory: string
+  enabled: boolean
+  schedule: AutomationSchedule
+  createdAt: number
+  updatedAt: number
+  lastRunAt?: number
+  lastStatus?: "ok" | "error"
+  lastSessionId?: string
+  nextRunAt: number | null
+  runs: AutomationRunRecord[]
+}
+
+export interface AutomationSaveInput {
+  id?: string
+  name: string
+  prompt: string
+  directory: string
+  enabled: boolean
+  schedule: AutomationSchedule
+}
+
+export interface AutomationRunEvent {
+  automation: AutomationItem
+  run: AutomationRunRecord
+}
+
 export interface AgentLinkBridge {
   /** Proxy an authenticated HTTP request to OpenCode (:4096) or Launcher (:4095). */
   api<T = unknown>(options: ApiRequestOptions): Promise<ApiResponse<T>>
@@ -270,6 +415,36 @@ export interface AgentLinkBridge {
 
   /** Check GitHub Releases (jainikdroid-bit/AgentLink) for a newer desktop version. */
   checkRelease(): Promise<ReleaseCheckResult>
+
+  /** Full-text search across project files (skips .git, node_modules, build outputs, binaries). */
+  searchProjectFiles(options: ProjectSearchOptions): Promise<ProjectSearchResult>
+
+  /** Fetch readable text from an http:// or https:// URL (10s timeout, 200 KiB limit). */
+  fetchUrlText(options: FetchUrlTextOptions): Promise<FetchUrlTextResult>
+
+  /** Read project rule files (AGENTS.md, CLAUDE.md, .cursorrules, .github/copilot-instructions.md). */
+  readProjectRules(options: ReadProjectRulesOptions): Promise<ReadProjectRulesResult>
+
+  /** Save one of the allowlisted project rule files strictly inside dir. */
+  writeProjectRules(options: WriteProjectRulesOptions): Promise<WriteProjectRulesResult>
+
+  /** Save Markdown content using native Save dialog (.md filter). */
+  exportMarkdown(options: ExportMarkdownOptions): Promise<ExportMarkdownResult>
+
+  /** Persistent prompt template library stored in userData/prompts.json. */
+  prompts: {
+    list(): Promise<PromptTemplate[]>
+    save(templates: PromptTemplate[]): Promise<PromptTemplate[]>
+  }
+
+  /** Background automation scheduler stored in userData/automations.json. */
+  automations: {
+    list(): Promise<AutomationItem[]>
+    save(item: AutomationSaveInput): Promise<AutomationItem>
+    remove(id: string): Promise<{ ok: boolean }>
+    runNow(id: string): Promise<AutomationRunRecord>
+    onRun(listener: (event: AutomationRunEvent) => void): () => void
+  }
 }
 
 declare global {

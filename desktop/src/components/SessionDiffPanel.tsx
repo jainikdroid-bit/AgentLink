@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react"
 import { FileDiff, Loader2, RefreshCw, X } from "lucide-react"
 import { t, type Lang } from "../i18n"
-import { DiffViewer } from "./DiffViewer"
+import { DiffViewer, type DiffViewMode } from "./DiffViewer"
 import { getSessionDiff, type SessionDiffFile } from "../lib/opencode-client"
 
 interface SessionDiffPanelProps {
@@ -41,6 +41,7 @@ export const SessionDiffPanel: React.FC<SessionDiffPanelProps> = ({
   const [files, setFiles] = useState<SessionDiffFile[]>([])
   const [loading, setLoading] = useState(false)
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
+  const [diffMode, setDiffMode] = useState<DiffViewMode>("unified")
 
   const loadDiff = async () => {
     setLoading(true)
@@ -129,7 +130,14 @@ export const SessionDiffPanel: React.FC<SessionDiffPanelProps> = ({
             ))}
           </div>
           <div className="session-diff-viewer-wrap">
-            {active && <DiffViewer diff={buildDiffFromBeforeAfter(active)} emptyLabel={t(lang, "emptyDiff")} />}
+            {active && (
+              <DiffViewer
+                diff={buildDiffFromBeforeAfter(active)}
+                emptyLabel={t(lang, "emptyDiff")}
+                mode={diffMode}
+                onModeChange={setDiffMode}
+              />
+            )}
           </div>
         </div>
       )}

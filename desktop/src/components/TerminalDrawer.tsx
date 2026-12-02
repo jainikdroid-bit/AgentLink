@@ -21,7 +21,13 @@ interface TerminalDrawerProps {
   directory: string
   serverOnline: boolean
   onClose: () => void
+  onOutputUpdate?: (lines: string[]) => void
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
+}
+
+const ANSI_RE = /\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g
+function stripAnsi(text: string): string {
+  return text.replace(ANSI_RE, "")
 }
 
 function buildXtermTheme(themeId: ThemeId) {
@@ -56,8 +62,9 @@ const XTermInstance: React.FC<{
   active: boolean
   theme: ThemeId
   directory: string
+  onChunk?: (tabId: string, chunk: string) => void
   onStatus: (tabId: string, status: TerminalTab["status"]) => void
-}> = ({ tab, active, theme, directory, onStatus }) => {
+}> = ({ tab, active, theme, directory, onChunk, onStatus }) => {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const termRef = useRef<XTerm | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -101,6 +108,7 @@ const XTermInstance: React.FC<{
         // Strip OpenCode PTY control frames starting with NUL (\u0000)
         if (chunk.length > 0 && chunk.charCodeAt(0) === 0) return
         term.write(chunk)
+        onChunk?.(tab.id, chunk)
       },
       (st) => {
         onStatus(tab.id, st.status)
@@ -160,6 +168,7 @@ export const TerminalDrawer: React.FC<TerminalDrawerProps> = ({
   directory,
   serverOnline,
   onClose,
+  onOutputUpdate,
   onNotify,
 }) => {
   const [height, setHeight] = useState(260)
@@ -167,6 +176,26 @@ export const TerminalDrawer: React.FC<TerminalDrawerProps> = ({
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const tabCountRef = useRef(1)
+  const buffersRef = useRef<Map<string, string>>(new Map())
+
+  const handleChunk = useCallback(
+    (tabId: string, chunk: string) => {
+      const clean = stripAnsi(chunk).replace(/\r\n/g, "\n").replace(/\r/g, "\n")
+      const prev = buffersRef.current.get(tabId) || ""
+      const next = (prev + clean).slice(-16_000)
+      buffersRef.current.set(tabId, next)
+      if (tabId === activeTabId) {
+        onOutputUpdate?.(next.split("\n").slice(-80))
+      }
+    },
+    [activeTabId, onOutputUpdate],
+  )
+
+  useEffect(() => {
+    if (!activeTabId) return
+    const buf = buffersRef.current.get(activeTabId) || ""
+    onOutputUpdate?.(buf ? buf.split("\n").slice(-80) : [])
+  }, [activeTabId, onOutputUpdate])
 
   const handleStatus = useCallback((tabId: string, status: TerminalTab["status"]) => {
     setTabs((prev) => prev.map((item) => (item.id === tabId ? { ...item, status } : item)))
@@ -298,6 +327,7 @@ export const TerminalDrawer: React.FC<TerminalDrawerProps> = ({
               active={tab.id === activeTabId}
               theme={theme}
               directory={directory}
+              onChunk={handleChunk}
               onStatus={handleStatus}
             />
           ))

@@ -6,12 +6,16 @@ import {
   ChevronDown,
   ChevronRight,
   Coins,
+  Download,
   FileDiff,
   Folder,
+  GitFork,
   GitMerge,
   HelpCircle,
   Loader2,
   MessageSquare,
+  Mic,
+  MicOff,
   Minimize2,
   Paperclip,
   Pencil,
@@ -21,6 +25,7 @@ import {
   Search,
   Send,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Square,
   Trash2,
@@ -29,14 +34,17 @@ import {
   Wrench,
   X,
 } from "lucide-react"
+import type { AutoApproveConfig } from "../../shared/ipc-types"
 import { t, type Lang } from "../i18n"
 import { MarkdownView } from "../components/MarkdownView"
 import { SessionDiffPanel } from "../components/SessionDiffPanel"
+import type { AttentionSessionItem } from "../components/AttentionBar"
 import { buildMergePrompt } from "../lib/session-merge"
 import {
   abortSession,
   createSession,
   deleteSession,
+  fetchGitInventory,
   findFiles,
   getSessionMessages,
   listAgents,
@@ -49,6 +57,7 @@ import {
   replyPermission,
   replyQuestion,
   revertSession,
+  runGitAction,
   sendCommand,
   sendSessionPrompt,
   subscribeOpenCodeEvents,
@@ -70,17 +79,59 @@ interface ChatsViewProps {
   workspaceDir: string
   serverOnline: boolean
   sidebarVisible: boolean
+  autoApprove: AutoApproveConfig
+  onSaveAutoApprove: (patch: Partial<AutoApproveConfig>) => void
+  terminalLinesRef: React.RefObject<string[]>
   focusSessionRequest?: { sessionId: string; seq: number } | null
   newChatTrigger?: number
   agentSelectRequest?: { agent: string; seq: number } | null
   commandRunRequest?: { command: string; seq: number } | null
+  insertPromptRequest?: { text: string; seq: number } | null
   onSessionsSync?: (sessions: SessionInfo[]) => void
   onAgentsSync?: (agents: OpenCodeAgent[]) => void
   onCommandsSync?: (commands: SlashCommand[]) => void
+  onAttentionSync?: (items: AttentionSessionItem[]) => void
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
 }
 
+interface QueuedPrompt {
+  id: string
+  text: string
+  attachments: PromptAttachment[]
+}
+
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+const SAFE_CMD_PREFIXES = [
+  "git status",
+  "git diff",
+  "git log",
+  "git branch",
+  "ls",
+  "dir",
+  "pwd",
+  "npm test",
+  "npm run typecheck",
+  "npx tsc",
+  "node --test",
+  "pytest",
+  "rg ",
+]
+
+function matchesAutoApprove(perm: PendingPermission, cfg: AutoApproveConfig): boolean {
+  const name = perm.permission.toLowerCase()
+  if (cfg.read && /(read|glob|grep|list|search|find|view|ls)/.test(name)) return true
+  if (cfg.edit && /(edit|write|patch|create|file)/.test(name)) return true
+  if (cfg.safeCommands && /(bash|shell|exec|command|terminal)/.test(name)) {
+    const patterns = perm.patterns.length > 0 ? perm.patterns : []
+    if (patterns.length === 0) return false
+    return patterns.every((cmd) => {
+      const c = cmd.trim().toLowerCase()
+      if (/[;&|><`$]/.test(c)) return false
+      return SAFE_CMD_PREFIXES.some((prefix) => c === prefix.trim() || c.startsWith(prefix))
+    })
+  }
+  return false
+}
 
 function formatJsonPreview(value: unknown): string {
   if (value === undefined || value === null) return ""
@@ -94,8 +145,7 @@ function formatJsonPreview(value: unknown): string {
 
 function formatTime(ms?: number): string {
   if (!ms) return ""
-  const d = new Date(ms)
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 }
 
 function formatCompactTokens(n: number): string {
@@ -134,10 +184,40 @@ function readFileAsDataUrl(file: File): Promise<PromptAttachment | null> {
   })
 }
 
-const CollapsiblePart: React.FC<{
-  part: MessagePart
-  lang: Lang
-}> = ({ part, lang }) => {
+function buildSessionMarkdown(session: SessionInfo | null, messages: MessageWithParts[]): string {
+  const title = session?.title?.trim() || "AgentLink Session"
+  const lines: string[] = [
+    `# ${title}`,
+    "",
+    session?.directory ? `- **Directory:** \`${session.directory}\`` : "",
+    `- **Exported:** ${new Date().toISOString()}`,
+    "",
+    "---",
+    "",
+  ].filter((l, i) => i !== 2 || l !== "")
+
+  for (const m of messages) {
+    const role = m.info.role === "user" ? "## User" : "## Assistant"
+    lines.push(role, "")
+    for (const p of m.parts) {
+      if (p.type === "text" && p.text) {
+        lines.push(p.text, "")
+      } else if (p.type === "tool" && p.tool) {
+        lines.push(`> Tool \`${p.tool}\` (${p.state?.status || "unknown"})`, "")
+      }
+    }
+  }
+  return lines.join("\n")
+}
+
+const SMART_CONTEXTS = [
+  { key: "@diff", descRu: "Текущий Git diff репозитория", descEn: "Current Git diff" },
+  { key: "@status", descRu: "Git status и ветка", descEn: "Git status & branch" },
+  { key: "@terminal", descRu: "Последние ~80 строк терминала", descEn: "Last ~80 terminal lines" },
+  { key: "@url", descRu: "Загрузить текст http(s) страницы", descEn: "Fetch http(s) page text" },
+] as const
+
+const CollapsiblePart: React.FC<{ part: MessagePart; lang: Lang }> = ({ part, lang }) => {
   const [open, setOpen] = useState(false)
 
   if (part.type === "reasoning") {
@@ -320,13 +400,18 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   workspaceDir,
   serverOnline,
   sidebarVisible,
+  autoApprove,
+  onSaveAutoApprove,
+  terminalLinesRef,
   focusSessionRequest,
   newChatTrigger,
   agentSelectRequest,
   commandRunRequest,
+  insertPromptRequest,
   onSessionsSync,
   onAgentsSync,
   onCommandsSync,
+  onAttentionSync,
   onNotify,
 }) => {
   const [sessions, setSessions] = useState<SessionInfo[]>([])
@@ -341,7 +426,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   const [questions, setQuestions] = useState<Record<string, PendingQuestion[]>>({})
   const [sseConnected, setSseConnected] = useState(false)
 
-  // Session actions: rename, review diff, compact
+  // Session actions
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState("")
   const [diffOpen, setDiffOpen] = useState(false)
@@ -351,6 +436,11 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [merging, setMerging] = useState(false)
+
+  // Prompt Queue & Voice input
+  const [promptQueue, setPromptQueue] = useState<Record<string, QueuedPrompt[]>>({})
+  const [recordingVoice, setRecordingVoice] = useState(false)
+  const recognitionRef = useRef<any>(null)
 
   // Agents, Commands, Models, Attachments
   const [models, setModels] = useState<ModelItem[]>([])
@@ -364,7 +454,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   const [dragOver, setDragOver] = useState(false)
   const [sending, setSending] = useState(false)
 
-  // Popups (/ commands and @ files)
+  // Popups (/ commands and @ smart contexts + files)
   const [popupIndex, setPopupIndex] = useState(0)
   const [fileSuggestions, setFileSuggestions] = useState<string[]>([])
 
@@ -373,9 +463,14 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   const activeIdRef = useRef<string | null>(null)
   const busyMapRef = useRef<Record<string, boolean>>({})
   const sessionsRef = useRef<SessionInfo[]>([])
+  const autoApproveRef = useRef<AutoApproveConfig>(autoApprove)
+  const queueRef = useRef<Record<string, QueuedPrompt[]>>(promptQueue)
+
   activeIdRef.current = activeSessionId
   busyMapRef.current = busySessions
   sessionsRef.current = sessions
+  autoApproveRef.current = autoApprove
+  queueRef.current = promptQueue
 
   const activeSession = useMemo(
     () => sessions.find((s) => s.id === activeSessionId) ?? null,
@@ -389,7 +484,20 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     return models.find((m) => `${m.providerID}::${m.modelID}` === selectedModelKey) ?? null
   }, [models, selectedModelKey])
 
-  // Token & cost totals for active session
+  // Sync live AttentionBar items to App
+  useEffect(() => {
+    if (!onAttentionSync) return
+    const items: AttentionSessionItem[] = sessions.map((s) => ({
+      sessionId: s.id,
+      title: s.title?.trim() || t(lang, "untitledSession"),
+      busy: !!busySessions[s.id],
+      pendingPermissions: (permissions[s.id] || []).length,
+      pendingQuestions: (questions[s.id] || []).length,
+    }))
+    onAttentionSync(items)
+  }, [sessions, busySessions, permissions, questions, lang, onAttentionSync])
+
+  // Token & cost totals
   const sessionTotals = useMemo(() => {
     let input = 0
     let output = 0
@@ -399,9 +507,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
         input += m.info.tokens.input || 0
         output += m.info.tokens.output || 0
       }
-      if (typeof m.info.cost === "number") {
-        cost += m.info.cost
-      }
+      if (typeof m.info.cost === "number") cost += m.info.cost
     }
     return { input, output, total: input + output, cost }
   }, [messages])
@@ -453,9 +559,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
           getSessionMessages(sid, dir),
           listPendingForSession(sid, dir).catch(() => ({ permissions: [], questions: [] })),
         ])
-        if (activeIdRef.current === sid) {
-          setMessages(msgs)
-        }
+        if (activeIdRef.current === sid) setMessages(msgs)
         setPermissions((prev) => ({ ...prev, [sid]: pending.permissions }))
         setQuestions((prev) => ({ ...prev, [sid]: pending.questions }))
       } catch (err) {
@@ -481,23 +585,16 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     void loadMessagesAndPending(activeSessionId, dir)
   }, [activeSessionId, workspaceDir])
 
-  // External triggers from App (notification click, CommandPalette, Ctrl+N)
   useEffect(() => {
-    if (focusSessionRequest?.sessionId) {
-      setActiveSessionId(focusSessionRequest.sessionId)
-    }
+    if (focusSessionRequest?.sessionId) setActiveSessionId(focusSessionRequest.sessionId)
   }, [focusSessionRequest])
 
   useEffect(() => {
-    if (newChatTrigger && newChatTrigger > 0) {
-      void handleCreateSession()
-    }
+    if (newChatTrigger && newChatTrigger > 0) void handleCreateSession()
   }, [newChatTrigger])
 
   useEffect(() => {
-    if (agentSelectRequest?.agent) {
-      setSelectedAgent(agentSelectRequest.agent)
-    }
+    if (agentSelectRequest?.agent) setSelectedAgent(agentSelectRequest.agent)
   }, [agentSelectRequest])
 
   useEffect(() => {
@@ -507,11 +604,79 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     }
   }, [commandRunRequest])
 
+  useEffect(() => {
+    if (insertPromptRequest?.text) {
+      setDraft((prev) => (prev ? `${prev}\n${insertPromptRequest.text}` : insertPromptRequest.text))
+      textareaRef.current?.focus()
+    }
+  }, [insertPromptRequest])
+
   const maybeDesktopNotify = useCallback((title: string, body: string, sessionId?: string) => {
     if (document.hidden || !document.hasFocus()) {
       void window.agentLink.notify({ title, body, sessionId }).catch(() => {})
     }
   }, [])
+
+  const dispatchPrompt = useCallback(
+    async (sid: string, text: string, promptAttachments: PromptAttachment[], dir?: string) => {
+      const optimisticId = `local-${Date.now()}`
+      if (activeIdRef.current === sid) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            info: {
+              id: optimisticId,
+              sessionID: sid,
+              role: "user",
+              time: { created: Date.now() },
+              agent: selectedAgent || undefined,
+            },
+            parts: [
+              ...(text ? [{ id: `${optimisticId}-t`, messageID: optimisticId, type: "text", text }] : []),
+              ...promptAttachments.map((a, i) => ({
+                id: `${optimisticId}-f-${i}`,
+                messageID: optimisticId,
+                type: "file",
+                mime: a.mime,
+                url: a.dataUrl,
+                filename: a.name,
+              })),
+            ],
+          },
+        ])
+      }
+      setBusySessions((prev) => ({ ...prev, [sid]: true }))
+
+      const cmdMatch = /^\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(text)
+      const knownCmd = cmdMatch ? commands.find((c) => c.name === cmdMatch[1]) : undefined
+      if (cmdMatch && knownCmd) {
+        await sendCommand(
+          sid,
+          {
+            command: knownCmd.name,
+            arguments: (cmdMatch[2] || "").trim(),
+            agent: selectedAgent || undefined,
+            model: selectedModel ? `${selectedModel.providerID}/${selectedModel.modelID}` : undefined,
+            variant: selectedVariant || undefined,
+            attachments: promptAttachments,
+          },
+          dir,
+        )
+      } else {
+        await sendSessionPrompt(sid, text, {
+          directory: dir,
+          model: selectedModel ? { providerID: selectedModel.providerID, modelID: selectedModel.modelID } : undefined,
+          variant: selectedVariant || undefined,
+          agent: selectedAgent || undefined,
+          attachments: promptAttachments,
+        })
+      }
+    },
+    [commands, selectedAgent, selectedModel, selectedVariant],
+  )
+
+  const dispatchRef = useRef(dispatchPrompt)
+  dispatchRef.current = dispatchPrompt
 
   // Subscribe to live OpenCode SSE events
   useEffect(() => {
@@ -531,12 +696,22 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
             const wasBusy = !!busyMapRef.current[sid]
             setBusySessions((prev) => ({ ...prev, [sid]: stType === "busy" }))
             if (wasBusy && stType === "idle") {
-              const sess = sessionsRef.current.find((s) => s.id === sid)
-              maybeDesktopNotify(
-                t(lang, "notifyTaskDoneTitle"),
-                t(lang, "notifyTaskDoneBody", { title: sess?.title?.trim() || t(lang, "untitledSession") }),
-                sid,
-              )
+              const queued = queueRef.current[sid] || []
+              if (queued.length > 0) {
+                const [nextItem, ...rest] = queued
+                setPromptQueue((prev) => ({ ...prev, [sid]: rest }))
+                const sessDir = sessionsRef.current.find((s) => s.id === sid)?.directory || workspaceDir || undefined
+                void dispatchRef.current(sid, nextItem.text, nextItem.attachments, sessDir).catch((err) => {
+                  onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+                })
+              } else {
+                const sess = sessionsRef.current.find((s) => s.id === sid)
+                maybeDesktopNotify(
+                  t(lang, "notifyTaskDoneTitle"),
+                  t(lang, "notifyTaskDoneBody", { title: sess?.title?.trim() || t(lang, "untitledSession") }),
+                  sid,
+                )
+              }
             }
             if (stType === "idle" && activeIdRef.current === sid) {
               void loadMessagesAndPending(sid, workspaceDir || undefined)
@@ -620,8 +795,19 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
               id,
               sessionID: sid,
               permission: String(props.permission || props.tool || props.action || "tool"),
-              patterns: Array.isArray(props.patterns) ? props.patterns : Array.isArray(props.resources) ? props.resources : [],
+              patterns: Array.isArray(props.patterns)
+                ? props.patterns
+                : Array.isArray(props.resources)
+                  ? props.resources
+                  : [],
               metadata: props.metadata,
+            }
+            if (matchesAutoApprove(perm, autoApproveRef.current)) {
+              const sessDir = sessionsRef.current.find((s) => s.id === sid)?.directory || workspaceDir || undefined
+              void replyPermission(perm.id, "once", sid, sessDir)
+                .then(() => onNotify(t(lang, "autoApprovedToast", { perm: perm.permission }), "info"))
+                .catch(() => {})
+              break
             }
             setPermissions((prev) => {
               const list = prev[sid] || []
@@ -703,7 +889,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages.length, activeSessionId])
 
-  // Slash command & @file popup detection
+  // Slash command & @ smart context / file popup detection
   const slashMatch = useMemo(() => {
     const m = /^\/([^\s]*)$/.exec(draft)
     return m ? m[1].toLowerCase() : null
@@ -711,9 +897,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
 
   const filteredSlashCommands = useMemo(() => {
     if (slashMatch === null) return []
-    return commands
-      .filter((c) => c.name.toLowerCase().includes(slashMatch))
-      .slice(0, 12)
+    return commands.filter((c) => c.name.toLowerCase().includes(slashMatch)).slice(0, 12)
   }, [commands, slashMatch])
 
   const mentionMatch = useMemo(() => {
@@ -722,6 +906,12 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     return m ? m[1] : null
   }, [draft, slashMatch])
 
+  const smartMatches = useMemo(() => {
+    if (mentionMatch === null) return []
+    const q = mentionMatch.toLowerCase()
+    return SMART_CONTEXTS.filter((c) => c.key.slice(1).includes(q))
+  }, [mentionMatch])
+
   useEffect(() => {
     if (mentionMatch === null || !serverOnline) {
       setFileSuggestions([])
@@ -729,20 +919,28 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     }
     const timer = setTimeout(() => {
       void findFiles(mentionMatch, effectiveDir)
-        .then((res) => setFileSuggestions(res.slice(0, 14)))
+        .then((res) => setFileSuggestions(res.slice(0, 12)))
         .catch(() => setFileSuggestions([]))
     }, 150)
     return () => clearTimeout(timer)
   }, [mentionMatch, effectiveDir, serverOnline])
 
-  const activePopupKind: "slash" | "file" | null =
-    filteredSlashCommands.length > 0 ? "slash" : fileSuggestions.length > 0 && mentionMatch !== null ? "file" : null
+  const mentionItems = useMemo(() => {
+    if (mentionMatch === null) return []
+    return [
+      ...smartMatches.map((c) => ({ kind: "smart" as const, value: c.key, desc: lang === "en" ? c.descEn : c.descRu })),
+      ...fileSuggestions.map((f) => ({ kind: "file" as const, value: `@${f}`, desc: "" })),
+    ]
+  }, [mentionMatch, smartMatches, fileSuggestions, lang])
+
+  const activePopupKind: "slash" | "mention" | null =
+    filteredSlashCommands.length > 0 ? "slash" : mentionItems.length > 0 ? "mention" : null
 
   useEffect(() => {
     setPopupIndex(0)
   }, [activePopupKind, slashMatch, mentionMatch])
 
-  // Grouped sessions by directory
+  // Grouped sessions
   const groupedSessions = useMemo(() => {
     const q = search.trim().toLowerCase()
     const filtered = q
@@ -769,9 +967,9 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     }))
   }, [sessions, search, lang])
 
-  const handleCreateSession = async () => {
+  const handleCreateSession = async (dirOverride?: string, title?: string) => {
     try {
-      const created = await createSession(undefined, workspaceDir || undefined)
+      const created = await createSession(title, dirOverride || workspaceDir || undefined)
       setSessions((prev) => {
         const next = [created, ...prev.filter((s) => s.id !== created.id)]
         onSessionsSync?.(next)
@@ -779,6 +977,61 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
       })
       setActiveSessionId(created.id)
       setMessages([])
+      return created
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+      return null
+    }
+  }
+
+  const handleNewWorktreeSession = async () => {
+    if (!workspaceDir) {
+      onNotify(t(lang, "noWorkingDir"), "error")
+      return
+    }
+    const branch = window.prompt(t(lang, "worktreeBranchPrompt"), `wt-${Date.now().toString().slice(-4)}`)
+    if (!branch?.trim()) return
+    try {
+      const res = await runGitAction<{ path?: string; branch?: string }>(workspaceDir, {
+        action: "worktree",
+        branch: branch.trim(),
+      })
+      if (!res.path) throw new Error("No worktree path returned")
+      onNotify(t(lang, "worktreeCreated", { path: res.path }), "success")
+      await handleCreateSession(res.path, `Worktree: ${branch.trim()}`)
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+    }
+  }
+
+  const handleForkFromMessage = async (msgIndex: number) => {
+    if (!activeSession) return
+    try {
+      const slice = messages.slice(0, msgIndex + 1)
+      const built = buildMergePrompt(
+        [{ title: activeSession.title, created: activeSession.time?.created, messages: slice }],
+        { untitled: t(lang, "untitledSession") },
+      )
+      const created = await handleCreateSession(effectiveDir, `Fork: ${activeSession.title || t(lang, "untitledSession")}`)
+      if (!created) return
+      await dispatchPrompt(created.id, built.text, [], effectiveDir)
+      onNotify(t(lang, "forkedToast"), "success")
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+    }
+  }
+
+  const handleExportMarkdown = async () => {
+    if (!activeSessionId) return
+    const md = buildSessionMarkdown(activeSession, messages)
+    const slug = (activeSession?.title || "agentlink-chat").replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, "-").slice(0, 40)
+    try {
+      const res = await window.agentLink.exportMarkdown({ defaultName: `${slug || "chat"}.md`, content: md })
+      if (res.ok && res.saved) {
+        onNotify(t(lang, "exportedToast"), "success")
+      } else if (!res.ok && res.error) {
+        onNotify(res.error, "error")
+      }
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
     }
@@ -865,22 +1118,11 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
       )
       const built = buildMergePrompt(sources, { untitled: t(lang, "untitledSession") })
       const title = t(lang, "mergedSessionTitle", { count: chosen.length })
-      const newSession = await createSession(title, workspaceDir || undefined)
-      setSessions((prev) => {
-        const next = [newSession, ...prev]
-        onSessionsSync?.(next)
-        return next
-      })
-      setActiveSessionId(newSession.id)
+      const newSession = await handleCreateSession(workspaceDir || undefined, title)
+      if (!newSession) return
       setSelectedIds([])
       setSelectMode(false)
-      setBusySessions((prev) => ({ ...prev, [newSession.id]: true }))
-      await sendSessionPrompt(newSession.id, built.text, {
-        directory: workspaceDir || undefined,
-        model: selectedModel ? { providerID: selectedModel.providerID, modelID: selectedModel.modelID } : undefined,
-        variant: selectedVariant || undefined,
-        agent: selectedAgent || undefined,
-      })
+      await dispatchPrompt(newSession.id, built.text, [], workspaceDir || undefined)
       onNotify(title, "success")
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
@@ -911,9 +1153,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     if (!activeSessionId) return
     try {
       const updated = await revertSession(activeSessionId, messageID, effectiveDir)
-      if (updated) {
-        setSessions((prev) => prev.map((s) => (s.id === activeSessionId ? { ...s, ...updated } : s)))
-      }
+      if (updated) setSessions((prev) => prev.map((s) => (s.id === activeSessionId ? { ...s, ...updated } : s)))
       void loadMessagesAndPending(activeSessionId, effectiveDir)
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
@@ -930,11 +1170,9 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     if (!activeSessionId) return
     try {
       const updated = await unrevertSession(activeSessionId, effectiveDir)
-      if (updated) {
-        setSessions((prev) => prev.map((s) => (s.id === activeSessionId ? { ...s, ...updated, revert: undefined } : s)))
-      } else {
-        setSessions((prev) => prev.map((s) => (s.id === activeSessionId ? { ...s, revert: undefined } : s)))
-      }
+      setSessions((prev) =>
+        prev.map((s) => (s.id === activeSessionId ? { ...s, ...(updated || {}), revert: undefined } : s)),
+      )
       void loadMessagesAndPending(activeSessionId, effectiveDir)
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
@@ -944,9 +1182,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   const handlePickAttachments = async () => {
     try {
       const picked = await window.agentLink.pickAttachments()
-      if (picked.length > 0) {
-        setAttachments((prev) => [...prev, ...picked])
-      }
+      if (picked.length > 0) setAttachments((prev) => [...prev, ...picked])
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
     }
@@ -965,9 +1201,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     e.preventDefault()
     const converted = await Promise.all(files.map(readFileAsDataUrl))
     const valid = converted.filter((x): x is PromptAttachment => x !== null)
-    if (valid.length > 0) {
-      setAttachments((prev) => [...prev, ...valid])
-    }
+    if (valid.length > 0) setAttachments((prev) => [...prev, ...valid])
   }
 
   const handleDrop = async (e: React.DragEvent) => {
@@ -977,16 +1211,85 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     if (files.length === 0) return
     const converted = await Promise.all(files.map(readFileAsDataUrl))
     const valid = converted.filter((x): x is PromptAttachment => x !== null)
-    if (valid.length > 0) {
-      setAttachments((prev) => [...prev, ...valid])
+    if (valid.length > 0) setAttachments((prev) => [...prev, ...valid])
+  }
+
+  const toggleVoiceInput = () => {
+    if (recordingVoice) {
+      try {
+        recognitionRef.current?.stop()
+      } catch {
+        // ignore
+      }
+      setRecordingVoice(false)
+      return
+    }
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SpeechRec) {
+      onNotify(t(lang, "voiceUnavailable"), "error")
+      return
+    }
+    try {
+      const rec = new SpeechRec()
+      rec.lang = lang === "en" ? "en-US" : "ru-RU"
+      rec.interimResults = false
+      rec.continuous = false
+      rec.onresult = (event: any) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript || ""
+        if (transcript) {
+          setDraft((prev) => (prev ? `${prev} ${transcript}` : transcript))
+        }
+      }
+      rec.onerror = () => {
+        setRecordingVoice(false)
+        onNotify(t(lang, "voiceUnavailable"), "error")
+      }
+      rec.onend = () => setRecordingVoice(false)
+      recognitionRef.current = rec
+      setRecordingVoice(true)
+      rec.start()
+    } catch {
+      setRecordingVoice(false)
+      onNotify(t(lang, "voiceUnavailable"), "error")
     }
   }
 
   const cycleAgent = () => {
     if (agents.length < 2) return
     const idx = agents.findIndex((a) => a.name === selectedAgent)
-    const next = agents[(idx + 1) % agents.length]
-    setSelectedAgent(next.name)
+    setSelectedAgent(agents[(idx + 1) % agents.length].name)
+  }
+
+  const resolveSmartContext = async (key: string) => {
+    const stripToken = (replacement: string) => {
+      setDraft((prev) => prev.replace(/@[^\s@]*$/, replacement))
+      textareaRef.current?.focus()
+    }
+    try {
+      if (key === "@diff") {
+        if (!effectiveDir) throw new Error(t(lang, "noWorkingDir"))
+        const res = await runGitAction<{ text?: string }>(effectiveDir, { action: "diff" })
+        const diff = (res.text || "(clean)").slice(0, 12_000)
+        stripToken(`\n\`\`\`diff\n${diff}\n\`\`\`\n`)
+      } else if (key === "@status") {
+        if (!effectiveDir) throw new Error(t(lang, "noWorkingDir"))
+        const inv = await fetchGitInventory(effectiveDir)
+        const readable = inv.statusPorcelain.replaceAll("\0", "\n").trim() || "(clean)"
+        stripToken(`\n\`\`\`text\n${readable}\n\`\`\`\n`)
+      } else if (key === "@terminal") {
+        const lines = (terminalLinesRef.current || []).slice(-80).join("\n").trim() || "(terminal empty)"
+        stripToken(`\n\`\`\`terminal\n${lines}\n\`\`\`\n`)
+      } else if (key === "@url") {
+        const url = window.prompt(t(lang, "urlPrompt"), "https://")
+        if (!url?.trim()) return
+        const res = await window.agentLink.fetchUrlText({ url: url.trim() })
+        if (!res.ok) throw new Error(res.error || t(lang, "unknownError"))
+        stripToken(`\n[URL: ${res.url}]\n${res.text.slice(0, 15_000)}\n`)
+        onNotify(t(lang, "urlFetched"), "success")
+      }
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+    }
   }
 
   const applyPopupSelection = (idx: number) => {
@@ -995,85 +1298,74 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
       if (!cmd) return
       setDraft(`/${cmd.name} `)
       textareaRef.current?.focus()
-    } else if (activePopupKind === "file") {
-      const file = fileSuggestions[idx]
-      if (!file) return
-      setDraft((prev) => prev.replace(/@[^\s@]*$/, `@${file} `))
-      setFileSuggestions([])
-      textareaRef.current?.focus()
+    } else if (activePopupKind === "mention") {
+      const item = mentionItems[idx]
+      if (!item) return
+      if (item.kind === "smart") {
+        void resolveSmartContext(item.value)
+      } else {
+        setDraft((prev) => prev.replace(/@[^\s@]*$/, `${item.value} `))
+        setFileSuggestions([])
+        textareaRef.current?.focus()
+      }
     }
   }
 
   const handleSend = async () => {
     const text = draft.trim()
     if ((!text && attachments.length === 0) || sending) return
+
+    // If active session is busy, add to visible Prompt Queue
+    if (activeSessionId && busySessions[activeSessionId]) {
+      const queued: QueuedPrompt = { id: `q-${Date.now()}`, text, attachments: [...attachments] }
+      setPromptQueue((prev) => ({ ...prev, [activeSessionId]: [...(prev[activeSessionId] || []), queued] }))
+      setDraft("")
+      setAttachments([])
+      onNotify(t(lang, "queuedToast"), "info")
+      return
+    }
+
     setSending(true)
     const currentAttachments = [...attachments]
     try {
       let sid = activeSessionId
       if (!sid) {
-        const created = await createSession(undefined, workspaceDir || undefined)
-        setSessions((prev) => {
-          const next = [created, ...prev]
-          onSessionsSync?.(next)
-          return next
-        })
-        setActiveSessionId(created.id)
+        const created = await handleCreateSession()
+        if (!created) return
         sid = created.id
       }
-
       setDraft("")
       setAttachments([])
-      const optimisticId = `local-${Date.now()}`
-      setMessages((prev) => [
-        ...prev,
-        {
-          info: { id: optimisticId, sessionID: sid!, role: "user", time: { created: Date.now() }, agent: selectedAgent || undefined },
-          parts: [
-            ...(text ? [{ id: `${optimisticId}-t`, messageID: optimisticId, type: "text", text }] : []),
-            ...currentAttachments.map((a, i) => ({
-              id: `${optimisticId}-f-${i}`,
-              messageID: optimisticId,
-              type: "file",
-              mime: a.mime,
-              url: a.dataUrl,
-              filename: a.name,
-            })),
-          ],
-        },
-      ])
-      setBusySessions((prev) => ({ ...prev, [sid!]: true }))
-
-      // Check if slash command matches a known command
-      const cmdMatch = /^\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(text)
-      const knownCmd = cmdMatch ? commands.find((c) => c.name === cmdMatch[1]) : undefined
-      if (cmdMatch && knownCmd) {
-        await sendCommand(
-          sid,
-          {
-            command: knownCmd.name,
-            arguments: (cmdMatch[2] || "").trim(),
-            agent: selectedAgent || undefined,
-            model: selectedModel ? `${selectedModel.providerID}/${selectedModel.modelID}` : undefined,
-            variant: selectedVariant || undefined,
-            attachments: currentAttachments,
-          },
-          effectiveDir,
-        )
-      } else {
-        await sendSessionPrompt(sid, text, {
-          directory: effectiveDir,
-          model: selectedModel ? { providerID: selectedModel.providerID, modelID: selectedModel.modelID } : undefined,
-          variant: selectedVariant || undefined,
-          agent: selectedAgent || undefined,
-          attachments: currentAttachments,
-        })
-      }
+      await dispatchPrompt(sid, text, currentAttachments, effectiveDir)
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
     } finally {
       setSending(false)
     }
+  }
+
+  const handleForceSendQueued = async (item: QueuedPrompt) => {
+    if (!activeSessionId) return
+    setPromptQueue((prev) => ({
+      ...prev,
+      [activeSessionId]: (prev[activeSessionId] || []).filter((q) => q.id !== item.id),
+    }))
+    try {
+      await dispatchPrompt(activeSessionId, item.text, item.attachments, effectiveDir)
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+    }
+  }
+
+  const handleEditQueued = (item: QueuedPrompt) => {
+    if (!activeSessionId) return
+    setPromptQueue((prev) => ({
+      ...prev,
+      [activeSessionId]: (prev[activeSessionId] || []).filter((q) => q.id !== item.id),
+    }))
+    setDraft(item.text)
+    setAttachments(item.attachments)
+    textareaRef.current?.focus()
   }
 
   const handleStop = async () => {
@@ -1136,16 +1428,25 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   const activeBusy = !!(activeSessionId && busySessions[activeSessionId])
   const activePerms = activeSessionId ? permissions[activeSessionId] || [] : []
   const activeQuestions = activeSessionId ? questions[activeSessionId] || [] : []
+  const activeQueue = activeSessionId ? promptQueue[activeSessionId] || [] : []
 
   return (
     <div className="split-view">
-      {/* Sessions Column (grouped by project) */}
+      {/* Sessions Column */}
       {sidebarVisible && (
         <aside className="middle-pane">
           <div className="middle-header">
             <div className="middle-header-row">
               <span className="pane-title">{t(lang, "sessionsTitle")}</span>
               <div style={{ display: "flex", gap: 4 }}>
+                <button
+                  type="button"
+                  className="btn btn-icon btn-ghost"
+                  onClick={() => void handleNewWorktreeSession()}
+                  title={t(lang, "newWorktreeSession")}
+                >
+                  <GitFork size={14} />
+                </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${selectMode ? "btn-primary" : "btn-ghost"}`}
@@ -1155,7 +1456,6 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                   }}
                 >
                   <CheckSquare size={13} />
-                  {selectMode ? t(lang, "exitMultiSelect") : t(lang, "multiSelect")}
                 </button>
                 <button type="button" className="btn btn-icon btn-ghost" onClick={() => void loadAllSessions()} title={t(lang, "refresh")}>
                   <RefreshCw size={14} className={loadingSessions ? "spin" : ""} />
@@ -1394,6 +1694,16 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                   <RotateCcw size={13} />
                   {t(lang, "undoRevert")}
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={messages.length === 0}
+                  onClick={() => void handleExportMarkdown()}
+                  title={t(lang, "exportMd")}
+                >
+                  <Download size={13} />
+                  {t(lang, "exportMd")}
+                </button>
               </>
             )}
             <span className={`badge ${sseConnected ? "badge-green" : "badge-amber"}`}>
@@ -1408,6 +1718,35 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
             )}
           </div>
         </header>
+
+        {/* Auto-Approve Bar */}
+        <div className="auto-approve-bar">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--muted)", fontWeight: 600 }}>
+            <ShieldCheck size={13} color="var(--cyan)" />
+            {t(lang, "autoApproveLabel")}:
+          </span>
+          <button
+            type="button"
+            className={`approve-chip ${autoApprove.read ? "on" : ""}`}
+            onClick={() => onSaveAutoApprove({ read: !autoApprove.read })}
+          >
+            {t(lang, "autoApproveRead")}
+          </button>
+          <button
+            type="button"
+            className={`approve-chip ${autoApprove.edit ? "on" : ""}`}
+            onClick={() => onSaveAutoApprove({ edit: !autoApprove.edit })}
+          >
+            {t(lang, "autoApproveEdit")}
+          </button>
+          <button
+            type="button"
+            className={`approve-chip ${autoApprove.safeCommands ? "on" : ""}`}
+            onClick={() => onSaveAutoApprove({ safeCommands: !autoApprove.safeCommands })}
+          >
+            {t(lang, "autoApproveSafe")}
+          </button>
+        </div>
 
         {activeSession?.revert && (
           <div className="revert-banner">
@@ -1436,7 +1775,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
             </div>
           ) : (
             <>
-              {messages.map((msg) => {
+              {messages.map((msg, msgIdx) => {
                 const isUser = msg.info.role === "user"
                 const textParts = msg.parts.filter((p) => p.type === "text" && p.text)
                 const fileParts = msg.parts.filter((p) => p.type === "file")
@@ -1461,6 +1800,17 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                               onClick={() => void handleRevertTo(msg.info.id)}
                             >
                               <RotateCcw size={11} />
+                            </button>
+                          )}
+                          {!isUser && (
+                            <button
+                              type="button"
+                              className="btn btn-icon btn-ghost"
+                              style={{ width: 20, height: 20 }}
+                              title={t(lang, "forkSession")}
+                              onClick={() => void handleForkFromMessage(msgIdx)}
+                            >
+                              <GitFork size={11} />
                             </button>
                           )}
                         </span>
@@ -1565,11 +1915,59 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
         {/* Composer */}
         <div className="composer-wrap">
           <div className="composer-inner" style={{ position: "relative" }}>
-            {/* / Commands or @ Files Popup */}
+            {/* Prompt Queue Panel */}
+            {activeQueue.length > 0 && (
+              <div className="queue-box">
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--cyan)" }}>
+                  {t(lang, "promptQueueTitle", { count: activeQueue.length })}
+                </div>
+                {activeQueue.map((item) => (
+                  <div key={item.id} className="queue-item">
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
+                      {item.text || `[${item.attachments.length} files]`}
+                    </span>
+                    <div style={{ display: "flex", gap: 4 }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        onClick={() => handleEditQueued(item)}
+                        title={t(lang, "rename")}
+                      >
+                        <Pencil size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => void handleForceSendQueued(item)}
+                      >
+                        {t(lang, "sendNow")}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-icon btn-danger"
+                        style={{ width: 24, height: 24 }}
+                        onClick={() =>
+                          setPromptQueue((prev) => ({
+                            ...prev,
+                            [activeSessionId!]: (prev[activeSessionId!] || []).filter((q) => q.id !== item.id),
+                          }))
+                        }
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* / Commands or @ Smart Contexts + Files Popup */}
             {activePopupKind && (
               <div className="composer-popup">
                 <div className="composer-popup-head">
-                  {activePopupKind === "slash" ? t(lang, "slashCommandsHint") : t(lang, "fileMentionHint")}
+                  {activePopupKind === "slash"
+                    ? t(lang, "slashCommandsHint")
+                    : `${t(lang, "smartContexts")} / ${t(lang, "fileMentionHint")}`}
                 </div>
                 {activePopupKind === "slash"
                   ? filteredSlashCommands.map((cmd, idx) => (
@@ -1588,15 +1986,16 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                         )}
                       </button>
                     ))
-                  : fileSuggestions.map((file, idx) => (
+                  : mentionItems.map((item, idx) => (
                       <button
-                        key={file}
+                        key={`${item.kind}-${item.value}`}
                         type="button"
                         className={`composer-popup-item ${idx === popupIndex ? "active" : ""}`}
                         onMouseEnter={() => setPopupIndex(idx)}
                         onClick={() => applyPopupSelection(idx)}
                       >
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>@{file}</span>
+                        <strong style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>{item.value}</strong>
+                        {item.desc && <span style={{ color: "var(--muted)", fontSize: 11.5 }}>{item.desc}</span>}
                       </button>
                     ))}
               </div>
@@ -1691,11 +2090,21 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
               <button
                 type="button"
                 className="btn btn-icon"
-                style={{ height: 44, width: 40 }}
+                style={{ height: 44, width: 38 }}
                 onClick={() => void handlePickAttachments()}
                 title={t(lang, "attachFiles")}
               >
                 <Paperclip size={16} />
+              </button>
+
+              <button
+                type="button"
+                className={`btn btn-icon ${recordingVoice ? "voice-recording" : ""}`}
+                style={{ height: 44, width: 38 }}
+                onClick={toggleVoiceInput}
+                title={recordingVoice ? t(lang, "voiceStop") : t(lang, "voiceStart")}
+              >
+                {recordingVoice ? <MicOff size={16} /> : <Mic size={16} />}
               </button>
 
               <textarea
@@ -1708,7 +2117,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                 onPaste={(e) => void handlePaste(e)}
                 onKeyDown={(e) => {
                   if (activePopupKind) {
-                    const count = activePopupKind === "slash" ? filteredSlashCommands.length : fileSuggestions.length
+                    const count = activePopupKind === "slash" ? filteredSlashCommands.length : mentionItems.length
                     if (e.key === "ArrowDown") {
                       e.preventDefault()
                       setPopupIndex((i) => (i + 1) % Math.max(1, count))
@@ -1746,7 +2155,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                 }}
               />
 
-              {activeBusy ? (
+              {activeBusy && !draft.trim() && attachments.length === 0 ? (
                 <button type="button" className="btn btn-danger" style={{ height: 44 }} onClick={() => void handleStop()}>
                   <Square size={15} />
                   {t(lang, "stop")}

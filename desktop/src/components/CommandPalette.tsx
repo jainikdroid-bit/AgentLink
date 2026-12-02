@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import {
   Bot,
+  Clock,
   FolderGit2,
   FolderOpen,
+  Globe,
   MessageSquare,
   Palette,
   PanelLeft,
@@ -42,10 +44,12 @@ interface CommandPaletteProps {
   onSelectProject: (directory: string) => void
   onRunSlashCommand: (commandName: string) => void
   onSelectAgent: (agentName: string) => void
-  onSelectNav: (nav: "chats" | "acp" | "workspace" | "server" | "settings") => void
+  onSelectNav: (nav: "chats" | "acp" | "workspace" | "server" | "automations" | "settings") => void
   onSelectTheme: (theme: ThemeId) => void
   onToggleTerminal: () => void
   onToggleSidebar: () => void
+  onTogglePreview: () => void
+  onGlobalSearch: () => void
   onOpenMcpModal: () => void
 }
 
@@ -66,6 +70,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectTheme,
   onToggleTerminal,
   onToggleSidebar,
+  onTogglePreview,
+  onGlobalSearch,
   onOpenMcpModal,
 }) => {
   const [query, setQuery] = useState("")
@@ -107,6 +113,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         run: onToggleSidebar,
       },
       {
+        id: "act-preview",
+        group: t(lang, "paletteGroupActions"),
+        label: t(lang, "paletteTogglePreview"),
+        icon: <Globe size={14} color="var(--cyan)" />,
+        run: onTogglePreview,
+      },
+      {
+        id: "act-search",
+        group: t(lang, "paletteGroupActions"),
+        label: t(lang, "paletteSearchProject"),
+        shortcut: "Ctrl+Shift+F",
+        icon: <Search size={14} color="var(--cyan)" />,
+        run: onGlobalSearch,
+      },
+      {
         id: "act-mcp",
         group: t(lang, "paletteGroupActions"),
         label: t(lang, "paletteOpenMcp"),
@@ -140,6 +161,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: t(lang, "navServer"),
         icon: <Server size={14} />,
         run: () => onSelectNav("server"),
+      },
+      {
+        id: "nav-automations",
+        group: t(lang, "paletteGroupNav"),
+        label: t(lang, "navAutomations"),
+        icon: <Clock size={14} />,
+        run: () => onSelectNav("automations"),
       },
       {
         id: "nav-settings",
@@ -220,6 +248,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onSelectTheme,
     onToggleTerminal,
     onToggleSidebar,
+    onTogglePreview,
+    onGlobalSearch,
     onOpenMcpModal,
   ])
 

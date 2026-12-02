@@ -9,13 +9,17 @@ import {
   FolderOpen,
   GitBranch,
   GitCommit,
+  GitFork,
+  Loader2,
   Minus,
   Plus,
   RefreshCw,
   Save,
   Search,
+  Trash2,
   X,
 } from "lucide-react"
+import type { ProjectSearchMatch } from "../../shared/ipc-types"
 import { t, type Lang } from "../i18n"
 import { DiffViewer } from "../components/DiffViewer"
 import {
@@ -38,6 +42,7 @@ interface WorkspaceViewProps {
   workspaceDir: string
   recentWorkspaces: string[]
   sidebarVisible: boolean
+  globalSearchTrigger?: number
   onSelectWorkspace: (dir: string) => void
   onPickWorkspace: () => void
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
@@ -106,14 +111,25 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   workspaceDir,
   recentWorkspaces,
   sidebarVisible,
+  globalSearchTrigger,
   onSelectWorkspace,
   onPickWorkspace,
   onNotify,
 }) => {
-  const [tab, setTab] = useState<"changes" | "files" | "history">("changes")
+  const [tab, setTab] = useState<"changes" | "files" | "search" | "worktrees" | "history">("changes")
   const [inventory, setInventory] = useState<GitInventoryResponse | null>(null)
   const [invError, setInvError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  // Global project search (Ctrl+Shift+F)
+  const [globalQuery, setGlobalQuery] = useState("")
+  const [globalMatches, setGlobalMatches] = useState<ProjectSearchMatch[]>([])
+  const [searchingGlobal, setSearchingGlobal] = useState(false)
+  const globalSearchInputRef = useRef<HTMLInputElement | null>(null)
+
+  // Worktrees
+  const [newWorktreeBranch, setNewWorktreeBranch] = useState("")
+  const [creatingWorktree, setCreatingWorktree] = useState(false)
 
   // Changes & Diff
   const [selectedDiffTarget, setSelectedDiffTarget] = useState<{ file: string; staged: boolean } | null>(null)
@@ -187,6 +203,62 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   useEffect(() => {
     void loadWorkspace()
   }, [loadWorkspace])
+
+  useEffect(() => {
+    if (globalSearchTrigger && globalSearchTrigger > 0) {
+      setTab("search")
+      setTimeout(() => globalSearchInputRef.current?.focus(), 30)
+    }
+  }, [globalSearchTrigger])
+
+  const runGlobalSearch = useCallback(async () => {
+    const dir = inventory?.root || workspaceDir
+    const q = globalQuery.trim()
+    if (!dir || !q) {
+      setGlobalMatches([])
+      return
+    }
+    setSearchingGlobal(true)
+    try {
+      const res = await window.agentLink.searchProjectFiles({ dir, query: q, maxResults: 200 })
+      if (!res.ok) throw new Error(res.error || t(lang, "unknownError"))
+      setGlobalMatches(res.matches)
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+    } finally {
+      setSearchingGlobal(false)
+    }
+  }, [inventory?.root, workspaceDir, globalQuery, lang, onNotify])
+
+  const handleCreateWorktree = async () => {
+    if (!inventory || !newWorktreeBranch.trim() || creatingWorktree) return
+    setCreatingWorktree(true)
+    try {
+      const res = await runGitAction<{ path?: string; branch?: string }>(inventory.root, {
+        action: "worktree",
+        branch: newWorktreeBranch.trim(),
+      })
+      setNewWorktreeBranch("")
+      await loadWorkspace()
+      if (res.path) {
+        onNotify(t(lang, "worktreeCreated", { path: res.path }), "success")
+      }
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+    } finally {
+      setCreatingWorktree(false)
+    }
+  }
+
+  const handleRemoveWorktree = async (wtPath: string) => {
+    if (!inventory) return
+    try {
+      await runGitAction(inventory.root, { action: "worktree_remove", path: wtPath })
+      await loadWorkspace()
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+    }
+  }
 
   const changes = useMemo(() => (inventory ? parseGitStatus(inventory.statusPorcelain) : []), [inventory])
   const currentBranch = useMemo(() => (inventory ? parseCurrentBranch(inventory.statusPorcelain) : ""), [inventory])
@@ -305,12 +377,28 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
     }
   }
 
-  const openFileInEditor = async (relPath: string) => {
+  const openFileInEditor = async (relPath: string, targetLine?: number) => {
     if (!inventory) return
+    const scrollToLine = (line?: number) => {
+      if (!line || line < 1) return
+      setTimeout(() => {
+        const ta = editorRef.current
+        if (!ta) return
+        const lines = ta.value.split("\n")
+        const idx = Math.min(lines.length - 1, line - 1)
+        let offset = 0
+        for (let i = 0; i < idx; i++) offset += lines[i].length + 1
+        ta.focus()
+        ta.setSelectionRange(offset, offset + (lines[idx]?.length ?? 0))
+        ta.scrollTop = Math.max(0, idx * 19.4 - 80)
+        if (gutterRef.current) gutterRef.current.scrollTop = ta.scrollTop
+      }, 40)
+    }
     const existing = openTabs.find((item) => item.path === relPath)
     if (existing) {
       setActiveEditorPath(relPath)
       setRightMode("editor")
+      scrollToLine(targetLine)
       return
     }
     try {
@@ -321,6 +409,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
       ])
       setActiveEditorPath(relPath)
       setRightMode("editor")
+      scrollToLine(targetLine)
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
     }
@@ -426,12 +515,18 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
               </div>
             )}
 
-            <div className="tabs">
+            <div className="tabs" style={{ flexWrap: "wrap" }}>
               <button type="button" className={`tab-btn ${tab === "changes" ? "active" : ""}`} onClick={() => setTab("changes")}>
                 {t(lang, "tabChanges")} ({changes.length})
               </button>
               <button type="button" className={`tab-btn ${tab === "files" ? "active" : ""}`} onClick={() => setTab("files")}>
                 {t(lang, "tabFiles")}
+              </button>
+              <button type="button" className={`tab-btn ${tab === "search" ? "active" : ""}`} onClick={() => setTab("search")}>
+                {t(lang, "tabSearch")}
+              </button>
+              <button type="button" className={`tab-btn ${tab === "worktrees" ? "active" : ""}`} onClick={() => setTab("worktrees")}>
+                {t(lang, "tabWorktrees")}
               </button>
               <button type="button" className={`tab-btn ${tab === "history" ? "active" : ""}`} onClick={() => setTab("history")}>
                 {t(lang, "tabHistory")}
@@ -440,7 +535,58 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
           </div>
 
           <div className="middle-list">
-            {!workspaceDir || invError ? (
+            {tab === "search" && workspaceDir ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input
+                    ref={globalSearchInputRef}
+                    className="input"
+                    placeholder={t(lang, "globalSearchPlaceholder")}
+                    value={globalQuery}
+                    onChange={(e) => setGlobalQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void runGlobalSearch()
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={searchingGlobal || !globalQuery.trim()}
+                    onClick={() => void runGlobalSearch()}
+                  >
+                    {searchingGlobal ? <Loader2 size={13} className="spin" /> : <Search size={13} />}
+                  </button>
+                </div>
+                {globalMatches.length === 0 ? (
+                  <div style={{ fontSize: 12, color: "var(--muted)", padding: 10 }}>{t(lang, "searchNoResults")}</div>
+                ) : (
+                  globalMatches.map((m, idx) => (
+                    <button
+                      key={`${m.file}:${m.line}:${idx}`}
+                      type="button"
+                      className="search-hit-row"
+                      onClick={() => void openFileInEditor(m.file, m.line)}
+                    >
+                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, color: "var(--cyan)" }}>
+                        {m.file}:{m.line}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: "var(--font-mono)",
+                          fontSize: 11,
+                          color: "var(--muted)",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {m.preview}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : !workspaceDir || invError ? (
               <div className="empty-state" style={{ padding: 18 }}>
                 <GitBranch size={28} opacity={0.4} />
                 <div style={{ fontSize: 12 }}>{invError || t(lang, "gitNotEnabled")}</div>
@@ -594,6 +740,55 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                   ))
                 )}
               </>
+            ) : tab === "worktrees" ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input
+                    className="input"
+                    placeholder={t(lang, "newBranchPlaceholder")}
+                    value={newWorktreeBranch}
+                    onChange={(e) => setNewWorktreeBranch(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={!newWorktreeBranch.trim() || creatingWorktree}
+                    onClick={() => void handleCreateWorktree()}
+                    title={t(lang, "worktreeCreate")}
+                  >
+                    {creatingWorktree ? <Loader2 size={13} className="spin" /> : <GitFork size={13} />}
+                  </button>
+                </div>
+                {(inventory?.worktrees || []).map((wt) => {
+                  const isCurrent = wt.path === inventory?.root
+                  return (
+                    <div key={wt.path} className={`list-card ${isCurrent ? "active" : ""}`}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                        <strong
+                          style={{ fontSize: 12.5, cursor: "pointer" }}
+                          onClick={() => onSelectWorkspace(wt.path)}
+                        >
+                          {wt.branch || wt.head?.slice(0, 7) || "detached"}
+                        </strong>
+                        {!isCurrent && (
+                          <button
+                            type="button"
+                            className="btn btn-icon btn-ghost"
+                            style={{ width: 22, height: 22 }}
+                            title={t(lang, "worktreeDeleteHint")}
+                            onClick={() => void handleRemoveWorktree(wt.path)}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
+                      <div className="list-card-path" title={wt.path}>
+                        {wt.path}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ display: "flex", gap: 6 }}>
