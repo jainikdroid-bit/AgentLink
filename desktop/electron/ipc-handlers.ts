@@ -1,0 +1,608 @@
+import fs from "node:fs"
+import path from "node:path"
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  safeStorage,
+  shell,
+  type WebContents,
+} from "electron"
+import type {
+  ApiRequestOptions,
+  ApiResponse,
+  ApiTarget,
+  DesktopConfig,
+  LocalServerAction,
+  ReleaseCheckResult,
+  SaveConfigPatch,
+  SseEventMessage,
+  SseSubscribeOptions,
+  ThemeId,
+} from "../shared/ipc-types.ts"
+import {
+  generateLocalPairing,
+  getLocalEndpoints,
+  probeLocalServices,
+  readLocalPassword,
+  readLocalSupervisorLogs,
+  runLocalServerAction,
+  startLocalLauncher,
+} from "./local-control.ts"
+import {
+  buildProxyHeaders,
+  buildTargetUrl,
+  compareSemver,
+  DEFAULT_STORED_CONFIG,
+  deriveLauncherUrl,
+  isAllowedExternalUrl,
+  redactConfigForRenderer,
+  resolveLanguageId,
+  resolveThemeId,
+  sanitizeText,
+  type StoredDesktopConfig,
+} from "./security.ts"
+
+const GITHUB_RELEASES_API = "https://api.github.com/repos/jainikdroid-bit/AgentLink/releases/latest"
+const GITHUB_RELEASES_PAGE = "https://github.com/jainikdroid-bit/AgentLink/releases/latest"
+
+export interface ConfigStoreHooks {
+  onThemeChanged?: (theme: ThemeId) => void
+  onAutostartChanged?: (enabled: boolean) => void
+  onMinimizeToTrayChanged?: (enabled: boolean) => void
+}
+
+export class DesktopConfigStore {
+  private readonly filePath: string
+  private readonly appVersion: string
+  private cached: StoredDesktopConfig
+
+  constructor(userDataDir: string, appVersion: string) {
+    this.filePath = path.join(userDataDir, "config.json")
+    this.appVersion = appVersion
+    this.cached = this.loadFromDisk()
+  }
+
+  private loadFromDisk(): StoredDesktopConfig {
+    try {
+      if (!fs.existsSync(this.filePath)) {
+        return { ...DEFAULT_STORED_CONFIG }
+      }
+      const raw = fs.readFileSync(this.filePath, "utf8")
+      const parsed = JSON.parse(raw)
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return { ...DEFAULT_STORED_CONFIG }
+      }
+      return {
+        ...DEFAULT_STORED_CONFIG,
+        ...parsed,
+        theme: resolveThemeId(parsed.theme),
+        language: resolveLanguageId(parsed.language),
+        mode: parsed.mode === "remote" ? "remote" : "local",
+        remotePasswordEncrypted:
+          typeof parsed.remotePasswordEncrypted === "string" ? parsed.remotePasswordEncrypted : "",
+      }
+    } catch {
+      return { ...DEFAULT_STORED_CONFIG }
+    }
+  }
+
+  private persist(): void {
+    fs.mkdirSync(path.dirname(this.filePath), { recursive: true })
+    fs.writeFileSync(this.filePath, JSON.stringify(this.cached, null, 2), { mode: 0o600 })
+  }
+
+  getStored(): StoredDesktopConfig {
+    return this.cached
+  }
+
+  getPublicConfig(): DesktopConfig {
+    return redactConfigForRenderer(this.cached, this.appVersion)
+  }
+
+  getRemotePassword(): string {
+    const enc = this.cached.remotePasswordEncrypted
+    if (!enc) return ""
+    try {
+      if (!safeStorage.isEncryptionAvailable()) return ""
+      return safeStorage.decryptString(Buffer.from(enc, "base64"))
+    } catch {
+      return ""
+    }
+  }
+
+  update(patch: SaveConfigPatch, hooks: ConfigStoreHooks = {}): DesktopConfig {
+    const next: StoredDesktopConfig = { ...this.cached }
+
+    if (patch.theme !== undefined) next.theme = resolveThemeId(patch.theme)
+    if (patch.language !== undefined) next.language = resolveLanguageId(patch.language)
+    if (patch.mode !== undefined) next.mode = patch.mode === "remote" ? "remote" : "local"
+    if (typeof patch.localConnectDir === "string") next.localConnectDir = patch.localConnectDir.trim()
+    if (typeof patch.remoteServerUrl === "string") next.remoteServerUrl = patch.remoteServerUrl.trim()
+    if (typeof patch.remoteLauncherUrl === "string") next.remoteLauncherUrl = patch.remoteLauncherUrl.trim()
+    if (
+      typeof patch.remoteLauncherPort === "number" &&
+      Number.isInteger(patch.remoteLauncherPort) &&
+      patch.remoteLauncherPort >= 1 &&
+      patch.remoteLauncherPort <= 65535
+    ) {
+      next.remoteLauncherPort = patch.remoteLauncherPort
+    }
+    if (typeof patch.remoteUsername === "string" && patch.remoteUsername.trim()) {
+      next.remoteUsername = patch.remoteUsername.trim()
+    }
+    if (typeof patch.workspaceDir === "string") {
+      const dir = patch.workspaceDir.trim()
+      next.workspaceDir = dir
+      if (dir) {
+        const deduped = [dir, ...next.recentWorkspaces.filter((w) => w !== dir)].slice(0, 12)
+        next.recentWorkspaces = deduped
+      }
+    }
+    if (Array.isArray(patch.recentWorkspaces)) {
+      const cleaned: string[] = []
+      for (const item of patch.recentWorkspaces) {
+        if (typeof item === "string" && item.trim() && !cleaned.includes(item.trim())) {
+          cleaned.push(item.trim())
+        }
+      }
+      next.recentWorkspaces = cleaned.slice(0, 12)
+    }
+    if (typeof patch.minimizeToTray === "boolean") next.minimizeToTray = patch.minimizeToTray
+    if (typeof patch.launchAtLogin === "boolean") next.launchAtLogin = patch.launchAtLogin
+
+    if (patch.remotePassword !== undefined) {
+      const rawPwd = String(patch.remotePassword)
+      if (!rawPwd) {
+        next.remotePasswordEncrypted = ""
+      } else {
+        if (!safeStorage.isEncryptionAvailable()) {
+          throw new Error("OS safeStorage encryption is unavailable; refusing to save plaintext password")
+        }
+        next.remotePasswordEncrypted = safeStorage.encryptString(rawPwd).toString("base64")
+      }
+    }
+
+    const themeChanged = next.theme !== this.cached.theme
+    const autostartChanged = next.launchAtLogin !== this.cached.launchAtLogin
+    const trayChanged = next.minimizeToTray !== this.cached.minimizeToTray
+
+    this.cached = next
+    this.persist()
+
+    if (themeChanged) hooks.onThemeChanged?.(next.theme)
+    if (autostartChanged) hooks.onAutostartChanged?.(next.launchAtLogin)
+    if (trayChanged) hooks.onMinimizeToTrayChanged?.(next.minimizeToTray)
+
+    return this.getPublicConfig()
+  }
+}
+
+interface EffectiveConnection {
+  baseUrl: string
+  username: string
+  password: string
+}
+
+function resolveConnection(store: DesktopConfigStore, target: ApiTarget): EffectiveConnection {
+  const cfg = store.getStored()
+  if (cfg.mode === "remote") {
+    if (!cfg.remoteServerUrl) {
+      throw new Error("Remote server URL is not configured")
+    }
+    const baseUrl =
+      target === "server"
+        ? cfg.remoteServerUrl.replace(/\/+$/, "")
+        : deriveLauncherUrl(cfg.remoteServerUrl, cfg.remoteLauncherPort, cfg.remoteLauncherUrl)
+    return {
+      baseUrl,
+      username: cfg.remoteUsername || "opencode",
+      password: store.getRemotePassword(),
+    }
+  }
+
+  const local = getLocalEndpoints(cfg.localConnectDir)
+  const password = readLocalPassword(local.connectDir)
+  return {
+    baseUrl: target === "server" ? local.serverUrl : local.launcherUrl,
+    username: "opencode",
+    password,
+  }
+}
+
+function parseSseFrames(
+  buffer: string,
+  emit: (frame: { event?: string; id?: string; data: string }) => void,
+): string {
+  const normalized = buffer.replace(/\r\n/g, "\n").replace(/\r/g, "\n")
+  const parts = normalized.split("\n\n")
+  const remainder = parts.pop() ?? ""
+
+  for (const block of parts) {
+    if (!block.trim()) continue
+    let eventName: string | undefined
+    let id: string | undefined
+    const dataLines: string[] = []
+    for (const line of block.split("\n")) {
+      if (!line || line.startsWith(":")) continue
+      const colonIdx = line.indexOf(":")
+      const field = colonIdx >= 0 ? line.slice(0, colonIdx) : line
+      let value = colonIdx >= 0 ? line.slice(colonIdx + 1) : ""
+      if (value.startsWith(" ")) value = value.slice(1)
+      if (field === "event") eventName = value
+      else if (field === "id") id = value
+      else if (field === "data") dataLines.push(value)
+    }
+    if (dataLines.length > 0 || eventName) {
+      emit({ event: eventName, id, data: dataLines.join("\n") })
+    }
+  }
+  return remainder
+}
+
+export function registerIpcHandlers(deps: {
+  configStore: DesktopConfigStore
+  getMainWindow: () => BrowserWindow | null
+  hooks: ConfigStoreHooks
+}): { cleanupAllSse: () => void } {
+  const { configStore, getMainWindow, hooks } = deps
+
+  // Map<webContentsId, Map<subscriptionId, AbortController>>
+  const sseStreams = new Map<number, Map<string, AbortController>>()
+
+  const stopStream = (webContentsId: number, subscriptionId: string) => {
+    const bucket = sseStreams.get(webContentsId)
+    const ctrl = bucket?.get(subscriptionId)
+    if (ctrl) {
+      ctrl.abort()
+      bucket?.delete(subscriptionId)
+    }
+  }
+
+  const cleanupForWebContents = (webContentsId: number) => {
+    const bucket = sseStreams.get(webContentsId)
+    if (!bucket) return
+    for (const ctrl of bucket.values()) {
+      ctrl.abort()
+    }
+    bucket.clear()
+    sseStreams.delete(webContentsId)
+  }
+
+  const cleanupAllSse = () => {
+    for (const id of [...sseStreams.keys()]) {
+      cleanupForWebContents(id)
+    }
+  }
+
+  const sendSseMessage = (sender: WebContents, msg: SseEventMessage) => {
+    if (!sender.isDestroyed()) {
+      sender.send("agentlink:sse:message", msg)
+    }
+  }
+
+  // ----- Config -----
+  ipcMain.handle("agentlink:config:get", () => configStore.getPublicConfig())
+  ipcMain.handle("agentlink:config:save", (_event, patch: SaveConfigPatch) =>
+    configStore.update(patch || {}, hooks),
+  )
+
+  // ----- Authenticated HTTP proxy -----
+  ipcMain.handle("agentlink:api", async (_event, options: ApiRequestOptions): Promise<ApiResponse> => {
+    let secret = ""
+    try {
+      if (!options || (options.target !== "server" && options.target !== "launcher")) {
+        return {
+          ok: false,
+          status: 400,
+          statusText: "Bad Request",
+          headers: {},
+          data: null,
+          text: "",
+          error: "Invalid API target",
+        }
+      }
+      const conn = resolveConnection(configStore, options.target)
+      secret = conn.password
+      const url = buildTargetUrl(conn.baseUrl, options.path, options.query)
+      const method = options.method || "GET"
+      const hasBody = options.body !== undefined && options.body !== null && method !== "GET"
+      const bodyStr = hasBody
+        ? typeof options.body === "string"
+          ? options.body
+          : JSON.stringify(options.body)
+        : undefined
+      const headers = buildProxyHeaders({
+        username: conn.username,
+        password: conn.password,
+        directory: options.directory,
+        headers: options.headers,
+        hasBody,
+      })
+
+      const controller = new AbortController()
+      const timeoutMs = Math.min(Math.max(Number(options.timeoutMs) || 30_000, 1000), 120_000)
+      const timer = setTimeout(() => controller.abort(), timeoutMs)
+
+      try {
+        const res = await fetch(url, {
+          method,
+          headers,
+          body: bodyStr,
+          redirect: "manual",
+          signal: controller.signal,
+        })
+        const text = await res.text()
+        let data: unknown = null
+        if (text) {
+          try {
+            data = JSON.parse(text)
+          } catch {
+            data = null
+          }
+        }
+        const respHeaders: Record<string, string> = {}
+        res.headers.forEach((value, key) => {
+          if (key.toLowerCase() !== "set-cookie") {
+            respHeaders[key] = value
+          }
+        })
+        return {
+          ok: res.ok,
+          status: res.status,
+          statusText: res.statusText,
+          headers: respHeaders,
+          data,
+          text,
+          error: res.ok
+            ? undefined
+            : sanitizeText(
+                typeof (data as Record<string, unknown> | null)?.error === "string"
+                  ? String((data as Record<string, unknown>).error)
+                  : `HTTP ${res.status} ${res.statusText}`.trim(),
+                secret ? [secret] : [],
+              ),
+        }
+      } finally {
+        clearTimeout(timer)
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      return {
+        ok: false,
+        status: 0,
+        statusText: "",
+        headers: {},
+        data: null,
+        text: "",
+        error: sanitizeText(message, secret ? [secret] : []),
+      }
+    }
+  })
+
+  // ----- Authenticated SSE stream proxy -----
+  ipcMain.on(
+    "agentlink:sse:subscribe",
+    (event, subscriptionId: string, options: SseSubscribeOptions) => {
+      const sender = event.sender
+      const senderId = sender.id
+      if (!subscriptionId || !options || (options.target !== "server" && options.target !== "launcher")) {
+        sendSseMessage(sender, {
+          subscriptionId: String(subscriptionId || ""),
+          type: "error",
+          error: "Invalid SSE subscription options",
+        })
+        return
+      }
+
+      let bucket = sseStreams.get(senderId)
+      if (!bucket) {
+        bucket = new Map()
+        sseStreams.set(senderId, bucket)
+        sender.once("destroyed", () => cleanupForWebContents(senderId))
+        sender.on("did-start-navigation", () => cleanupForWebContents(senderId))
+      }
+
+      stopStream(senderId, subscriptionId)
+      const controller = new AbortController()
+      bucket.set(subscriptionId, controller)
+
+      void (async () => {
+        let secret = ""
+        try {
+          const conn = resolveConnection(configStore, options.target)
+          secret = conn.password
+          const url = buildTargetUrl(conn.baseUrl, options.path, options.query)
+          const headers = buildProxyHeaders({
+            username: conn.username,
+            password: conn.password,
+            directory: options.directory,
+            headers: options.headers,
+            acceptSse: true,
+          })
+
+          const res = await fetch(url, {
+            method: "GET",
+            headers,
+            redirect: "manual",
+            signal: controller.signal,
+          })
+
+          if (!res.ok || !res.body) {
+            sendSseMessage(sender, {
+              subscriptionId,
+              type: "error",
+              status: res.status,
+              error: `SSE HTTP ${res.status} ${res.statusText}`.trim(),
+            })
+            sendSseMessage(sender, { subscriptionId, type: "close" })
+            return
+          }
+
+          sendSseMessage(sender, { subscriptionId, type: "open", status: res.status })
+
+          const reader = res.body.getReader()
+          const decoder = new TextDecoder("utf-8")
+          let pending = ""
+
+          while (!controller.signal.aborted && !sender.isDestroyed()) {
+            const { value, done } = await reader.read()
+            if (done) break
+            pending += decoder.decode(value, { stream: true })
+            pending = parseSseFrames(pending, (frame) => {
+              sendSseMessage(sender, {
+                subscriptionId,
+                type: "event",
+                event: frame.event,
+                id: frame.id,
+                data: frame.data,
+              })
+            })
+          }
+
+          // Flush trailing decoder bytes.
+          pending += decoder.decode()
+          if (pending.trim()) {
+            parseSseFrames(`${pending}\n\n`, (frame) => {
+              sendSseMessage(sender, {
+                subscriptionId,
+                type: "event",
+                event: frame.event,
+                id: frame.id,
+                data: frame.data,
+              })
+            })
+          }
+
+          if (!controller.signal.aborted) {
+            sendSseMessage(sender, { subscriptionId, type: "close" })
+          }
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            const message = error instanceof Error ? error.message : String(error)
+            sendSseMessage(sender, {
+              subscriptionId,
+              type: "error",
+              error: sanitizeText(message, secret ? [secret] : []),
+            })
+            sendSseMessage(sender, { subscriptionId, type: "close" })
+          }
+        } finally {
+          bucket?.delete(subscriptionId)
+        }
+      })()
+    },
+  )
+
+  ipcMain.on("agentlink:sse:unsubscribe", (event, subscriptionId: string) => {
+    stopStream(event.sender.id, subscriptionId)
+  })
+
+  // ----- Local PC server & launcher controls -----
+  ipcMain.handle("agentlink:local:probe", () =>
+    probeLocalServices(configStore.getStored().localConnectDir),
+  )
+  ipcMain.handle("agentlink:local:start-launcher", () =>
+    startLocalLauncher(configStore.getStored().localConnectDir),
+  )
+  ipcMain.handle("agentlink:local:action", (_event, action: LocalServerAction) =>
+    runLocalServerAction(action, configStore.getStored().localConnectDir),
+  )
+  ipcMain.handle("agentlink:local:pairing", () =>
+    generateLocalPairing({ overrideDir: configStore.getStored().localConnectDir }),
+  )
+  ipcMain.handle("agentlink:local:logs", (_event, tailLines?: number) =>
+    readLocalSupervisorLogs(tailLines, configStore.getStored().localConnectDir),
+  )
+
+  // ----- Native desktop utilities -----
+  ipcMain.handle("agentlink:dialog:pick-directory", async (_event, defaultPath?: string) => {
+    const win = getMainWindow()
+    const opts: Electron.OpenDialogOptions = {
+      properties: ["openDirectory"],
+      ...(defaultPath && fs.existsSync(defaultPath) ? { defaultPath } : {}),
+    }
+    const result = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    if (result.canceled || result.filePaths.length === 0) return null
+    return result.filePaths[0]
+  })
+
+  ipcMain.handle("agentlink:shell:open-external", async (_event, rawUrl: string) => {
+    if (!isAllowedExternalUrl(rawUrl)) {
+      return { ok: false, error: "Only http:// and https:// URLs are allowed" }
+    }
+    try {
+      await shell.openExternal(rawUrl.trim())
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+
+  ipcMain.handle("agentlink:clipboard:copy", (_event, text: string) => {
+    clipboard.writeText(String(text ?? ""))
+    return { ok: true }
+  })
+
+  ipcMain.handle("agentlink:release:check", async (): Promise<ReleaseCheckResult> => {
+    const currentVersion = app.getVersion()
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 10_000)
+    try {
+      const res = await fetch(GITHUB_RELEASES_API, {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": `AgentLink-Desktop/${currentVersion}`,
+        },
+        signal: controller.signal,
+      })
+      if (!res.ok) {
+        return {
+          ok: false,
+          currentVersion,
+          latestVersion: null,
+          hasUpdate: false,
+          releaseUrl: GITHUB_RELEASES_PAGE,
+          error: `GitHub API returned HTTP ${res.status}`,
+        }
+      }
+      const data = (await res.json()) as {
+        tag_name?: string
+        html_url?: string
+        name?: string
+        published_at?: string
+        body?: string
+      }
+      const latestVersion = String(data.tag_name || "").replace(/^v/i, "") || null
+      const hasUpdate = Boolean(latestVersion && compareSemver(latestVersion, currentVersion) > 0)
+      return {
+        ok: true,
+        currentVersion,
+        latestVersion,
+        hasUpdate,
+        releaseUrl:
+          typeof data.html_url === "string" && isAllowedExternalUrl(data.html_url)
+            ? data.html_url
+            : GITHUB_RELEASES_PAGE,
+        releaseName: typeof data.name === "string" ? data.name : undefined,
+        publishedAt: typeof data.published_at === "string" ? data.published_at : undefined,
+        notes: typeof data.body === "string" ? data.body.slice(0, 4000) : undefined,
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        currentVersion,
+        latestVersion: null,
+        hasUpdate: false,
+        releaseUrl: GITHUB_RELEASES_PAGE,
+        error: error instanceof Error ? error.message : String(error),
+      }
+    } finally {
+      clearTimeout(timer)
+    }
+  })
+
+  return { cleanupAllSse }
+}

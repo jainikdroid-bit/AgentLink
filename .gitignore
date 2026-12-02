@@ -26,3 +26,10 @@ android/app/src/main/assets/cheri3d/
 android/app/src/main/assets/companions3d/
 
 /android/app/google-services.json
+
+# AgentLink Desktop (Electron)
+desktop/node_modules/
+desktop/dist/
+desktop/dist-electron/
+desktop/release/
+

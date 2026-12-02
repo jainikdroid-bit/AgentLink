@@ -1,0 +1,38 @@
+{
+  "name": "agentlink-desktop",
+  "version": "0.27.3",
+  "private": true,
+  "type": "module",
+  "description": "AgentLink Desktop — Windows client for OpenCode & ACP coding agents",
+  "author": "AgentLink",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "icons": "node scripts/make-icon.mjs",
+    "build:electron": "esbuild electron/main.ts electron/preload.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --out-extension:.js=.cjs --outdir=dist-electron",
+    "dev": "npm run build:electron && vite",
+    "dev:electron": "npm run build:electron && electron .",
+    "build": "npm run icons && vite build && npm run build:electron",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "test": "node --test \"electron/*.test.mjs\"",
+    "dist:win": "npm run build && electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "marked": "^15.0.12",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

@@ -1,0 +1,34 @@
+appId: cc.agentlabs.agentlink.desktop
+productName: AgentLink
+directories:
+  output: release
+  buildResources: build
+asar: true
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - build/icon.ico
+  - build/tray.png
+  - package.json
+  - "!node_modules/**/*"
+  - "!**/*.map"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  signAndEditExecutable: false
+  artifactName: AgentLink-Desktop-${version}-win-x64-setup.exe
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: AgentLink
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  uninstallDisplayName: AgentLink Desktop
+  artifactName: AgentLink-Desktop-${version}-win-x64-setup.exe

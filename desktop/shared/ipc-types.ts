@@ -1,0 +1,229 @@
+export type ThemeId = "cyber" | "aurora" | "nebula" | "ember"
+export type LanguageId = "ru" | "en"
+export type ConnectionMode = "local" | "remote"
+export type ApiTarget = "server" | "launcher"
+
+export interface DesktopConfig {
+  theme: ThemeId
+  language: LanguageId
+  mode: ConnectionMode
+  /** Local opencode-connect directory override (empty = auto-detect). */
+  localConnectDir: string
+  /** Remote OpenCode server URL, e.g. http://100.x.y.z:4096 or https://host */
+  remoteServerUrl: string
+  /** Remote launcher URL override (empty = derive from remoteServerUrl with launcherPort). */
+  remoteLauncherUrl: string
+  /** Remote launcher port when deriving from remoteServerUrl (default 4095). */
+  remoteLauncherPort: number
+  /** HTTP Basic Auth username for remote mode (default "opencode"). */
+  remoteUsername: string
+  /** True when a password is stored in OS safeStorage (plaintext is NEVER sent to renderer). */
+  hasRemotePassword: boolean
+  /** Active working directory selected in desktop header. */
+  workspaceDir: string
+  /** Recent workspace directories for quick switching. */
+  recentWorkspaces: string[]
+  /** Minimize to system tray instead of quitting when closing the window. */
+  minimizeToTray: boolean
+  /** Start AgentLink Desktop when Windows signs in. */
+  launchAtLogin: boolean
+  /** App version from Electron package.json. */
+  appVersion: string
+}
+
+export interface SaveConfigPatch {
+  theme?: ThemeId
+  language?: LanguageId
+  mode?: ConnectionMode
+  localConnectDir?: string
+  remoteServerUrl?: string
+  remoteLauncherUrl?: string
+  remoteLauncherPort?: number
+  remoteUsername?: string
+  /**
+   * Optional remote password update (stored encrypted via safeStorage in Main process).
+   * Omit to keep existing stored password; pass "" to clear it.
+   */
+  remotePassword?: string
+  workspaceDir?: string
+  recentWorkspaces?: string[]
+  minimizeToTray?: boolean
+  launchAtLogin?: boolean
+}
+
+export interface ApiRequestOptions {
+  /** Which backend to call: "server" (OpenCode :4096) or "launcher" (Launcher/ACP/Git/LLM :4095). */
+  target: ApiTarget
+  /** Path starting with "/" (may include query string), e.g. "/session" or "/acp/agents". */
+  path: string
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+  /** Optional query parameters appended to path. */
+  query?: Record<string, string | number | boolean | undefined | null>
+  /** Optional request headers (Authorization is injected by Main process). */
+  headers?: Record<string, string>
+  /** Optional workspace directory sent as x-opencode-directory header. */
+  directory?: string
+  /** JSON-serializable body or raw string. */
+  body?: unknown
+  /** Request timeout in milliseconds (default 30000). */
+  timeoutMs?: number
+}
+
+export interface ApiResponse<T = unknown> {
+  ok: boolean
+  status: number
+  statusText: string
+  headers: Record<string, string>
+  data: T | null
+  text: string
+  error?: string
+}
+
+export interface SseSubscribeOptions {
+  /** Which backend to subscribe to: "server" (OpenCode /event) or "launcher" (ACP /acp/...). */
+  target: ApiTarget
+  /** SSE endpoint path, e.g. "/event", "/api/event", "/acp/events", "/acp/<id>/events?from=0". */
+  path: string
+  query?: Record<string, string | number | boolean | undefined | null>
+  headers?: Record<string, string>
+  directory?: string
+}
+
+export interface SseEventMessage {
+  subscriptionId: string
+  type: "open" | "event" | "error" | "close"
+  event?: string
+  id?: string
+  data?: string
+  status?: number
+  error?: string
+}
+
+export interface LocalProbeResult {
+  connectDir: string | null
+  hasPassword: boolean
+  stateLoaded: boolean
+  mode: string
+  computerName: string
+  serverPort: number
+  launcherPort: number
+  serverListening: boolean
+  serverHealthy: boolean
+  launcherListening: boolean
+  launcherHealthy: boolean
+  launcherVersion: number | null
+  acpAvailable: boolean
+  tailscaleHost: string | null
+  lanHost: string | null
+  lanAddresses: string[]
+  supervisorFound: boolean
+  checkedAt: number
+}
+
+export type LocalServerAction = "start" | "stop" | "restart"
+
+export interface LocalActionResult {
+  ok: boolean
+  action: LocalServerAction
+  running?: boolean
+  healthy?: boolean
+  port?: number
+  error?: string
+  details?: unknown
+}
+
+export interface StartLauncherResult {
+  ok: boolean
+  started: boolean
+  alreadyRunning: boolean
+  method: "supervisor" | "launcher" | "none"
+  launcherPort: number
+  error?: string
+}
+
+export interface PairingPayload {
+  ok: boolean
+  /** 6-digit one-time pairing code (formatted as "123456"). */
+  code?: string
+  /** Formatted 6-digit code ("123 456"). */
+  codeFormatted?: string
+  /** Host[:port] for manual pairing entry on the phone. */
+  pairAddress?: string
+  /** PNG data URL of the pairing QR code (generated inside Main process; password never leaves Main). */
+  qrDataUrl?: string
+  /** Unix timestamp (ms) when the 6-digit code expires. */
+  expiresAt?: number
+  computerName?: string
+  tailscaleHost?: string | null
+  lanHost?: string | null
+  serverPort?: number
+  launcherPort?: number
+  error?: string
+}
+
+export interface LocalLogsResult {
+  ok: boolean
+  logPath: string | null
+  lines: string[]
+  truncated: boolean
+  error?: string
+}
+
+export interface ReleaseCheckResult {
+  ok: boolean
+  currentVersion: string
+  latestVersion: string | null
+  hasUpdate: boolean
+  releaseUrl: string
+  releaseName?: string
+  publishedAt?: string
+  notes?: string
+  error?: string
+}
+
+export interface AgentLinkBridge {
+  /** Proxy an authenticated HTTP request to OpenCode (:4096) or Launcher (:4095). */
+  api<T = unknown>(options: ApiRequestOptions): Promise<ApiResponse<T>>
+
+  /**
+   * Subscribe to an authenticated Server-Sent Events stream.
+   * Returns an unsubscribe function that closes the stream cleanly.
+   */
+  subscribeSse(
+    options: SseSubscribeOptions,
+    listener: (message: SseEventMessage) => void,
+  ): () => void
+
+  /** Read desktop configuration (never contains plaintext passwords). */
+  getConfig(): Promise<DesktopConfig>
+
+  /** Save partial desktop configuration; updates theme titleBarOverlay and autostart. */
+  saveConfig(patch: SaveConfigPatch): Promise<DesktopConfig>
+
+  /** Local Windows PC server/launcher controls and pairing helpers. */
+  localServer: {
+    probe(): Promise<LocalProbeResult>
+    startLauncher(): Promise<StartLauncherResult>
+    action(action: LocalServerAction): Promise<LocalActionResult>
+    generatePairing(): Promise<PairingPayload>
+    getLogs(tailLines?: number): Promise<LocalLogsResult>
+  }
+
+  /** Open native folder picker dialog; returns selected absolute path or null if cancelled. */
+  pickDirectory(defaultPath?: string): Promise<string | null>
+
+  /** Open an http/https URL in the user's default browser. */
+  openExternal(url: string): Promise<{ ok: boolean; error?: string }>
+
+  /** Copy plain text to the system clipboard. */
+  copyText(text: string): Promise<{ ok: boolean }>
+
+  /** Check GitHub Releases (jainikdroid-bit/AgentLink) for a newer desktop version. */
+  checkRelease(): Promise<ReleaseCheckResult>
+}
+
+declare global {
+  interface Window {
+    agentLink: AgentLinkBridge
+  }
+}
