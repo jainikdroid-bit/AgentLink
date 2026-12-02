@@ -16,7 +16,7 @@
 // adapters are pinned to the versions the ACP registry lists), in a folder that must already exist.
 // The log lets the phone close the app and come back to a running agent: a replay rebuilds the whole chat.
 
-const { spawn, spawnSync, execFileSync } = require('node:child_process')
+const { spawn, execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -55,13 +55,32 @@ const AGENTS = [
   { id: 'kiro', name: 'Kiro', bin: 'kiro-cli', cmd: 'kiro-cli', args: ['acp'] },
 ]
 
-/** Is a program on PATH? (where.exe on Windows, command -v elsewhere.) */
-function onPath(name) {
+/**
+ * Is a program on PATH? A plain scan of the PATH folders (with PATHEXT on Windows), no child process:
+ * `where.exe` per agent blocked the whole launcher for about 3 s on every cold /acp/agents.
+ * `env`, `platform` and `statFile` are injectable for tests.
+ */
+function onPath(name, { env = process.env, platform = process.platform, statFile = (file) => fs.statSync(file, { throwIfNoEntry: false }) } = {}) {
   if (!/^[A-Za-z0-9._-]+$/.test(name)) return false
-  try {
-    const r = WIN ? spawnSync('where.exe', [name], { stdio: 'ignore', windowsHide: true }) : spawnSync('sh', ['-c', `command -v ${name}`], { stdio: 'ignore' })
-    return r.status === 0
-  } catch { return false }
+  const win = platform === 'win32'
+  const key = Object.keys(env).find((k) => (win ? k.toLowerCase() === 'path' : k === 'PATH'))
+  const folders = String((key && env[key]) || '').split(win ? ';' : ':').map((p) => p.trim().replace(/^"(.*)"$/, '$1')).filter(Boolean)
+  const extKey = win ? Object.keys(env).find((k) => k.toLowerCase() === 'pathext') : undefined
+  const exts = win ? String((extKey && env[extKey]) || '.COM;.EXE;.BAT;.CMD').split(';').map((e) => e.trim()).filter(Boolean) : ['']
+  const names = win ? [name, ...exts.map((e) => name + e)] : [name]
+  for (const folder of folders) {
+    for (const candidate of names) {
+      try {
+        const stat = statFile(path.join(folder, candidate))
+        if (!stat || !stat.isFile()) continue
+        // On Windows a bare name without an executable extension (a shell script) does not run.
+        if (win && candidate === name && !exts.some((e) => name.toLowerCase().endsWith(e.toLowerCase()))) continue
+        if (!win && (stat.mode & 0o111) === 0) continue
+        return true
+      } catch { /* unreadable folder: next */ }
+    }
+  }
+  return false
 }
 
 /** Kill a process and its children. */
@@ -180,6 +199,8 @@ function createAcpBridge(deps = {}) {
   const agents = deps.agents || AGENTS
   const now = deps.now || (() => Date.now())
   const phoneMcp = deps.phoneMcp || detectPhoneMcp
+  const spawnAgent = deps.spawn || spawn // injectable for tests
+  const kill = deps.kill || killTree
   const sessions = new Map()
   const inbox = createInbox(deps.inboxFile,now)
   const catalog = createSessionCatalog(deps.catalogFile,now)
@@ -248,8 +269,10 @@ function createAcpBridge(deps = {}) {
     const key=keyOf(id)
     session.prompts.add(key);session.requests.set(key,{method:msg.method})
     add(session,'sent',JSON.stringify(msg))
-    try{session.child.stdin.write(JSON.stringify(msg)+'\n',error=>{if(error){session.queuePaused=true;notify('errors',session)}})}
-    catch{session.queuePaused=true;notify('errors',session)}
+    // A turn that could not be written never started: forget it, or the session stays "busy" for good.
+    const fail=()=>{session.prompts.delete(key);session.requests.delete(key);session.queuePaused=true;notify('errors',session)}
+    try{session.child.stdin.write(JSON.stringify(msg)+'\n',error=>{if(error)fail()})}
+    catch{fail()}
   }
   async function queueRoute(req,res,session){
     if(req.method==='GET')return send(res,200,{ok:true,items:session.queue,paused:session.queuePaused})
@@ -312,7 +335,7 @@ function createAcpBridge(deps = {}) {
     // Host-owned push credentials aren't needed by child agents.
     delete env.AGENTLINK_FCM_SERVICE_ACCOUNT;delete env.AGENTLINK_FCM_TOKEN
     const options = { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env }
-    const child = WIN && !agent.direct ? spawn('cmd.exe', ['/c', agent.cmd, ...agent.args], options) : spawn(agent.cmd, agent.args, options)
+    const child = WIN && !agent.direct ? spawnAgent('cmd.exe', ['/c', agent.cmd, ...agent.args], options) : spawnAgent(agent.cmd, agent.args, options)
     const session = {
       id: crypto.randomBytes(9).toString('base64url'), agent: agent.id, name: agent.name, cwd, startedAt: now(), lastActivity: now(),
       child, queue: [], queueIds: new Map(), queuePaused: false, prompts: new Set(), pending: new Set(), permissions: new Set(), requests: new Map(), sentIds: new Map(), protocolSessionId: null, loadSession: false, log: [], bytes: 0, nextSeq: 1, clients: new Set(), answered: new Set(), stderr: '', exited: null,
@@ -323,7 +346,7 @@ function createAcpBridge(deps = {}) {
       partial += chunk
       let at
       while ((at = partial.indexOf('\n')) >= 0) { onLine(session, partial.slice(0, at)); partial = partial.slice(at + 1) }
-      if (partial.length > MAX_LINE_BYTES) { partial = ''; killTree(child) }
+      if (partial.length > MAX_LINE_BYTES) { partial = ''; kill(child) }
     })
     child.stderr.setEncoding('utf8')
     child.stderr.on('data', (chunk) => { session.stderr = (session.stderr + chunk).slice(-STDERR_TAIL_BYTES) })
@@ -417,7 +440,9 @@ function createAcpBridge(deps = {}) {
     if(message.method==='session/prompt'&&key!==null)session.prompts.add(key)
     // The agent gets the phone's MCP server on session/new|load; the replay log keeps what the phone sent.
     add(session, 'sent', text)
-    session.child.stdin.write(JSON.stringify(withPhoneMcp(message, phoneMcp())) + '\n')
+    const wire = JSON.stringify(withPhoneMcp(message, phoneMcp())) + '\n'
+    const unsent = () => { if (message.method === 'session/prompt' && key !== null) { session.prompts.delete(key); session.requests.delete(key) } }
+    try { session.child.stdin.write(wire, (error) => { if (error) unsent() }) } catch { unsent() }
     send(res, 200, { ok: true, seq: session.nextSeq - 1 })
   }
 
@@ -436,7 +461,7 @@ function createAcpBridge(deps = {}) {
       if (m[2] === 'queue') return await queueRoute(req,res,session),true
       if (m[2] === 'events' && req.method === 'GET') return eventsRoute(req, res, session, url.searchParams), true
       if (m[2] === 'send' && req.method === 'POST') return await sendRoute(req, res, session), true
-      if (m[2] === 'stop' && req.method === 'POST') { killTree(session.child); return send(res, 200, { ok: true }), true }
+      if (m[2] === 'stop' && req.method === 'POST') { kill(session.child); return send(res, 200, { ok: true }), true }
       send(res, 405, { ok: false, error: 'wrong method' })
     } catch (error) {
       if (!res.headersSent) send(res, Number(error && error.code) >= 400 && Number(error.code) < 600 ? Number(error.code) : 500, { ok: false, error: String(error && error.message ? error.message : error) })
@@ -445,18 +470,24 @@ function createAcpBridge(deps = {}) {
   }
 
   // Idle agents with nobody attached are stopped; finished ones are forgotten after a while.
-  const sweep = setInterval(() => {
+  // "Idle" ignores open prompts and unanswered requests on purpose: an agent that has said nothing for
+  // IDLE_STOP_MS while no phone is attached is stuck (a permission nobody will answer, a hung turn), and it
+  // would otherwise hold one of the MAX_RUNNING slots until someone stops it by hand.
+  function sweepIdle() {
+    const t = now()
     for (const [id, s] of sessions) {
-      if (s.exited) { if (now() - s.exited.at > EXITED_KEEP_MS) sessions.delete(id) }
-      else if (s.clients.size === 0 && s.queue.length === 0 && s.prompts.size === 0 && s.pending.size === 0 && now() - s.lastActivity > IDLE_STOP_MS) killTree(s.child)
+      if (s.exited) { if (t - s.exited.at > EXITED_KEEP_MS) sessions.delete(id) }
+      else if (s.clients.size === 0 && t - s.lastActivity > IDLE_STOP_MS) kill(s.child)
     }
-  }, SWEEP_MS)
+  }
+  const sweep = setInterval(sweepIdle, SWEEP_MS)
   sweep.unref()
 
   return {
     handle,
+    sweepIdle,
     list: () => [...sessions.values()],
-    stopAll() { clearInterval(sweep); for (const s of sessions.values()) killTree(s.child) },
+    stopAll() { clearInterval(sweep); for (const s of sessions.values()) kill(s.child) },
   }
 }
 

@@ -6,6 +6,7 @@ const http = require('node:http')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const crypto = require('node:crypto')
 const { createAcpBridge, AGENTS, withPhoneMcp } = require('./acp-bridge.js')
 
 const FAKE_AGENT = `
@@ -75,7 +76,7 @@ function setup(extra = {}) {
       })
       req.on('error', (e) => (e.code === 'ECONNRESET' ? ok(events) : fail(e)))
     })
-    resolve({ call, stream, bridge, close() { bridge.stopAll(); server.close(); fs.rmSync(dir, { recursive: true, force: true }) } })
+    resolve({ call, stream, bridge, port, close() { bridge.stopAll(); server.close(); fs.rmSync(dir, { recursive: true, force: true }) } })
   }))
 }
 
@@ -247,3 +248,156 @@ test('host queue drains on success, pauses on cancellation and deduplicates subm
   await t.stream(base+'/events',events=>events.some(e=>e.event==='sent'&&e.data?.id==='agentlink-queue-'+item.id))
  }finally{t.close()}
 })
+
+// ----- PATH lookup without child processes -----
+test('onPath scans PATH without spawning a process', () => {
+  const childProcess = require('node:child_process')
+  const { onPath } = require('./acp-bridge.js')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'acp-path-'))
+  const real = childProcess.spawnSync
+  childProcess.spawnSync = () => { throw new Error('onPath must not spawn') }
+  try {
+    const exe = process.platform === 'win32' ? 'fakeagent.cmd' : 'fakeagent'
+    fs.writeFileSync(path.join(dir, exe), '', { mode: 0o755 })
+    fs.writeFileSync(path.join(dir, 'plainfile'), '', { mode: 0o644 })
+    fs.mkdirSync(path.join(dir, 'adir'))
+    const env = process.platform === 'win32' ? { Path: `${path.join(dir, 'missing')};${dir}`, PATHEXT: '.COM;.EXE;.CMD' } : { PATH: `${path.join(dir, 'missing')}:${dir}` }
+    assert.equal(onPath('fakeagent', { env }), true)
+    assert.equal(onPath('nothere', { env }), false)
+    assert.equal(onPath('adir', { env }), false, 'a folder is not a program')
+    if (process.platform !== 'win32') assert.equal(onPath('plainfile', { env }), false, 'not executable')
+    assert.equal(onPath('bad name; rm -rf', { env }), false)
+    assert.equal(onPath('fakeagent', { env: {} }), false)
+  } finally {
+    childProcess.spawnSync = real
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('onPath follows PATHEXT on Windows and the executable bit elsewhere', () => {
+  const { onPath } = require('./acp-bridge.js')
+  const files = new Map([
+    ['C:\\tools\\claude.CMD', { isFile: () => true, mode: 0o666 }],
+    ['C:\\tools\\script', { isFile: () => true, mode: 0o666 }],
+  ])
+  const statFile = (file) => files.get(file.split('/').join('\\'))
+  const win = { env: { PATH: 'C:\\missing;C:\\tools', PATHEXT: '.EXE;.CMD' }, platform: 'win32', statFile }
+  // path.join follows the host, so only the Windows host can compare real separators
+  if (process.platform === 'win32') {
+    assert.equal(onPath('claude', win), true)
+    assert.equal(onPath('script', win), false, 'a bare script name has no executable extension')
+    assert.equal(onPath('claude', { ...win, env: { PATH: 'C:\\tools', PATHEXT: '.EXE' } }), false)
+  }
+  const unix = { env: { PATH: '/a:/b' }, platform: 'linux', statFile: (file) => (file.endsWith('x-run') ? { isFile: () => true, mode: 0o755 } : file.endsWith('x-text') ? { isFile: () => true, mode: 0o644 } : undefined) }
+  assert.equal(onPath('x-run', unix), true)
+  assert.equal(onPath('x-text', unix), false)
+})
+
+// ----- stuck sessions: failed writes and the idle sweep -----
+const { EventEmitter } = require('node:events')
+const { PassThrough } = require('node:stream')
+
+/** A stand-in for the agent process: stdin writes can be made to fail, stdout lines are fed by `say`. */
+function fakeChild() {
+  const child = new EventEmitter()
+  child.stdout = new PassThrough()
+  child.stderr = new PassThrough()
+  child.written = []
+  child.failWrites = false
+  child.exitCode = null
+  child.signalCode = null
+  child.stdin = {
+    destroyed: false,
+    on() {},
+    write(data, callback) {
+      child.written.push(data)
+      if (typeof callback === 'function') setImmediate(() => callback(child.failWrites ? new Error('EPIPE') : null))
+      return true
+    },
+  }
+  child.say = async (message) => { child.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n'); await tick() }
+  return child
+}
+const tick = () => new Promise((resolve) => setTimeout(resolve, 30))
+
+async function readyFake(extra = {}) {
+  const child = fakeChild()
+  const killed = []
+  const clock = { at: 1_000_000 }
+  const t = await setup({ spawn: () => child, kill: (c) => killed.push(c), now: () => clock.at, ...extra })
+  const started = await t.call('POST', '/acp/start', { agent: 'fake', cwd: os.tmpdir() })
+  assert.equal(started.status, 200)
+  const id = started.json.id
+  await t.call('POST', `/acp/${id}/send`, rpc(1, 'initialize', { protocolVersion: 1 }))
+  await t.call('POST', `/acp/${id}/send`, rpc(2, 'session/new', { cwd: os.tmpdir(), mcpServers: [] }))
+  await child.say({ id: 2, result: { sessionId: 's1' } })
+  const running = async () => (await t.call('GET', '/acp/agents')).json.running[0]
+  return { t, child, killed, clock, id, running }
+}
+
+test('a queued prompt that cannot be written does not leave the session busy for good', async () => {
+  const { t, child, id, running } = await readyFake()
+  try {
+    assert.equal((await running()).sessionId, 's1')
+    child.failWrites = true
+    const queued = await t.call('POST', `/acp/${id}/queue`, { action: 'enqueue', id: crypto.randomUUID(), text: 'next question' })
+    assert.equal(queued.status, 200)
+    await tick()
+    assert.equal((await running()).busy, false, 'the failed turn never started')
+    assert.equal((await t.call('GET', `/acp/${id}/queue`)).json.paused, true, 'the queue pauses instead of retrying')
+    child.failWrites = false
+    const prompt = await t.call('POST', `/acp/${id}/send`, rpc(3, 'session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] }))
+    assert.equal(prompt.status, 200, 'not "agent busy"')
+  } finally { t.close() }
+})
+
+test('a prompt from the phone that cannot be written is forgotten too', async () => {
+  const { t, child, id, running } = await readyFake()
+  try {
+    child.failWrites = true
+    assert.equal((await t.call('POST', `/acp/${id}/send`, rpc(3, 'session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] }))).status, 200)
+    await tick()
+    assert.equal((await running()).busy, false)
+    child.failWrites = false
+    assert.equal((await t.call('POST', `/acp/${id}/send`, rpc(4, 'session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'again' }] }))).status, 200)
+  } finally { t.close() }
+})
+
+test('idle sweep stops a stuck agent nobody is attached to, even with an open prompt and permission request', async () => {
+  const { t, child, killed, clock, id } = await readyFake()
+  try {
+    await t.call('POST', `/acp/${id}/send`, rpc(3, 'session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] }))
+    await child.say({ id: 900, method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: 't1' }, options: [] } })
+    const s = t.bridge.list()[0]
+    assert.ok(s.prompts.size > 0 && s.pending.size > 0, 'the session is stuck on a turn and a question')
+    t.bridge.sweepIdle()
+    assert.equal(killed.length, 0, 'not idle yet')
+    clock.at += 6 * 3600_000 - 1
+    t.bridge.sweepIdle()
+    assert.equal(killed.length, 0, 'just under the limit')
+    clock.at += 2
+    t.bridge.sweepIdle()
+    assert.deepEqual(killed, [child])
+  } finally { t.close() }
+})
+
+test('idle sweep leaves an attached session alone and forgets finished ones after a while', async () => {
+  const { t, child, killed, clock, id } = await readyFake()
+  try {
+    const watcher = http.get({ host: '127.0.0.1', port: t.port, path: `/acp/${id}/events` }, (res) => res.resume())
+    watcher.on('error', () => {})
+    await tick()
+    assert.equal(t.bridge.list()[0].clients.size, 1)
+    clock.at += 7 * 3600_000
+    t.bridge.sweepIdle()
+    assert.equal(killed.length, 0, 'a phone is watching')
+    watcher.destroy()
+    await tick()
+    child.emit('close', 0, null)
+    assert.ok(t.bridge.list()[0].exited)
+    clock.at += 31 * 60_000
+    t.bridge.sweepIdle()
+    assert.equal(t.bridge.list().length, 0)
+  } finally { t.close() }
+})
+
