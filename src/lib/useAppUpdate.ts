@@ -1,28 +1,45 @@
 import { useRef, useState } from "react"
 import { Alert, Linking } from "react-native"
+import AsyncStorage from "@react-native-async-storage/async-storage"
 import { useTranslation } from "react-i18next"
 import { canInstallApps, deviceAbis, downloadVerifiedApk, installAppUpdate, installerAvailable, openInstallSettings } from "./termux-installer"
-import { selectUpdateApk, type AvailableUpdate } from "./update-check-policy"
+import { runAutoUpdate, selectUpdateApk, type AvailableUpdate, type UpdateStorage } from "./update-check-policy"
 
 let updateInProgress = false
-let attemptedVersion: string | undefined
+let fallbackAttempt: string | null = null
+
+const attemptStorage: UpdateStorage = {
+  getItem: async (key) => {
+    try {
+      const value = await AsyncStorage.getItem(key)
+      return value ?? fallbackAttempt
+    } catch {
+      return fallbackAttempt
+    }
+  },
+  setItem: async (key, value) => {
+    fallbackAttempt = value
+    try {
+      await AsyncStorage.setItem(key, value)
+    } catch {
+      // Keep the in-memory fallback for this session even if AsyncStorage fails.
+    }
+  },
+}
 
 export async function tryAutomaticUpdate(update: AvailableUpdate, canInstallNow: () => boolean) {
-  if (!installerAvailable || updateInProgress || attemptedVersion === update.version || !canInstallNow()) return
+  if (!installerAvailable || updateInProgress || !canInstallNow()) return
   updateInProgress = true
   try {
-    if (!(await canInstallApps())) return
-    const apk = selectUpdateApk(update, await deviceAbis())
-    if (!apk || !canInstallNow()) return
-    attemptedVersion = update.version
-    const path = await downloadVerifiedApk(apk.url, apk.sha256, apk.name)
-    if (!canInstallNow()) {
-      attemptedVersion = undefined
-      return
-    }
-    await installAppUpdate(path)
-  } catch {
-    // The regular update banner still offers the manual installer after a failure.
+    await runAutoUpdate({
+      storage: attemptStorage,
+      update,
+      canInstallNow,
+      canInstallApps,
+      deviceAbis,
+      downloadApk: (apk) => downloadVerifiedApk(apk.url, apk.sha256, apk.name),
+      installApk: installAppUpdate,
+    })
   } finally {
     updateInProgress = false
   }

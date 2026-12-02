@@ -1,18 +1,24 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+  AUTO_UPDATE_ATTEMPT_KEY,
+  AUTO_UPDATE_COOLDOWN_MS,
   CHECK_INTERVAL_MS,
   compareVersions,
   isNewer,
+  parseAutoUpdateAttempt,
   parseVersion,
+  shouldAttemptAutoUpdate,
   shouldCheck,
   shouldPrompt,
   resolveUpdate,
   releaseApks,
+  runAutoUpdate,
   selectUpdateApk,
   LAST_CHECK_KEY,
   LATEST_KEY,
   DISMISSED_KEY,
+  type AvailableUpdate,
 } from "./update-check-policy.ts"
 
 test("selects a verified GitHub APK for the device ABI, with a universal fallback", () => {
@@ -284,4 +290,184 @@ test("resolveUpdate: ignoreDismissed still reports a dismissed version (Settings
   })
 
   assert.equal(update?.version, "0.4.14")
+})
+
+function sampleUpdate(version: string): AvailableUpdate {
+  const tag = "v" + version
+  const base = "https://github.com/jainikdroid-bit/AgentLink/releases/download/" + tag + "/"
+  const name = "AgentLink-" + version + "-arm64-v8a.apk"
+  return {
+    version,
+    url: "https://github.com/jainikdroid-bit/AgentLink/releases/latest",
+    apks: [{ name, url: base + name, sha256: "b".repeat(64) }],
+  }
+}
+
+test("parseAutoUpdateAttempt rejects malformed or unparseable entries", () => {
+  assert.equal(parseAutoUpdateAttempt(null), null)
+  assert.equal(parseAutoUpdateAttempt("not json"), null)
+  assert.equal(parseAutoUpdateAttempt(JSON.stringify({ version: "nightly", at: NOW })), null)
+  assert.equal(parseAutoUpdateAttempt(JSON.stringify({ version: "0.27.3", at: "bad" })), null)
+  assert.deepEqual(parseAutoUpdateAttempt(JSON.stringify({ version: "0.27.3", at: NOW })), { version: "0.27.3", at: NOW })
+})
+
+test("shouldAttemptAutoUpdate enforces 24h cooldown per version and allows newer versions immediately", () => {
+  assert.equal(shouldAttemptAutoUpdate({ version: "0.27.3", lastAttempt: null, now: NOW }), true)
+  assert.equal(
+    shouldAttemptAutoUpdate({ version: "0.27.3", lastAttempt: { version: "0.27.3", at: NOW - AUTO_UPDATE_COOLDOWN_MS + 1 }, now: NOW }),
+    false,
+  )
+  assert.equal(
+    shouldAttemptAutoUpdate({ version: "0.27.3", lastAttempt: { version: "0.27.3", at: NOW - AUTO_UPDATE_COOLDOWN_MS }, now: NOW }),
+    true,
+  )
+  // Newer release bypasses the old version's cooldown; older release does not.
+  assert.equal(
+    shouldAttemptAutoUpdate({ version: "0.27.4", lastAttempt: { version: "0.27.3", at: NOW - 1000 }, now: NOW }),
+    true,
+  )
+  assert.equal(
+    shouldAttemptAutoUpdate({ version: "0.27.2", lastAttempt: { version: "0.27.3", at: NOW - AUTO_UPDATE_COOLDOWN_MS * 2 }, now: NOW }),
+    false,
+  )
+  // Clock moved backwards does not lock out updates indefinitely.
+  assert.equal(
+    shouldAttemptAutoUpdate({ version: "0.27.3", lastAttempt: { version: "0.27.3", at: NOW + 60_000 }, now: NOW }),
+    true,
+  )
+})
+
+test("runAutoUpdate persists {version, at} after launching installer and suppresses re-download within 24h", async () => {
+  const storage = memoryStorage()
+  const update = sampleUpdate("0.27.3")
+  let downloads = 0
+  let installs = 0
+
+  const first = await runAutoUpdate({
+    storage,
+    update,
+    now: NOW,
+    canInstallNow: () => true,
+    canInstallApps: async () => true,
+    deviceAbis: async () => ["arm64-v8a"],
+    downloadApk: async () => {
+      downloads++
+      return "/cache/AgentLink-0.27.3-arm64-v8a.apk"
+    },
+    installApk: async () => {
+      installs++
+      return true
+    },
+  })
+
+  assert.equal(first, "prompted")
+  assert.equal(downloads, 1)
+  assert.equal(installs, 1)
+  assert.deepEqual(JSON.parse(storage.data.get(AUTO_UPDATE_ATTEMPT_KEY) as string), { version: "0.27.3", at: NOW })
+
+  // Cold start 1 hour later after user cancelled system dialog -> no re-download, no re-prompt.
+  const second = await runAutoUpdate({
+    storage,
+    update,
+    now: NOW + 3_600_000,
+    canInstallNow: () => true,
+    canInstallApps: async () => true,
+    deviceAbis: async () => ["arm64-v8a"],
+    downloadApk: async () => {
+      downloads++
+      return "/cache/AgentLink-0.27.3-arm64-v8a.apk"
+    },
+    installApk: async () => {
+      installs++
+      return true
+    },
+  })
+
+  assert.equal(second, "cooldown")
+  assert.equal(downloads, 1)
+  assert.equal(installs, 1)
+
+  // After 24h, one more attempt is allowed.
+  const third = await runAutoUpdate({
+    storage,
+    update,
+    now: NOW + AUTO_UPDATE_COOLDOWN_MS,
+    canInstallNow: () => true,
+    canInstallApps: async () => true,
+    deviceAbis: async () => ["arm64-v8a"],
+    downloadApk: async () => {
+      downloads++
+      return "/cache/AgentLink-0.27.3-arm64-v8a.apk"
+    },
+    installApk: async () => {
+      installs++
+      return true
+    },
+  })
+
+  assert.equal(third, "prompted")
+  assert.equal(downloads, 2)
+  assert.equal(installs, 2)
+})
+
+test("runAutoUpdate does not consume cooldown when download fails or screen becomes busy", async () => {
+  const storage = memoryStorage()
+  const update = sampleUpdate("0.27.3")
+  let downloads = 0
+
+  const failed = await runAutoUpdate({
+    storage,
+    update,
+    now: NOW,
+    canInstallNow: () => true,
+    canInstallApps: async () => true,
+    deviceAbis: async () => ["arm64-v8a"],
+    downloadApk: async () => {
+      downloads++
+      throw new Error("network dropped")
+    },
+    installApk: async () => true,
+  })
+
+  assert.equal(failed, "failed")
+  assert.equal(storage.data.get(AUTO_UPDATE_ATTEMPT_KEY), undefined)
+
+  // User navigated away while downloading -> skipped, still not recorded.
+  let idle = true
+  const skipped = await runAutoUpdate({
+    storage,
+    update,
+    now: NOW + 10_000,
+    canInstallNow: () => idle,
+    canInstallApps: async () => true,
+    deviceAbis: async () => ["arm64-v8a"],
+    downloadApk: async () => {
+      downloads++
+      idle = false
+      return "/cache/AgentLink-0.27.3-arm64-v8a.apk"
+    },
+    installApk: async () => true,
+  })
+
+  assert.equal(skipped, "skipped")
+  assert.equal(storage.data.get(AUTO_UPDATE_ATTEMPT_KEY), undefined)
+
+  // Subsequent attempt succeeds once network/screen is ready.
+  const ok = await runAutoUpdate({
+    storage,
+    update,
+    now: NOW + 20_000,
+    canInstallNow: () => true,
+    canInstallApps: async () => true,
+    deviceAbis: async () => ["arm64-v8a"],
+    downloadApk: async () => {
+      downloads++
+      return "/cache/AgentLink-0.27.3-arm64-v8a.apk"
+    },
+    installApk: async () => true,
+  })
+
+  assert.equal(ok, "prompted")
+  assert.equal(downloads, 3)
+  assert.deepEqual(JSON.parse(storage.data.get(AUTO_UPDATE_ATTEMPT_KEY) as string), { version: "0.27.3", at: NOW + 20_000 })
 })

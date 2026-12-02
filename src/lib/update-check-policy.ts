@@ -97,6 +97,12 @@ export function shouldCheck(input: {
 export const LAST_CHECK_KEY = "opencode_update_last_check"
 export const DISMISSED_KEY = "opencode_update_dismissed_version"
 export const LATEST_KEY = "opencode_update_latest"
+/** Last automatic APK install prompt ({ version, at }): at most once per 24h per version. */
+export const AUTO_UPDATE_ATTEMPT_KEY = "opencode_update_auto_attempt"
+export const AUTO_UPDATE_COOLDOWN_MS = CHECK_INTERVAL_MS
+
+export type AutoUpdateAttempt = { version: string; at: number }
+export type AutoUpdateOutcome = "prompted" | "cooldown" | "skipped" | "failed"
 
 export type UpdateApk = { name: string; url: string; sha256: string }
 export type AvailableUpdate = { version: string; url: string; apks?: UpdateApk[] }
@@ -219,4 +225,77 @@ export function shouldPrompt(input: {
   // said "not now" to v0.4.15 is not re-asked when a mirror briefly reports an
   // older tag.
   return compareVersions(input.latestVersion as string, input.dismissedVersion) > 0
+}
+
+export function parseAutoUpdateAttempt(raw: string | null): AutoUpdateAttempt | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as Partial<AutoUpdateAttempt>
+    if (typeof parsed?.version !== "string" || !parseVersion(parsed.version)) return null
+    if (typeof parsed?.at !== "number" || !Number.isFinite(parsed.at)) return null
+    return { version: parsed.version, at: parsed.at }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * May the app automatically download and launch the installer for `version`?
+ * At most once per cooldown (24h) for the same version so cancelling the system
+ * install dialog does not re-download on every cold start; immediately allowed
+ * for a strictly newer version, and recovers if the clock moves backwards.
+ */
+export function shouldAttemptAutoUpdate(input: {
+  version: string | null | undefined
+  lastAttempt: AutoUpdateAttempt | null
+  now: number
+  cooldownMs?: number
+}): boolean {
+  if (!parseVersion(input.version)) return false
+  if (!input.lastAttempt || !parseVersion(input.lastAttempt.version)) return true
+  const cmp = compareVersions(input.version as string, input.lastAttempt.version)
+  if (cmp > 0) return true
+  if (cmp < 0) return false
+  if (!Number.isFinite(input.lastAttempt.at) || input.lastAttempt.at > input.now) return true
+  return input.now - input.lastAttempt.at >= (input.cooldownMs ?? AUTO_UPDATE_COOLDOWN_MS)
+}
+
+/**
+ * Coordinates one automatic APK update attempt using persisted cooldown state.
+ * Only a launched install prompt consumes the cooldown: a download failure or a
+ * busy/backgrounded screen leaves the attempt unrecorded so a later retry works.
+ */
+export async function runAutoUpdate(deps: {
+  storage: UpdateStorage
+  update: AvailableUpdate
+  canInstallNow: () => boolean
+  canInstallApps: () => Promise<boolean>
+  deviceAbis: () => Promise<readonly string[]>
+  downloadApk: (apk: UpdateApk) => Promise<string>
+  installApk: (path: string) => Promise<boolean>
+  now?: number
+  cooldownMs?: number
+}): Promise<AutoUpdateOutcome> {
+  if (!deps.canInstallNow()) return "skipped"
+  const now = deps.now ?? Date.now()
+  try {
+    const raw = await deps.storage.getItem(AUTO_UPDATE_ATTEMPT_KEY).catch(() => null)
+    const lastAttempt = parseAutoUpdateAttempt(raw)
+    if (!shouldAttemptAutoUpdate({ version: deps.update.version, lastAttempt, now, cooldownMs: deps.cooldownMs })) {
+      return "cooldown"
+    }
+    if (!(await deps.canInstallApps())) return "skipped"
+    const apk = selectUpdateApk(deps.update, await deps.deviceAbis())
+    if (!apk || !deps.canInstallNow()) return "skipped"
+    const path = await deps.downloadApk(apk)
+    if (!deps.canInstallNow()) return "skipped"
+    const launched = await deps.installApk(path)
+    if (!launched) return "failed"
+    await deps.storage
+      .setItem(AUTO_UPDATE_ATTEMPT_KEY, JSON.stringify({ version: deps.update.version, at: now }))
+      .catch(() => undefined)
+    return "prompted"
+  } catch {
+    return "failed"
+  }
 }
