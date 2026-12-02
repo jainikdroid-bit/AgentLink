@@ -1,3 +1,4 @@
 v0.27.3 — one avatar picker and clearer navigation
 - Pick Cheri, Byte, Orbit, or RIG in Settings. The same choice controls the inline mascot and the floating character. RIG has no floating 3D model.
 - Themes and avatars are easier to find, and tab labels are larger.
+- Launcher v13 reliability fixes: intact UTF-8 bodies, non-blocking ACP discovery, parallel read-only Git queries, 24h auto-update cooldown, and resilient rate limiting.

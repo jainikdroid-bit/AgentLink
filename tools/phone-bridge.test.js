@@ -33,6 +33,15 @@ test('requests without the password are refused', async () => {
   })
 })
 
+test('rate limit blocks repeated bad passwords while allowing the valid password from the same address', async () => {
+  await withBridge({}, async (req) => {
+    const bad = 'Basic ' + Buffer.from('opencode:wrong').toString('base64')
+    for (let i = 0; i < 6; i++) assert.equal((await req('GET', '/status', undefined, bad)).status, 401)
+    assert.equal((await req('GET', '/status', undefined, bad)).status, 429)
+    assert.equal((await req('GET', '/status', undefined, AUTH)).status, 200)
+  })
+})
+
 test('a call fails fast when the phone is not connected', async () => {
   await withBridge({}, async (req) => {
     const r = await req('POST', '/call', { tool: 'phone_info' })

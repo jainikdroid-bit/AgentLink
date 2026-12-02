@@ -66,8 +66,17 @@ test('requests without the right credentials are refused', async () => {
 test('repeated wrong passwords get rate limited', async () => {
   const { deps } = fakeDeps()
   await withServer(deps, async (call) => {
-    for (let i = 0; i < 6; i++) await call('GET', '/status', basic('opencode', 'bad'))
-    assert.equal((await call('GET', '/status', basic('opencode', PASSWORD))).status, 429)
+    for (let i = 0; i < 6; i++) assert.equal((await call('GET', '/status', basic('opencode', 'bad'))).status, 401)
+    assert.equal((await call('GET', '/status', basic('opencode', 'bad'))).status, 429)
+  })
+})
+
+test('valid password still succeeds from loopback after rate limit is triggered by wrong attempts', async () => {
+  const { deps } = fakeDeps()
+  await withServer(deps, async (call) => {
+    for (let i = 0; i < 6; i++) assert.equal((await call('GET', '/status', basic('opencode', 'bad'))).status, 401)
+    assert.equal((await call('GET', '/status', basic('opencode', 'still-bad'))).status, 429)
+    assert.equal((await call('GET', '/status', basic('opencode', PASSWORD))).status, 200)
   })
 })
 

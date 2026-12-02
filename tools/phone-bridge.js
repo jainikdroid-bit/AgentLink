@@ -89,9 +89,10 @@ function createBridge(deps) {
     const t = now()
     const rec = fails.get(address)
     if (rec && t - rec.since > 60_000) fails.delete(address)
-    if ((fails.get(address) || { count: 0 }).count >= MAX_FAILS) return send(res, 429, { ok: false, error: 'too many attempts' })
     const creds = parseBasic(req.headers.authorization)
-    if (!creds || creds.user !== 'opencode' || !passwordMatches(creds.password, deps.readPassword())) {
+    const valid = !!(creds && creds.user === 'opencode' && passwordMatches(creds.password, deps.readPassword()))
+    if (!valid) {
+      if ((fails.get(address) || { count: 0 }).count >= MAX_FAILS) return send(res, 429, { ok: false, error: 'too many attempts' })
       const cur = fails.get(address) || { count: 0, since: t }
       fails.set(address, { count: cur.count + 1, since: cur.since })
       return send(res, 401, { ok: false, error: 'unauthorized' })
