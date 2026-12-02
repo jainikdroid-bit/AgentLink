@@ -2,6 +2,7 @@ import { useRef, useState } from "react"
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
+import { Markdown } from "../markdown"
 
 interface QuestionOption {
   label: string
@@ -86,7 +87,9 @@ export function QuestionPrompt({ request, isDark, onReply, onReject }: Props) {
         <Ionicons name="chatbubble-ellipses-outline" size={18} color="#22d3ee" />
         <Text style={[s.title, isDark && s.textWhite]}>{q.header || t("chat.questionPrompt.headerFallback")}</Text>
       </View>
-      <Text style={[s.question, isDark && s.textWhite]}>{q.question}</Text>
+      <View style={s.questionWrap} testID="question-prompt-markdown">
+        <Markdown>{q.question}</Markdown>
+      </View>
 
       <View style={s.options}>
         {q.options.map((opt) => {
@@ -169,7 +172,7 @@ const s = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
   title: { fontSize: 15, fontWeight: "600", color: "#0891b2" },
   textWhite: { color: "#ffffff" },
-  question: { fontSize: 14, lineHeight: 20, color: "#07080c", marginBottom: 12 },
+  questionWrap: { marginBottom: 12 },
   metaDark: { color: "#8a93a8" },
 
   options: { gap: 8 },

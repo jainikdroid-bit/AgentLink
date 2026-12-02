@@ -79,3 +79,31 @@ test('read-only diff/log/files actions run in parallel without 409 while mutatio
   assert.equal(settled.filter((s)=>s.status==='rejected'&&s.reason?.status===409).length,1)
  }finally{await fs.rm(dir,{recursive:true,force:true})}
 })
+test('worktree supports optional validated baseBranch and defaults to HEAD',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'agentlink-git-wt-'))
+ try{
+  const repo=path.join(dir,'repo'),gitDir=path.join(repo,'.git')
+  await fs.mkdir(gitDir,{recursive:true})
+  const calls=[]
+  const execute=async(cwd,args)=>{
+   calls.push(args)
+   if(args[0]==='rev-parse'&&args[1]==='--show-toplevel')return repo+'\n'
+   if(args[0]==='rev-parse'&&args[2]==='--git-common-dir')return gitDir+'\n'
+   if(args[0]==='for-each-ref')return 'main\nrelease/0.27\norigin/main\n'
+   return ''
+  }
+  const withBase=await gitAction(repo,{action:'worktree',branch:'feat/from-release',baseBranch:'release/0.27'},{roots:[dir],execute})
+  assert.equal(withBase.branch,'feat/from-release')
+  assert.equal(withBase.baseBranch,'release/0.27')
+  const wtAdd=calls.find((a)=>a[0]==='worktree'&&a[1]==='add')
+  assert.equal(wtAdd[5],'release/0.27')
+
+  const defaultBase=await gitAction(repo,{action:'worktree',branch:'feat/default'},{roots:[dir],execute})
+  assert.equal(defaultBase.baseBranch,'HEAD')
+  const wtAddDefault=calls.filter((a)=>a[0]==='worktree'&&a[1]==='add').at(-1)
+  assert.equal(wtAddDefault[5],'HEAD')
+
+  await assert.rejects(gitAction(repo,{action:'worktree',branch:'feat/bad',baseBranch:'../escape'},{roots:[dir],execute}),{status:400})
+  await assert.rejects(gitAction(repo,{action:'worktree',branch:'feat/missing',baseBranch:'no-such-branch'},{roots:[dir],execute}),{status:404})
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+})

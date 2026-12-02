@@ -116,6 +116,10 @@
       "replyInMyLanguage": {
         "label": "エージェントが私の言語で応答",
         "description": "エージェントにアプリの言語で思考し、応答するよう指示します。"
+      },
+      "compactChatMode": {
+        "label": "コンパクトチャットモード",
+        "description": "途中の思考とツール呼び出しをタップで展開できるコンパクトな要約に折りたたみます。"
       }
     }
   },
@@ -188,7 +192,11 @@
       "imageFailedMessage": "1つ以上の画像を処理できませんでした。別の写真をお試しください。",
       "speechErrorTitle": "音声入力が失敗",
       "speechErrorMessage": "音声入力を使用できませんでした。マイク権限を確認して再度お試しください。"
-    }
+    },
+    "header": {
+      "compactMode": "コンパクトチャットモードを切り替え"
+    },
+    "loadEarlier": "以前のメッセージを読み込む"
   },
   "connection": {
     "shared": {
@@ -517,6 +525,10 @@
       "title": "アクション ({{count}})",
       "show": "表示",
       "hide": "非表示"
+    },
+    "compact": {
+      "thinking": "思考",
+      "tools": "ツール {{count}}件"
     }
   },
   "demo": {

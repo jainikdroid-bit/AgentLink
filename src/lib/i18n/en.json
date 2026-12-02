@@ -35,12 +35,12 @@
       }
     },
     "notifications": {
-    "fcm": {
-      "copy": "Copy FCM delivery token",
-      "hint": "For background notifications from your computer",
-      "copied": "Delivery token copied",
-      "unavailable": "FCM is unavailable. Check Android notification permission and Firebase setup."
-    },
+      "fcm": {
+        "copy": "Copy FCM delivery token",
+        "hint": "For background notifications from your computer",
+        "copied": "Delivery token copied",
+        "unavailable": "FCM is unavailable. Check Android notification permission and Firebase setup."
+      },
       "disabledNotice": "Notifications are disabled at the system level. Enable them in Settings to receive alerts."
     },
     "privacy": {
@@ -116,6 +116,10 @@
       "replyInMyLanguage": {
         "label": "Agent speaks my language",
         "description": "Ask the agent to think and reply in the app's language."
+      },
+      "compactChatMode": {
+        "label": "Compact chat mode",
+        "description": "Fold intermediate thinking and tool calls into a compact tap-to-expand summary."
       }
     }
   },
@@ -188,7 +192,11 @@
       "imageFailedMessage": "One or more images could not be processed. Please try a different photo.",
       "speechErrorTitle": "Voice input failed",
       "speechErrorMessage": "Could not use voice input. Check your microphone permission and try again."
-    }
+    },
+    "header": {
+      "compactMode": "Toggle compact chat mode"
+    },
+    "loadEarlier": "Load earlier messages"
   },
   "connection": {
     "shared": {
@@ -517,6 +525,10 @@
       "title": "Actions ({{count}})",
       "show": "Show",
       "hide": "Hide"
+    },
+    "compact": {
+      "thinking": "Thinking",
+      "tools": "{{count}} tools"
     }
   },
   "demo": {

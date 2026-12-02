@@ -322,11 +322,27 @@ function createAcpBridge(deps = {}) {
         if(request.method==='session/prompt'&&session.protocolSessionId)catalog.remember(session)
       }
     }
+    const updateKind = message.method === 'session/update' ? message.params?.update?.sessionUpdate : null
+    if (message.method === 'run.failed' || message.method === 'session/error' || updateKind === 'run.failed' || updateKind === 'run_failed' || updateKind === 'error') {
+      session.runFailed = true
+      session.queuePaused = true
+      notify('errors', session)
+    }
     if(!message.method&&message.id!==undefined&&session.prompts.has(keyOf(message.id))){
       session.prompts.delete(keyOf(message.id))
-      if(message.error){session.queuePaused=true;notify('errors',session)}
-      else if(message.result?.stopReason==='end_turn'){notify('completed',session);drainQueue(session)}
-      else session.queuePaused=true
+      const stopReason = typeof message.result?.stopReason === 'string' ? message.result.stopReason.toLowerCase() : ''
+      const failedResult = Boolean(message.error || session.runFailed || message.result?.error || ['error', 'failed', 'run.failed'].includes(stopReason))
+      const alreadyNotified = session.runFailed
+      session.runFailed = false
+      if (failedResult) {
+        session.queuePaused = true
+        if (!alreadyNotified) notify('errors', session)
+      } else if (message.result?.stopReason === 'end_turn') {
+        notify('completed', session)
+        drainQueue(session)
+      } else {
+        session.queuePaused = true
+      }
     }
   }
 
@@ -338,7 +354,7 @@ function createAcpBridge(deps = {}) {
     const child = WIN && !agent.direct ? spawnAgent('cmd.exe', ['/c', agent.cmd, ...agent.args], options) : spawnAgent(agent.cmd, agent.args, options)
     const session = {
       id: crypto.randomBytes(9).toString('base64url'), agent: agent.id, name: agent.name, cwd, startedAt: now(), lastActivity: now(),
-      child, queue: [], queueIds: new Map(), queuePaused: false, prompts: new Set(), pending: new Set(), permissions: new Set(), requests: new Map(), sentIds: new Map(), protocolSessionId: null, loadSession: false, log: [], bytes: 0, nextSeq: 1, clients: new Set(), answered: new Set(), stderr: '', exited: null,
+      child, queue: [], queueIds: new Map(), queuePaused: false, runFailed: false, prompts: new Set(), pending: new Set(), permissions: new Set(), requests: new Map(), sentIds: new Map(), protocolSessionId: null, loadSession: false, log: [], bytes: 0, nextSeq: 1, clients: new Set(), answered: new Set(), stderr: '', exited: null,
     }
     let partial = ''
     child.stdout.setEncoding('utf8')
@@ -437,7 +453,7 @@ function createAcpBridge(deps = {}) {
     }
     if(message.method==='session/cancel')session.queuePaused=true
     if (isResponse) {session.answered.add(key);session.pending.delete(key);session.permissions.delete(key)}
-    if(message.method==='session/prompt'&&key!==null)session.prompts.add(key)
+    if(message.method==='session/prompt'&&key!==null){session.runFailed=false;session.prompts.add(key)}
     // The agent gets the phone's MCP server on session/new|load; the replay log keeps what the phone sent.
     add(session, 'sent', text)
     const wire = JSON.stringify(withPhoneMcp(message, phoneMcp())) + '\n'

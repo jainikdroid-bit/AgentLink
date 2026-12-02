@@ -535,27 +535,27 @@ function createV2Client(config: ClientConfig) {
       // so every page is reversed. With no limit, follow cursor.next until the
       // timeline is exhausted (loadOlderMessages wants ALL messages).
       messages: async (sessionID: string, params?: { limit?: number }): Promise<MessageWithParts[]> => {
-        if (params?.limit) {
-          const body = await request<{ data: V2Message[] }>(
-            config,
-            `/api/session/${sessionID}/message?order=desc&limit=${params.limit}`,
-          )
-          return toMessageWithParts(body.data || []).reverse()
-        }
+        const target = params?.limit && params.limit > 0 ? Math.floor(params.limit) : null
         const all: V2Message[] = []
         let cursor: string | null = null
         for (let page = 0; page < 50; page++) {
           // v2 rejects cursor+order together — the cursor already encodes direction.
-          const qs: string = cursor ? `cursor=${encodeURIComponent(cursor)}` : "order=desc"
+          const remaining = target ? Math.max(1, target - all.length) : null
+          const qs: string = cursor
+            ? `cursor=${encodeURIComponent(cursor)}${remaining ? `&limit=${remaining}` : ""}`
+            : `order=desc${remaining ? `&limit=${remaining}` : ""}`
           const body: { data: V2Message[]; cursor?: { next?: string | null } } = await request<{ data: V2Message[]; cursor?: { next?: string | null } }>(
             config,
             `/api/session/${sessionID}/message?${qs}`,
           )
-          all.push(...(body.data || []))
+          const batch = body.data || []
+          all.push(...batch)
           cursor = body.cursor?.next ?? null
-          if (!cursor) break
+          if (!cursor || batch.length === 0) break
+          if (target && all.length >= target) break
         }
-        return toMessageWithParts(all).reverse()
+        const trimmed = target && all.length > target ? all.slice(0, target) : all
+        return toMessageWithParts(trimmed).reverse()
       },
 
       // Sends a message and returns the response

@@ -248,6 +248,21 @@ function errorText(error: RpcMessage["error"]): string {
   return str(error?.message) || `error ${error?.code ?? ""}`.trim()
 }
 
+function failureDetail(raw: unknown, fallback = "Agent run failed"): string {
+  if (typeof raw === "string" && raw.trim()) return raw.trim()
+  if (!isObject(raw)) return fallback
+  const nested = isObject(raw.error) ? raw.error : null
+  return (
+    str(nested?.message).trim() ||
+    str(raw.message).trim() ||
+    str(raw.reason).trim() ||
+    (typeof raw.error === "string" && raw.error.trim()) ||
+    fallback
+  )
+}
+
+const FAILED_STOP_REASONS = new Set(["error", "failed", "run.failed"])
+
 // ----- the reducer -----
 
 function onResponse(state: AcpState, msg: RpcMessage): AcpState {
@@ -293,8 +308,15 @@ function onResponse(state: AcpState, msg: RpcMessage): AcpState {
   }
   if (method === "session/prompt") {
     next = { ...next, busy: false, pendingPermissions: [] }
-    if (failed) return notice(next, errorText(msg.error), "error")
+    if (failed) {
+      const detail = errorText(msg.error)
+      return notice({ ...next, error: detail }, detail, "error")
+    }
     const stop = str(msg.result?.stopReason)
+    if (msg.result?.error || FAILED_STOP_REASONS.has(stop.toLowerCase())) {
+      const detail = failureDetail(msg.result)
+      return notice({ ...next, error: detail }, detail, "error")
+    }
     if (stop === "refusal") return notice(next, "refusal", "info")
     if (stop === "max_tokens" || stop === "max_turn_requests") return notice(next, stop, "info")
     return next
@@ -332,6 +354,12 @@ function onUpdate(state: AcpState, update: Record<string, any>): AcpState {
       return { ...state, commands: (Array.isArray(update.availableCommands) ? update.availableCommands : []).filter(isObject).map((c) => ({ name: str(c.name), description: str(c.description) })) }
     case "usage_update":
       return Number.isFinite(update.used) && Number.isFinite(update.size) ? { ...state, usage: { used: update.used, size: update.size } } : state
+    case "run.failed":
+    case "run_failed":
+    case "error": {
+      const detail = failureDetail(update)
+      return notice({ ...state, busy: false, error: detail }, detail, "error")
+    }
     default:
       return state // user_message_chunk, modes, notices, ...: nothing to show
   }
@@ -387,6 +415,10 @@ export function reduce(state: AcpState, event: StreamEvent): AcpState {
       const msg = event.msg
       if (typeof msg.method === "string") {
         if (msg.id !== undefined && msg.id !== null) return onAgentRequest(next, msg)
+        if (msg.method === "run.failed" || msg.method === "session/error") {
+          const detail = failureDetail(msg.params)
+          return notice({ ...next, busy: false, pendingPermissions: [], error: detail }, detail, "error")
+        }
         if (msg.method === "session/update" && isObject(msg.params?.update)) return onUpdate(next, msg.params.update)
         return next
       }

@@ -116,6 +116,10 @@
       "replyInMyLanguage": {
         "label": "Agent spricht meine Sprache",
         "description": "Fordern Sie den Agent auf, in der Sprache der App zu denken und zu antworten."
+      },
+      "compactChatMode": {
+        "label": "Kompakter Chatmodus",
+        "description": "Zwischenschritte wie Denken und Tool-Aufrufe in einer kompakten Übersicht zum Antippen zusammenfassen."
       }
     }
   },
@@ -188,7 +192,11 @@
       "imageFailedMessage": "Ein oder mehrere Bilder konnten nicht verarbeitet werden. Bitte versuchen Sie ein anderes Foto.",
       "speechErrorTitle": "Spracheingabe fehlgeschlagen",
       "speechErrorMessage": "Spracheingabe konnte nicht verwendet werden. Überprüfen Sie Ihre Mikrofonberechtigung und versuchen Sie es erneut."
-    }
+    },
+    "header": {
+      "compactMode": "Kompakten Chatmodus umschalten"
+    },
+    "loadEarlier": "Ältere Nachrichten laden"
   },
   "connection": {
     "shared": {
@@ -517,6 +525,10 @@
       "title": "Aktionen ({{count}})",
       "show": "Anzeigen",
       "hide": "Ausblenden"
+    },
+    "compact": {
+      "thinking": "Denken",
+      "tools": "{{count}} Tools"
     }
   },
   "demo": {

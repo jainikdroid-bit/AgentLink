@@ -9,6 +9,8 @@ import { classifyFailure, failureMessageKey } from "../lib/failure-kind"
 import { extractPromptFromParts, type PromptFromParts } from "../lib/prompt-from-parts"
 import { mergeIncomingMessage } from "../lib/message-merge"
 import { isColdSessionLoad, isLiveEventForSession } from "../lib/session-load-reconcile"
+import { INITIAL_MESSAGE_LIMIT, nextMessageWindowLimit, sanitizeMessageParts, sanitizePartForMemory } from "../lib/message-guard"
+import { applySessionUpdated, mergeSessionListPreservingActive } from "../lib/session-list"
 
 // Helper to convert API response to our internal format
 function parseMessages(response: MessageWithParts[]): { messages: Message[]; parts: Record<string, Part[]> } {
@@ -17,7 +19,7 @@ function parseMessages(response: MessageWithParts[]): { messages: Message[]; par
 
   for (const item of response || []) {
     messages.push(item.info)
-    parts[item.info.id] = item.parts || []
+    parts[item.info.id] = sanitizeMessageParts(item.parts || [])
   }
 
   return { messages, parts }
@@ -29,8 +31,8 @@ function failureText(error: unknown, scope: "load" | "send"): string {
   return i18n.t(failureMessageKey(classifyFailure(error), scope), { detail })
 }
 
-function pageSize(): number {
-  return useSettings.getState().pageSize
+function initialMessageLimit(): number {
+  return Math.max(INITIAL_MESSAGE_LIMIT, useSettings.getState().pageSize || INITIAL_MESSAGE_LIMIT)
 }
 
 interface SessionsState {
@@ -120,7 +122,10 @@ export const useSessions = create<SessionsState>((set, get) => ({
       // A directory-less list includes sessions across projects. Each row carries
       // its own directory into the session route so subsequent operations stay scoped.
       const sessions = await client.session.list({ roots: true, limit: 50 })
-      set({ sessions, isLoading: false })
+      set((state) => ({
+        sessions: mergeSessionListPreservingActive(state.sessions, sessions, state.currentSession),
+        isLoading: false,
+      }))
     } catch (error) {
       set({ error: failureText(error, "load"), isLoading: false })
     }
@@ -157,9 +162,10 @@ export const useSessions = create<SessionsState>((set, get) => ({
         sending: { ...state.sending, [sessionID]: false },
       }))
 
+      const limit = initialMessageLimit()
       const [session, messagesResponse] = await Promise.all([
         client.session.get(sessionID),
-        client.session.messages(sessionID, { limit: pageSize() }),
+        client.session.messages(sessionID, { limit }),
       ])
 
       // A newer selectSession started while we were fetching — discard this
@@ -174,8 +180,8 @@ export const useSessions = create<SessionsState>((set, get) => ({
         messages,
         parts,
         isLoading: false,
-        // If we got exactly PAGE_SIZE messages, there are probably more
-        hasMore: messagesResponse.length >= pageSize(),
+        // If we got at least `limit` messages, older history is likely available
+        hasMore: messagesResponse.length >= limit,
       })
     } catch (err) {
       if (seq !== selectSeq) return
@@ -193,20 +199,28 @@ export const useSessions = create<SessionsState>((set, get) => ({
     try {
       set({ loadingMore: true })
 
-      // Fetch ALL messages for this session
-      const response = await client.session.messages(session.id)
-      const { messages: all, parts: allParts } = parseMessages(response)
-
-      // Merge: use all messages from full fetch, but keep any temp/optimistic messages
       const existing = get().messages
-      const temp = existing.filter((m) => m.id.startsWith("temp-"))
-      const merged = [...all, ...temp]
+      const loadedServerCount = existing.filter((m) => !m.id.startsWith("temp-")).length
+      const nextLimit = nextMessageWindowLimit(loadedServerCount, INITIAL_MESSAGE_LIMIT)
+
+      // Incrementally expand the message window instead of loading an unbounded
+      // session in one shot (prevents OOM on thousand-message threads).
+      const response = await client.session.messages(session.id, { limit: nextLimit })
+      if (get().currentSession?.id !== session.id) {
+        set({ loadingMore: false })
+        return
+      }
+      const { messages: older, parts: olderParts } = parseMessages(response)
+
+      // Keep any temp/optimistic messages at the end
+      const temp = get().messages.filter((m) => m.id.startsWith("temp-"))
+      const merged = [...older, ...temp]
 
       set({
         messages: merged,
-        parts: { ...allParts, ...Object.fromEntries(temp.map((m) => [m.id, get().parts[m.id] || []])) },
+        parts: { ...olderParts, ...Object.fromEntries(temp.map((m) => [m.id, get().parts[m.id] || []])) },
         loadingMore: false,
-        hasMore: false, // We loaded everything
+        hasMore: response.length >= nextLimit && response.length > loadedServerCount,
       })
     } catch (error) {
       console.error("Failed to load older messages:", error)
@@ -365,7 +379,9 @@ export const useSessions = create<SessionsState>((set, get) => ({
     if (!client || !session) return
 
     try {
-      const response = await client.session.messages(session.id)
+      const limit = Math.max(initialMessageLimit(), get().messages.filter((m) => !m.id.startsWith("temp-")).length)
+      const response = await client.session.messages(session.id, { limit })
+      if (get().currentSession?.id !== session.id) return
       const { messages, parts } = parseMessages(response)
       set({ messages, parts })
     } catch (error) {
@@ -423,9 +439,21 @@ export const useSessions = create<SessionsState>((set, get) => ({
 
   handleEvent: (event) => {
     const { currentSession } = get()
-    if (!currentSession) return
-
     const props = (event as any).properties || {}
+
+    if (event.type === "session.updated") {
+      const session = (props.info || props) as Session | undefined
+      if (!session?.id) return
+
+      set((state) => ({
+        sessions: applySessionUpdated(state.sessions, session),
+        currentSession: state.currentSession?.id === session.id ? session : state.currentSession,
+        isLoading: isLiveEventForSession(session.id, state.currentSession?.id) ? false : state.isLoading,
+      }))
+      return
+    }
+
+    if (!currentSession) return
 
     switch (event.type) {
       case "message.updated": {
@@ -444,10 +472,11 @@ export const useSessions = create<SessionsState>((set, get) => ({
       }
 
       case "message.part.updated": {
-        const part = props.part as Part | undefined
-        if (!part) return
+        const rawPart = props.part as Part | undefined
+        if (!rawPart) return
         // Only handle parts for current session
-        if (part.sessionID && part.sessionID !== currentSession.id) return
+        if (rawPart.sessionID && rawPart.sessionID !== currentSession.id) return
+        const part = sanitizePartForMemory(rawPart)
 
         set((state) => {
           const messageParts = state.parts[part.messageID] || []
@@ -473,18 +502,6 @@ export const useSessions = create<SessionsState>((set, get) => ({
         set((state) => ({
           messages: state.messages.filter((m) => m.id !== messageID),
           parts: Object.fromEntries(Object.entries(state.parts).filter(([k]) => k !== messageID)),
-        }))
-        break
-      }
-
-      case "session.updated": {
-        const session = (props.info || props) as Session | undefined
-        if (!session?.id) return
-
-        set((state) => ({
-          sessions: state.sessions.map((s) => (s.id === session.id ? session : s)),
-          currentSession: state.currentSession?.id === session.id ? session : state.currentSession,
-          isLoading: isLiveEventForSession(session.id, state.currentSession?.id) ? false : state.isLoading,
         }))
         break
       }

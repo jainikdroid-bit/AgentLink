@@ -1,15 +1,10 @@
 import { useMemo } from "react"
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Keyboard, Platform } from "react-native"
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
+import { filterSlashCommands, type SlashCandidate } from "../../lib/slash-input"
 
-export interface SlashCommand {
-  trigger: string
-  title: string
-  description?: string
-  icon: string
-  type: "builtin" | "custom"
-}
+export type SlashCommand = SlashCandidate
 
 interface Props {
   query: string
@@ -20,10 +15,7 @@ interface Props {
 
 export function SlashPopover({ query, commands, isDark, onSelect }: Props) {
   const { t } = useTranslation()
-  const filtered = useMemo(() => {
-    const q = query.toLowerCase()
-    return commands.filter((c) => c.trigger.toLowerCase().startsWith(q) || c.title.toLowerCase().includes(q))
-  }, [query, commands])
+  const filtered = useMemo(() => filterSlashCommands(commands, query), [query, commands])
 
   if (filtered.length === 0) return null
 

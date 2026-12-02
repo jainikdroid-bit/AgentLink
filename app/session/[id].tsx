@@ -43,6 +43,7 @@ import { useConnections } from "../../src/stores/connections"
 import { useAuth } from "../../src/stores/auth"
 import { useCatalog } from "../../src/stores/catalog"
 import { useSpeech } from "../../src/lib/speech"
+import { isSlashPopoverActive, resolveSlashEnter } from "../../src/lib/slash-input"
 import { useSettings } from "../../src/stores/settings"
 import * as SpeechOut from "expo-speech"
 import { speakableText } from "../../src/lib/speakable"
@@ -254,7 +255,7 @@ export default function SessionScreen() {
   }, [speech.error, t])
 
   // Slash command state
-  const slashActive = input.startsWith("/") && !input.includes(" ")
+  const slashActive = isSlashPopoverActive(input)
   const slashQuery = slashActive ? input.slice(1) : ""
 
   const allCommands = useMemo<SlashCommand[]>(() => {
@@ -550,15 +551,16 @@ export default function SessionScreen() {
     })
   }
 
-  const handleSend = async () => {
-    if (!input.trim() && attachments.length === 0) return
+  const handleSend = async (overrideText?: string) => {
+    const raw = typeof overrideText === "string" ? overrideText : input
+    if (!raw.trim() && attachments.length === 0) return
     const authenticated = await authenticateForMessage()
     if (!authenticated) {
       Alert.alert(t("session.alerts.authRequiredTitle"), t("session.alerts.authRequiredMessage"))
       return
     }
 
-    const text = input.trim()
+    const text = raw.trim()
     const files = [...attachments]
     setInput("")
     setAttachments([])
@@ -715,6 +717,8 @@ export default function SessionScreen() {
   }, [model, providers])
 
   const navigation = useNavigation()
+  const compactChatMode = useSettings((st) => st.compactChatMode)
+  const setCompactChatMode = useSettings((st) => st.setCompactChatMode)
 
   // Header options are set via effect, not inline <Stack.Screen>: this screen
   // re-renders on every streamed message, and inline options pushed a native
@@ -725,6 +729,20 @@ export default function SessionScreen() {
       title: currentSession?.title || t("session.titleFallback"),
       headerRight: () => (
         <View style={s.headerRight}>
+          <TouchableOpacity
+            onPress={() => void setCompactChatMode(!compactChatMode)}
+            style={s.headerButton}
+            accessibilityRole="button"
+            accessibilityLabel={t("session.header.compactMode")}
+            accessibilityState={{ selected: compactChatMode }}
+            testID="header-compact-mode"
+          >
+            <Ionicons
+              name={compactChatMode ? "contract" : "contract-outline"}
+              size={20}
+              color={compactChatMode ? palette.cyan : isDark ? palette.muted : palette.muted}
+            />
+          </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push({ pathname: "/files", params: { directory: currentSession?.directory ?? "" } })}
             style={s.headerButton}
@@ -753,7 +771,7 @@ export default function SessionScreen() {
         </View>
       ),
     })
-  }, [navigation, currentSession?.title, currentSession?.directory, showInfo, isDark, t, router])
+  }, [navigation, currentSession?.title, currentSession?.directory, showInfo, compactChatMode, setCompactChatMode, isDark, t, router])
 
   return (
     <>
@@ -866,6 +884,16 @@ export default function SessionScreen() {
                     <ActivityIndicator size="small" color={isDark ? palette.muted : palette.muted} />
                     <Text style={[s.loadingMoreText, isDark && s.metaDark]}>{t("session.loadingOlder")}</Text>
                   </View>
+                ) : hasMore ? (
+                  <TouchableOpacity
+                    style={[s.loadEarlierBtn, isDark && s.loadEarlierBtnDark]}
+                    onPress={handleLoadMore}
+                    accessibilityRole="button"
+                    testID="load-earlier-button"
+                  >
+                    <Ionicons name="time-outline" size={14} color={palette.cyan} />
+                    <Text style={s.loadEarlierText}>{t("session.loadEarlier")}</Text>
+                  </TouchableOpacity>
                 ) : null
               }
             />
@@ -989,7 +1017,34 @@ export default function SessionScreen() {
               }
               placeholderTextColor={speech.listening ? "#ff4d6d" : isDark ? palette.muted : palette.muted}
               value={speech.listening ? speech.transcript : input}
-              onChangeText={speech.listening ? undefined : setInput}
+              onChangeText={
+                speech.listening
+                  ? undefined
+                  : (next) => {
+                      // Intercept Enter inserted as a trailing newline while typing a slash command (opencode#67835).
+                      if (next.endsWith("\n") && next.length === input.length + 1 && input.startsWith("/") && !input.includes("\n")) {
+                        const res = resolveSlashEnter(next, allCommands)
+                        if (res.action === "select") {
+                          handleSlashSelect(res.command)
+                          return
+                        }
+                        if (res.action === "send") {
+                          void handleSend(res.text)
+                          return
+                        }
+                      }
+                      setInput(next)
+                    }
+              }
+              onKeyPress={(e) => {
+                if (speech.listening || e.nativeEvent.key !== "Enter") return
+                const res = resolveSlashEnter(input, allCommands)
+                if (res.action === "select") {
+                  handleSlashSelect(res.command)
+                } else if (res.action === "send") {
+                  void handleSend(res.text)
+                }
+              }}
               editable={!speech.listening}
               multiline
               maxLength={10000}
@@ -1020,7 +1075,7 @@ export default function SessionScreen() {
             )}
             {/* Send button: when there's input */}
             {!speech.listening && (input.trim() || attachments.length > 0) && (
-              <TouchableOpacity style={s.sendBtn} onPress={handleSend} testID="chat-send-button">
+              <TouchableOpacity style={s.sendBtn} onPress={() => void handleSend()} testID="chat-send-button">
                 <Ionicons name="send" size={20} color="#ffffff" />
               </TouchableOpacity>
             )}
@@ -1086,6 +1141,21 @@ const baseStyles = StyleSheet.create({
     paddingVertical: 16,
   },
   loadingMoreText: { fontSize: 13, color: "#8a93a8" },
+  loadEarlierBtn: {
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#1c2333",
+    backgroundColor: "#141926",
+  },
+  loadEarlierBtnDark: { borderColor: "#262f45", backgroundColor: "#0c1a26" },
+  loadEarlierText: { fontSize: 12, fontWeight: "600", color: "#22d3ee" },
 
   // Empty state overlay — sits on top of the (empty) inverted list, untransformed,
   // so its text/icon render upright and un-mirrored on Android.

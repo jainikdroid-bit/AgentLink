@@ -116,6 +116,10 @@
       "replyInMyLanguage": {
         "label": "에이전트가 내 언어로 응답",
         "description": "에이전트가 앱 언어로 생각하고 응답하도록 요청합니다."
+      },
+      "compactChatMode": {
+        "label": "컴팩트 채팅 모드",
+        "description": "중간 추론과 도구 호출을 탭해서 펼칠 수 있는 간단한 요약으로 접습니다."
       }
     }
   },
@@ -188,7 +192,11 @@
       "imageFailedMessage": "하나 이상의 이미지를 처리할 수 없습니다. 다른 사진을 시도하세요.",
       "speechErrorTitle": "음성 입력 실패",
       "speechErrorMessage": "음성 입력을 사용할 수 없습니다. 마이크 권한을 확인하고 다시 시도하세요."
-    }
+    },
+    "header": {
+      "compactMode": "컴팩트 채팅 모드 전환"
+    },
+    "loadEarlier": "이전 메시지 불러오기"
   },
   "connection": {
     "shared": {
@@ -517,6 +525,10 @@
       "title": "작업 ({{count}})",
       "show": "보기",
       "hide": "숨기기"
+    },
+    "compact": {
+      "thinking": "추론",
+      "tools": "도구 {{count}}개"
     }
   },
   "demo": {

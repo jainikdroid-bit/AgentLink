@@ -34,6 +34,7 @@ export interface StoredDesktopConfig {
   minimizeToTray: boolean
   launchAtLogin: boolean
   autoApprove: AutoApproveConfig
+  compactChatMode: boolean
 }
 
 export const DEFAULT_STORED_CONFIG: StoredDesktopConfig = {
@@ -51,6 +52,7 @@ export const DEFAULT_STORED_CONFIG: StoredDesktopConfig = {
   minimizeToTray: true,
   launchAtLogin: false,
   autoApprove: { ...DEFAULT_AUTO_APPROVE },
+  compactChatMode: false,
 }
 
 export interface TitleBarOverlayTheme {
@@ -119,6 +121,7 @@ export function redactConfigForRenderer(
       edit: Boolean(s.autoApprove?.edit),
       safeCommands: Boolean(s.autoApprove?.safeCommands),
     },
+    compactChatMode: Boolean(s.compactChatMode),
     appVersion,
   }
 }

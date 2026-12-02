@@ -35,6 +35,8 @@ export interface DesktopConfig {
   launchAtLogin: boolean
   /** Optional per-category auto-approval toggles (all false by default). */
   autoApprove: AutoApproveConfig
+  /** Collapse intermediate reasoning & tool blocks into a compact summary pill. */
+  compactChatMode: boolean
   /** App version from Electron package.json. */
   appVersion: string
 }
@@ -58,6 +60,7 @@ export interface SaveConfigPatch {
   minimizeToTray?: boolean
   launchAtLogin?: boolean
   autoApprove?: Partial<AutoApproveConfig>
+  compactChatMode?: boolean
 }
 
 export interface ApiRequestOptions {

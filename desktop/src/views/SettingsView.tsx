@@ -149,6 +149,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, onSaveConfig
             </button>
           </div>
         </div>
+
+        <div className="toggle-row">
+          <div>
+            <strong>{t(lang, "compactChatMode")}</strong>
+            <div style={{ fontSize: 12, color: "var(--muted)" }}>{t(lang, "compactChatModeDesc")}</div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={config.compactChatMode}
+            className={`switch ${config.compactChatMode ? "on" : ""}`}
+            onClick={() => void onSaveConfig({ compactChatMode: !config.compactChatMode })}
+          >
+            <span className="switch-thumb" />
+          </button>
+        </div>
       </div>
 
       {/* Connection Mode */}

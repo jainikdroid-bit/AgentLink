@@ -81,6 +81,8 @@ interface ChatsViewProps {
   sidebarVisible: boolean
   autoApprove: AutoApproveConfig
   onSaveAutoApprove: (patch: Partial<AutoApproveConfig>) => void
+  compactChatMode: boolean
+  onToggleCompactChatMode: () => void
   terminalLinesRef: React.RefObject<string[]>
   focusSessionRequest?: { sessionId: string; seq: number } | null
   newChatTrigger?: number
@@ -301,6 +303,41 @@ const CollapsiblePart: React.FC<{ part: MessagePart; lang: Lang }> = ({ part, la
   return null
 }
 
+const CompactPartsGroup: React.FC<{ parts: MessagePart[]; lang: Lang }> = ({ parts, lang }) => {
+  const [expanded, setExpanded] = useState(false)
+  if (parts.length === 0) return null
+  return (
+    <div style={{ margin: "6px 0" }}>
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost"
+        style={{
+          padding: "3px 9px",
+          fontSize: 11.5,
+          border: "1px solid var(--border)",
+          background: "var(--surface2)",
+          color: "var(--muted)",
+        }}
+        onClick={() => setExpanded((v) => !v)}
+      >
+        {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        <span>
+          {expanded
+            ? t(lang, "compactSummaryHide", { count: parts.length })
+            : t(lang, "compactSummaryPill", { count: parts.length })}
+        </span>
+      </button>
+      {expanded && (
+        <div style={{ marginTop: 4 }}>
+          {parts.map((p) => (
+            <CollapsiblePart key={p.id} part={p} lang={lang} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 const QuestionCard: React.FC<{
   question: PendingQuestion
   lang: Lang
@@ -345,7 +382,15 @@ const QuestionCard: React.FC<{
       {question.questions.map((field, idx) => (
         <div key={idx} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ fontWeight: 600, fontSize: 12.5 }}>{field.header}</div>
-          {field.question && <div style={{ color: "var(--muted)", fontSize: 12 }}>{field.question}</div>}
+          {field.question && (
+            <div style={{ fontSize: 12.5 }}>
+              <MarkdownView
+                text={field.question}
+                copyLabel={t(lang, "copyCode")}
+                copiedLabel={t(lang, "copied")}
+              />
+            </div>
+          )}
           {field.options.length > 0 && (
             <div className="prompt-actions">
               {field.options.map((opt) => {
@@ -402,6 +447,8 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   sidebarVisible,
   autoApprove,
   onSaveAutoApprove,
+  compactChatMode,
+  onToggleCompactChatMode,
   terminalLinesRef,
   focusSessionRequest,
   newChatTrigger,
@@ -421,6 +468,12 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<MessageWithParts[]>([])
   const [loadingMessages, setLoadingMessages] = useState(false)
+  const [hasMoreMessages, setHasMoreMessages] = useState(false)
+  const [loadingEarlier, setLoadingEarlier] = useState(false)
+  const [worktreeModalOpen, setWorktreeModalOpen] = useState(false)
+  const [worktreeBranchName, setWorktreeBranchName] = useState("")
+  const [worktreeBaseBranch, setWorktreeBaseBranch] = useState("")
+  const [worktreeBranches, setWorktreeBranches] = useState<string[]>([])
   const [busySessions, setBusySessions] = useState<Record<string, boolean>>({})
   const [permissions, setPermissions] = useState<Record<string, PendingPermission[]>>({})
   const [questions, setQuestions] = useState<Record<string, PendingQuestion[]>>({})
@@ -516,8 +569,15 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     setLoadingSessions(true)
     try {
       const list = await listSessions(workspaceDir || undefined)
-      setSessions(list)
-      onSessionsSync?.(list)
+      setSessions((prev) => {
+        const curActive = activeIdRef.current
+        const merged =
+          curActive && !list.some((s) => s.id === curActive)
+            ? [...prev.filter((s) => s.id === curActive), ...list]
+            : list
+        onSessionsSync?.(merged)
+        return merged
+      })
       if (!activeIdRef.current && list.length > 0) {
         setActiveSessionId(list[0].id)
       }
@@ -551,21 +611,28 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     }
   }, [workspaceDir, selectedAgent, onAgentsSync, onCommandsSync])
 
+  const INITIAL_MSG_LIMIT = 50
+
   const loadMessagesAndPending = useCallback(
-    async (sid: string, dir?: string) => {
-      setLoadingMessages(true)
+    async (sid: string, dir?: string, fullHistory = false) => {
+      if (fullHistory) setLoadingEarlier(true)
+      else setLoadingMessages(true)
       try {
         const [msgs, pending] = await Promise.all([
-          getSessionMessages(sid, dir),
+          getSessionMessages(sid, dir, fullHistory ? undefined : INITIAL_MSG_LIMIT),
           listPendingForSession(sid, dir).catch(() => ({ permissions: [], questions: [] })),
         ])
-        if (activeIdRef.current === sid) setMessages(msgs)
+        if (activeIdRef.current === sid) {
+          setMessages(msgs)
+          setHasMoreMessages(!fullHistory && msgs.length >= INITIAL_MSG_LIMIT)
+        }
         setPermissions((prev) => ({ ...prev, [sid]: pending.permissions }))
         setQuestions((prev) => ({ ...prev, [sid]: pending.questions }))
       } catch (err) {
         onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
       } finally {
         setLoadingMessages(false)
+        setLoadingEarlier(false)
       }
     },
     [lang, onNotify],
@@ -989,16 +1056,30 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
       onNotify(t(lang, "noWorkingDir"), "error")
       return
     }
-    const branch = window.prompt(t(lang, "worktreeBranchPrompt"), `wt-${Date.now().toString().slice(-4)}`)
-    if (!branch?.trim()) return
+    setWorktreeBranchName(`wt-${Date.now().toString().slice(-4)}`)
+    setWorktreeBaseBranch("")
+    setWorktreeModalOpen(true)
+    try {
+      const inv = await fetchGitInventory(workspaceDir)
+      setWorktreeBranches(inv.branches || [])
+    } catch {
+      setWorktreeBranches([])
+    }
+  }
+
+  const handleConfirmWorktreeSession = async () => {
+    const branch = worktreeBranchName.trim()
+    if (!workspaceDir || !branch) return
+    setWorktreeModalOpen(false)
     try {
       const res = await runGitAction<{ path?: string; branch?: string }>(workspaceDir, {
         action: "worktree",
-        branch: branch.trim(),
+        branch,
+        ...(worktreeBaseBranch ? { baseBranch: worktreeBaseBranch } : {}),
       })
       if (!res.path) throw new Error("No worktree path returned")
       onNotify(t(lang, "worktreeCreated", { path: res.path }), "success")
-      await handleCreateSession(res.path, `Worktree: ${branch.trim()}`)
+      await handleCreateSession(res.path, `Worktree: ${branch}`)
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
     }
@@ -1670,6 +1751,14 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
               <>
                 <button
                   type="button"
+                  className={`btn btn-sm ${compactChatMode ? "btn-primary" : ""}`}
+                  onClick={onToggleCompactChatMode}
+                  title={t(lang, "compactChatModeDesc")}
+                >
+                  {t(lang, "compactChatMode")}
+                </button>
+                <button
+                  type="button"
                   className={`btn btn-sm ${diffOpen ? "btn-primary" : ""}`}
                   onClick={() => setDiffOpen((v) => !v)}
                 >
@@ -1775,6 +1864,20 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
             </div>
           ) : (
             <>
+              {hasMoreMessages && activeSessionId && (
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: 4 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={loadingEarlier}
+                    onClick={() => void loadMessagesAndPending(activeSessionId, effectiveDir, true)}
+                  >
+                    {loadingEarlier ? <Loader2 size={12} className="spin" /> : null}
+                    {t(lang, "loadEarlierMessages")}
+                  </button>
+                </div>
+              )}
+
               {messages.map((msg, msgIdx) => {
                 const isUser = msg.info.role === "user"
                 const textParts = msg.parts.filter((p) => p.type === "text" && p.text)
@@ -1816,9 +1919,11 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                         </span>
                       </div>
 
-                      {extraParts.map((part) => (
-                        <CollapsiblePart key={part.id} part={part} lang={lang} />
-                      ))}
+                      {compactChatMode ? (
+                        <CompactPartsGroup parts={extraParts} lang={lang} />
+                      ) : (
+                        extraParts.map((part) => <CollapsiblePart key={part.id} part={part} lang={lang} />)
+                      )}
 
                       {fileParts.length > 0 && (
                         <div className="attachment-strip" style={{ marginBottom: 8 }}>
@@ -2130,6 +2235,13 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                     }
                     if (e.key === "Enter" || e.key === "Tab") {
                       e.preventDefault()
+                      if (activePopupKind === "slash" && e.key === "Enter") {
+                        const picked = filteredSlashCommands[popupIndex]
+                        if (picked && draft.trim() === `/${picked.name}`) {
+                          void handleSend()
+                          return
+                        }
+                      }
                       applyPopupSelection(popupIndex)
                       return
                     }
@@ -2186,6 +2298,70 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
           onClose={() => setDiffOpen(false)}
           onNotify={onNotify}
         />
+      )}
+
+      {/* New Git Worktree Session Modal (with baseBranch) */}
+      {worktreeModalOpen && (
+        <div className="modal-backdrop" onClick={() => setWorktreeModalOpen(false)}>
+          <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <GitFork size={15} color="var(--cyan)" />
+                {t(lang, "newWorktreeSession")}
+              </strong>
+              <button type="button" className="btn btn-icon btn-ghost" onClick={() => setWorktreeModalOpen(false)}>
+                <X size={14} />
+              </button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div>
+                <label style={{ fontSize: 11.5, color: "var(--muted)", display: "block", marginBottom: 4 }}>
+                  {t(lang, "worktreeBranchPrompt")}
+                </label>
+                <input
+                  className="input"
+                  autoFocus
+                  value={worktreeBranchName}
+                  onChange={(e) => setWorktreeBranchName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void handleConfirmWorktreeSession()
+                  }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 11.5, color: "var(--muted)", display: "block", marginBottom: 4 }}>
+                  {t(lang, "baseBranchLabel")}
+                </label>
+                <select
+                  className="select"
+                  style={{ width: "100%" }}
+                  value={worktreeBaseBranch}
+                  onChange={(e) => setWorktreeBaseBranch(e.target.value)}
+                >
+                  <option value="">HEAD</option>
+                  {worktreeBranches.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <button type="button" className="btn btn-sm" onClick={() => setWorktreeModalOpen(false)}>
+                  {t(lang, "cancel")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={!worktreeBranchName.trim()}
+                  onClick={() => void handleConfirmWorktreeSession()}
+                >
+                  {t(lang, "confirm")}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

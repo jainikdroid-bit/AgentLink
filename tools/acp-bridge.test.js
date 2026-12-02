@@ -401,3 +401,25 @@ test('idle sweep leaves an attached session alone and forgets finished ones afte
   } finally { t.close() }
 })
 
+test('run.failed and error stopReason notify errors and pause the queue instead of emitting completed', async () => {
+  const pushed = []
+  const { t, child, id } = await readyFake({ push: { enabled: true, send: (e) => pushed.push(e.category) } })
+  try {
+    await t.call('POST', `/acp/${id}/send`, rpc(3, 'session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] }))
+    await t.call('POST', `/acp/${id}/queue`, { action: 'enqueue', id: crypto.randomUUID(), text: 'queued follow-up' })
+    await child.say({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'run.failed', message: 'rate limit' } } })
+    // Even if the agent still closes the RPC with stopReason: 'end_turn', it must NOT report 'completed' or drain the queue.
+    await child.say({ id: 3, result: { stopReason: 'end_turn' } })
+    assert.deepEqual(pushed, ['errors'])
+    const q = (await t.call('GET', `/acp/${id}/queue`)).json
+    assert.equal(q.paused, true)
+    assert.equal(q.items.length, 1)
+
+    // Direct error stopReason on session/prompt also records an error, never completed.
+    await t.call('POST', `/acp/${id}/queue`, { action: 'remove', id: q.items[0].id })
+    await t.call('POST', `/acp/${id}/send`, rpc(4, 'session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'retry' }] }))
+    await child.say({ id: 4, result: { stopReason: 'failed', error: { message: 'boom' } } })
+    assert.deepEqual(pushed, ['errors', 'errors'])
+  } finally { t.close() }
+})
+

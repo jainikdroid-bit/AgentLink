@@ -116,6 +116,10 @@
       "replyInMyLanguage": {
         "label": "Aracı kendi dilimde konuşsun",
         "description": "Aracı, uygulama dilinde düşünmesini ve yanıt vermesini isteyin."
+      },
+      "compactChatMode": {
+        "label": "Kompakt sohbet modu",
+        "description": "Ara düşünme ve araç çağrılarını dokunarak açılan kompakt bir özette toplar."
       }
     }
   },
@@ -188,7 +192,11 @@
       "imageFailedMessage": "Bir veya daha fazla görsel işlenemedi. Lütfen farklı bir fotoğraf deneyin.",
       "speechErrorTitle": "Sesli girdi başarısız",
       "speechErrorMessage": "Sesli girdi kullanılamadı. Mikrofon izninizi kontrol edip yeniden deneyin."
-    }
+    },
+    "header": {
+      "compactMode": "Kompakt sohbet modunu değiştir"
+    },
+    "loadEarlier": "Önceki mesajları yükle"
   },
   "connection": {
     "shared": {
@@ -517,6 +525,10 @@
       "title": "İşlemler ({{count}})",
       "show": "Göster",
       "hide": "Gizle"
+    },
+    "compact": {
+      "thinking": "Düşünme",
+      "tools": "{{count}} araç"
     }
   },
   "demo": {

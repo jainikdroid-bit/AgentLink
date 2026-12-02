@@ -426,13 +426,17 @@ export async function renameSession(sessionID: string, title: string, directory?
   return api === "v2" ? normalizeV2Session(res.data.data ?? res.data) : (res.data as SessionInfo)
 }
 
-export async function getSessionMessages(sessionID: string, directory?: string): Promise<MessageWithParts[]> {
+export async function getSessionMessages(
+  sessionID: string,
+  directory?: string,
+  limit?: number,
+): Promise<MessageWithParts[]> {
   const api = await detectServerApi()
   if (api === "v2") {
     const res = await window.agentLink.api<{ data?: any[] }>({
       target: "server",
       path: `/api/session/${sessionID}/message`,
-      query: { order: "desc", limit: 200 },
+      query: { order: "desc", ...(limit ? { limit } : { limit: 200 }) },
       directory,
     })
     if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
@@ -441,6 +445,7 @@ export async function getSessionMessages(sessionID: string, directory?: string):
   const res = await window.agentLink.api<MessageWithParts[]>({
     target: "server",
     path: `/session/${sessionID}/message`,
+    ...(limit ? { query: { limit } } : {}),
     directory,
   })
   if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)

@@ -22,6 +22,8 @@ interface Settings {
   showThinking: boolean
   /** Show the agent's actions (commands, edits) open instead of folded. */
   showActions: boolean
+  /** Fold intermediate thinking and tool calls into one compact summary pill. */
+  compactChatMode: boolean
   /** Ask the agent to think and reply in the app's language. */
   replyInMyLanguage: boolean
   /** The floating 3D Cheri. */
@@ -47,6 +49,7 @@ const DEFAULTS: Settings = {
   autoUpdateApk: true,
   showThinking: true,
   showActions: false,
+  compactChatMode: false,
   replyInMyLanguage: true,
   avatar: { enabled: true, opacity: 0.75, size: "m", width: null, pos: null },
 }
@@ -62,13 +65,14 @@ interface SettingsState extends Settings {
   setMascot: (mascot: MascotKind) => Promise<void>
   setShowThinking: (value: boolean) => Promise<void>
   setShowActions: (value: boolean) => Promise<void>
+  setCompactChatMode: (value: boolean) => Promise<void>
   setReplyInMyLanguage: (value: boolean) => Promise<void>
   setAvatar: (patch: Partial<AvatarSettings>) => Promise<void>
 }
 
 function snapshot(get: () => SettingsState): Settings {
-  const { pageSize, notifications, locale, mascot, theme, autoUpdateApk, showThinking, showActions, replyInMyLanguage, avatar } = get()
-  return { pageSize, notifications, locale, mascot, theme, autoUpdateApk, showThinking, showActions, replyInMyLanguage, avatar }
+  const { pageSize, notifications, locale, mascot, theme, autoUpdateApk, showThinking, showActions, compactChatMode, replyInMyLanguage, avatar } = get()
+  return { pageSize, notifications, locale, mascot, theme, autoUpdateApk, showThinking, showActions, compactChatMode, replyInMyLanguage, avatar }
 }
 
 async function persist(settings: Settings) {
@@ -138,6 +142,11 @@ export const useSettings = create<SettingsState>((set, get) => ({
   setShowActions: async (showActions) => {
     set({ showActions })
     await persist({ ...snapshot(get), showActions })
+  },
+
+  setCompactChatMode: async (compactChatMode) => {
+    set({ compactChatMode })
+    await persist({ ...snapshot(get), compactChatMode })
   },
 
   setAvatar: async (patch) => {

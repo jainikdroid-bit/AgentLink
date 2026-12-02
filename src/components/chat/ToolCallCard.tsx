@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
 import type { Part } from "../../lib/sdk"
+import { truncateToolText } from "../../lib/message-guard"
 import { DiffView } from "./DiffView"
 
 const TOOL_ICONS: Record<string, string> = {
@@ -36,7 +37,7 @@ function statusColor(status: string): string {
 
 function BashDetail({ input, output, isDark }: { input: unknown; output: unknown; isDark: boolean }) {
   const cmd = typeof input === "object" && input !== null ? (input as Record<string, unknown>).command : undefined
-  const out = typeof output === "string" ? output : undefined
+  const out = typeof output === "string" ? truncateToolText(output) : undefined
   return (
     <View style={s.detailSection}>
       {typeof cmd === "string" && (
@@ -233,7 +234,7 @@ function TodoDetail({ input, isDark }: { input: unknown; isDark: boolean }) {
 }
 
 function GenericDetail({ input, output, isDark }: { input: unknown; output: unknown; isDark: boolean }) {
-  const text =
+  const raw =
     typeof output === "string"
       ? output
       : output !== undefined && output !== null
@@ -241,6 +242,7 @@ function GenericDetail({ input, output, isDark }: { input: unknown; output: unkn
         : typeof input === "object" && input !== null
           ? JSON.stringify(input, null, 2)
           : undefined
+  const text = raw ? truncateToolText(raw) : undefined
   if (!text || text.length === 0) return null
   return (
     <View style={s.detailSection}>

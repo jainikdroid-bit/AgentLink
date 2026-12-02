@@ -115,7 +115,7 @@ async function writeText(cwd,relative,text,revision,options={}){
  })
 }
 function safeBranch(name){
- if(typeof name!=='string'||!(/^[A-Za-z0-9][A-Za-z0-9/_-]{0,79}$/).test(name)||name.includes('//')||name.endsWith('/')||name.split('/').some(p=>!p||p.endsWith('.lock')))throw problem(400,'invalid branch name')
+ if(typeof name!=='string'||!(/^[A-Za-z0-9][A-Za-z0-9/._-]{0,79}$/).test(name)||name.includes('..')||name.includes('//')||name.endsWith('/')||name.endsWith('.')||name.split('/').some(p=>!p||p.startsWith('.')||p.endsWith('.')||p.endsWith('.lock')))throw problem(400,'invalid branch name')
  return name
 }
 // Repository-aware browser: list tracked/nonignored files without following symlinks.
@@ -162,6 +162,14 @@ async function gitAction(cwd,body,options={}){
    }
    case 'worktree':{
     const branch=safeBranch(body.branch)
+    const hasBase=body.baseBranch!==undefined&&body.baseBranch!==null&&body.baseBranch!==''
+    let baseRef='HEAD'
+    if(hasBase){
+     const requestedBase=safeBranch(body.baseBranch)
+     const refs=(await execute(top,['for-each-ref','--format=%(refname:short)','refs/heads','refs/remotes'])).split(/\r?\n/).filter(Boolean)
+     if(!refs.includes(requestedBase))throw problem(404,'base branch not found')
+     baseRef=requestedBase
+    }
     // Locally configured root, generated path: the caller cannot choose arbitrary destination.
     const parent=permitted.find(r=>r!==top&&inside(r,top)&&!inside(top,r))
     if(!parent)throw problem(403,'allow the parent folder of this repository to create an isolated worktree outside it')
@@ -169,8 +177,8 @@ async function gitAction(cwd,body,options={}){
     await fs.mkdir(container,{recursive:true})
     if(await fs.realpath(container)!==container)throw problem(403,'invalid worktree directory')
     const target=path.join(container,crypto.randomUUID())
-    await execute(top,['worktree','add','-b',branch,target,'HEAD'])
-    return {path:target,branch}
+    await execute(top,['worktree','add','-b',branch,target,baseRef])
+    return {path:target,branch,baseBranch:baseRef}
    }
    default:throw problem(400,'unsupported Git operation')
   }

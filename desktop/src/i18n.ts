@@ -75,6 +75,13 @@ const ru = {
   promptContent: "Текст промпта",
   paletteSearchProject: "Глобальный поиск по проекту",
   paletteTogglePreview: "Открыть / скрыть Live Preview",
+  compactChatMode: "Компактный чат",
+  compactChatModeDesc: "Сворачивать промежуточные рассуждения и вызовы инструментов в компактную сводку",
+  compactSummaryPill: "Скрыто шагов: {count} (развернуть)",
+  compactSummaryHide: "Свернуть шаги ({count})",
+  loadEarlierMessages: "Загрузить более ранние сообщения",
+  baseBranchLabel: "Базовая ветка",
+  acpRunFailedBanner: "Ошибка выполнения агента",
 
   // Common
   search: "Поиск...",
@@ -389,6 +396,13 @@ const en: Record<TranslationKey, string> = {
   promptContent: "Prompt text",
   paletteSearchProject: "Global project search",
   paletteTogglePreview: "Toggle Live Preview",
+  compactChatMode: "Compact Chat Mode",
+  compactChatModeDesc: "Collapse intermediate reasoning and tool calls into a compact expandable summary",
+  compactSummaryPill: "{count} hidden steps (expand)",
+  compactSummaryHide: "Hide steps ({count})",
+  loadEarlierMessages: "Load earlier messages",
+  baseBranchLabel: "Base branch",
+  acpRunFailedBanner: "Agent run failed",
 
   search: "Search...",
   refresh: "Refresh",

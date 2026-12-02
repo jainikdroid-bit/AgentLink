@@ -1,6 +1,14 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { loadSessionList, normalizeSessions, legacySessionQuery, type SessionListTransport } from "./session-list.ts"
+import {
+  applySessionCreated,
+  applySessionUpdated,
+  loadSessionList,
+  mergeSessionListPreservingActive,
+  normalizeSessions,
+  legacySessionQuery,
+  type SessionListTransport,
+} from "./session-list.ts"
 import type { Session } from "./sdk.ts"
 
 // Minimal Session factory — only the fields the list logic reads.
@@ -127,4 +135,25 @@ test("legacySessionQuery: builds the same query the old code sent", () => {
   assert.equal(legacySessionQuery({ roots: true, limit: 50 }), "?roots=true&limit=50")
   assert.equal(legacySessionQuery({}), "")
   assert.equal(legacySessionQuery({ search: "x" }), "?search=x")
+})
+
+test("SSE session updates keep the list order and active session stable without jumping", () => {
+  const s1 = session({ id: "s1", title: "One", time: { created: 1, updated: 100 } })
+  const s2 = session({ id: "s2", title: "Two", time: { created: 2, updated: 200 } })
+  const s3 = session({ id: "s3", title: "Three", time: { created: 3, updated: 300 } })
+
+  // Updating s3 in-place preserves its exact index (no jump).
+  const updated = applySessionUpdated([s1, s2, s3], { ...s3, title: "Three (edited)", time: { created: 3, updated: 999 } })
+  assert.deepEqual(updated.map((s) => s.id), ["s1", "s2", "s3"])
+  assert.equal(updated[2].title, "Three (edited)")
+
+  // Child sessions are ignored; new root sessions don't displace an active session pinned at index 0.
+  const child = session({ id: "child-1", parentID: "s1" })
+  assert.deepEqual(applySessionCreated([s1, s2], child, "s1").map((s) => s.id), ["s1", "s2"])
+  const s4 = session({ id: "s4", title: "Four" })
+  assert.deepEqual(applySessionCreated([s1, s2], s4, "s1").map((s) => s.id), ["s1", "s4", "s2"])
+
+  // Background reload keeps the active session at its previous slot and never drops it.
+  const merged = mergeSessionListPreservingActive([s1, s2, s3], [s3, s1], s2)
+  assert.deepEqual(merged.map((s) => s.id), ["s3", "s2", "s1"])
 })

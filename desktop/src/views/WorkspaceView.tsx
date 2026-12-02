@@ -129,6 +129,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
 
   // Worktrees
   const [newWorktreeBranch, setNewWorktreeBranch] = useState("")
+  const [worktreeBaseBranch, setWorktreeBaseBranch] = useState("")
   const [creatingWorktree, setCreatingWorktree] = useState(false)
 
   // Changes & Diff
@@ -237,6 +238,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
       const res = await runGitAction<{ path?: string; branch?: string }>(inventory.root, {
         action: "worktree",
         branch: newWorktreeBranch.trim(),
+        ...(worktreeBaseBranch ? { baseBranch: worktreeBaseBranch } : {}),
       })
       setNewWorktreeBranch("")
       await loadWorkspace()
@@ -742,22 +744,40 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
               </>
             ) : tab === "worktrees" ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <input
-                    className="input"
-                    placeholder={t(lang, "newBranchPlaceholder")}
-                    value={newWorktreeBranch}
-                    onChange={(e) => setNewWorktreeBranch(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={!newWorktreeBranch.trim() || creatingWorktree}
-                    onClick={() => void handleCreateWorktree()}
-                    title={t(lang, "worktreeCreate")}
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <select
+                    className="select"
+                    style={{ width: "100%" }}
+                    value={worktreeBaseBranch}
+                    onChange={(e) => setWorktreeBaseBranch(e.target.value)}
+                    aria-label={t(lang, "baseBranchLabel")}
                   >
-                    {creatingWorktree ? <Loader2 size={13} className="spin" /> : <GitFork size={13} />}
-                  </button>
+                    <option value="">
+                      {t(lang, "baseBranchLabel")}: HEAD ({currentBranch || "current"})
+                    </option>
+                    {(inventory?.branches || []).map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input
+                      className="input"
+                      placeholder={t(lang, "newBranchPlaceholder")}
+                      value={newWorktreeBranch}
+                      onChange={(e) => setNewWorktreeBranch(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={!newWorktreeBranch.trim() || creatingWorktree}
+                      onClick={() => void handleCreateWorktree()}
+                      title={t(lang, "worktreeCreate")}
+                    >
+                      {creatingWorktree ? <Loader2 size={13} className="spin" /> : <GitFork size={13} />}
+                    </button>
+                  </div>
                 </div>
                 {(inventory?.worktrees || []).map((wt) => {
                   const isCurrent = wt.path === inventory?.root

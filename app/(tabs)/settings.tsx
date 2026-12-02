@@ -95,7 +95,7 @@ export default function SettingsScreen() {
   const { settings, hasBiometrics, updateSettings, lock } = useAuth()
   const {
     notifications, setNotification, locale, setLocale, mascot, setMascot, theme, setTheme,
-    showThinking, setShowThinking, showActions, setShowActions, replyInMyLanguage, setReplyInMyLanguage, avatar, setAvatar,
+    showThinking, setShowThinking, showActions, setShowActions, compactChatMode, setCompactChatMode, replyInMyLanguage, setReplyInMyLanguage, avatar, setAvatar,
     autoUpdateApk, setAutoUpdateApk,
   } = useSettings()
   const [osGranted, setOsGranted] = useState<boolean | null>(null)
@@ -280,6 +280,13 @@ export default function SettingsScreen() {
           description={t("settings.chat.showActions.description")}
           isDark={isDark}
           right={<Switch value={showActions} onValueChange={(value) => void setShowActions(value)} trackColor={{ false: "#767577", true: "#34f5a5" }} />}
+        />
+        <SettingRow
+          icon="contract-outline"
+          label={t("settings.chat.compactChatMode.label")}
+          description={t("settings.chat.compactChatMode.description")}
+          isDark={isDark}
+          right={<Switch value={compactChatMode} onValueChange={(value) => void setCompactChatMode(value)} trackColor={{ false: "#767577", true: "#34f5a5" }} />}
         />
         <SettingRow
           icon="language-outline"

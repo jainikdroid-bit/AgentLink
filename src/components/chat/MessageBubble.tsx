@@ -1,7 +1,8 @@
 import { useTheme, useThemedStyles } from "../../theme/useTheme"
 import { memo, useEffect, useState } from "react"
-import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Platform } from "react-native"
+import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity, Pressable, Dimensions, Platform } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
+import { useTranslation } from "react-i18next"
 import { Markdown } from "../markdown"
 import { ToolCallCard } from "./ToolCallCard"
 import { ReasoningBlock } from "./ReasoningBlock"
@@ -42,9 +43,12 @@ export const MessageBubble = memo(
   function MessageBubble({ message, parts, isDark, onSelectText, onEdit }: Props) {
   const palette = useTheme()
   const s = useThemedStyles(baseStyles)
+    const { t } = useTranslation()
     const isUser = message.role === "user"
     const locale = useSettings((st) => st.locale)
     const showActions = useSettings((st) => st.showActions)
+    const compactChatMode = useSettings((st) => st.compactChatMode)
+    const [compactExpanded, setCompactExpanded] = useState(false)
     const [speaking, setSpeaking] = useState(false)
     const spokenText = isUser ? "" : speakableText(parts)
     // Stop reading if this bubble goes away while it is speaking.
@@ -74,6 +78,12 @@ export const MessageBubble = memo(
     const text = isUser ? stripReplyLanguage(joined) : joined
     const reasoning = reasoningParts.map((p) => p.text).join("\n") || ""
     const thinking = reasoningSummary(parts)
+    const hasReasoning = reasoning.length > 0 || thinking.streaming
+    const hasIntermediate = !isUser && (hasReasoning || toolParts.length > 0)
+    const showCompactSummary = compactChatMode && hasIntermediate && !compactExpanded
+    const compactBits: string[] = []
+    if (hasReasoning) compactBits.push(t("chat.compact.thinking"))
+    if (toolParts.length > 0) compactBits.push(t("chat.compact.tools", { count: toolParts.length }))
 
     return (
       <View
@@ -163,9 +173,43 @@ export const MessageBubble = memo(
           </ScrollView>
         )}
 
-        {/* Reasoning (collapsible) */}
-        {(reasoning.length > 0 || thinking.streaming) && (
-          <ReasoningBlock text={reasoning} isDark={isDark} streaming={thinking.streaming} durationMs={thinking.durationMs} />
+        {/* Compact Chat Mode: fold intermediate reasoning + tool calls into one tap-to-expand summary */}
+        {showCompactSummary ? (
+          <Pressable
+            style={[s.compactBar, isDark && s.compactBarDark]}
+            onPress={() => setCompactExpanded(true)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: false }}
+            testID="message-compact-summary"
+          >
+            <Ionicons name="layers-outline" size={14} color={palette.cyan} />
+            <Text style={[s.compactText, isDark && s.compactTextDark]} numberOfLines={1}>
+              {compactBits.join(" · ")}
+            </Text>
+            <Ionicons name="chevron-down" size={14} color={palette.muted} />
+          </Pressable>
+        ) : (
+          <>
+            {compactChatMode && hasIntermediate && (
+              <Pressable
+                style={[s.compactBar, isDark && s.compactBarDark]}
+                onPress={() => setCompactExpanded(false)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: true }}
+                testID="message-compact-summary"
+              >
+                <Ionicons name="layers-outline" size={14} color={palette.cyan} />
+                <Text style={[s.compactText, isDark && s.compactTextDark]} numberOfLines={1}>
+                  {compactBits.join(" · ")}
+                </Text>
+                <Ionicons name="chevron-up" size={14} color={palette.muted} />
+              </Pressable>
+            )}
+            {/* Reasoning (collapsible) */}
+            {hasReasoning && (
+              <ReasoningBlock text={reasoning} isDark={isDark} streaming={thinking.streaming} durationMs={thinking.durationMs} />
+            )}
+          </>
         )}
 
         {/* Message text */}
@@ -184,7 +228,7 @@ export const MessageBubble = memo(
           ))}
 
         {/* Tool calls */}
-        {toolParts.length > 0 && (
+        {!showCompactSummary && toolParts.length > 0 && (
           <ActionsGroup names={toolParts.map((tool) => tool.tool)} testID="message-actions">
             {toolParts.map((tool) => (
               <ToolCallCard key={tool.id} tool={tool} isDark={isDark} defaultExpanded={showActions} />
@@ -279,6 +323,21 @@ const baseStyles = StyleSheet.create({
 
   messageText: { fontSize: 15, lineHeight: 22, color: "#07080c" },
   markdownWrap: { marginHorizontal: -4 },
+  compactBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#1c2333",
+    backgroundColor: "#101624",
+  },
+  compactBarDark: { borderColor: "#262f45", backgroundColor: "#0a1420" },
+  compactText: { flex: 1, fontSize: 12, fontWeight: "500", color: "#cbd5e1" },
+  compactTextDark: { color: "#94a3b8" },
 
   tokens: { fontSize: 11, color: "#8a93a8", marginTop: 8 },
   tokensDark: { color: "#8a93a8" },

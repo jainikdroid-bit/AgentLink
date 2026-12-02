@@ -116,6 +116,10 @@
       "replyInMyLanguage": {
         "label": "代理使用我的语言回复",
         "description": "要求代理使用应用语言进行思考与回复。"
+      },
+      "compactChatMode": {
+        "label": "紧凑聊天模式",
+        "description": "将中间思考过程和工具调用折叠为可点击展开的紧凑摘要。"
       }
     }
   },
@@ -188,7 +192,11 @@
       "imageFailedMessage": "一张或多张图片无法处理。请尝试其他照片。",
       "speechErrorTitle": "语音输入失败",
       "speechErrorMessage": "无法使用语音输入。请检查麦克风权限后重试。"
-    }
+    },
+    "header": {
+      "compactMode": "切换紧凑聊天模式"
+    },
+    "loadEarlier": "加载更早的消息"
   },
   "connection": {
     "shared": {
@@ -517,6 +525,10 @@
       "title": "操作 ({{count}})",
       "show": "显示",
       "hide": "隐藏"
+    },
+    "compact": {
+      "thinking": "思考",
+      "tools": "{{count}} 个工具"
     }
   },
   "demo": {

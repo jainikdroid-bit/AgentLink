@@ -52,10 +52,14 @@ test("does not mutate the inputs", () => {
 })
 
 test("upgrade path: settings added later (chat toggles) come back as their defaults", () => {
-  const defaults = { ...DEFAULTS, showThinking: true, showActions: false, replyInMyLanguage: true }
+  const defaults = { ...DEFAULTS, showThinking: true, showActions: false, replyInMyLanguage: true, compactChatMode: false }
   const merged = mergeStoredSettings(defaults, { pageSize: 50 } as Partial<typeof defaults>)
   assert.equal(merged.showThinking, true)
   assert.equal(merged.showActions, false)
   assert.equal(merged.replyInMyLanguage, true)
+  assert.equal(merged.compactChatMode, false)
   assert.equal(mergeStoredSettings(defaults, { showThinking: false } as Partial<typeof defaults>).showThinking, false)
+  assert.equal(mergeStoredSettings(defaults, { compactChatMode: true } as Partial<typeof defaults>).compactChatMode, true)
+  // Non-boolean corrupted storage falls back to default false.
+  assert.equal(mergeStoredSettings(defaults, { compactChatMode: "yes" as unknown as boolean }).compactChatMode, false)
 })

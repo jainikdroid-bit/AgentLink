@@ -1,0 +1,5 @@
+v0.27.4 — compact chat, OOM protection, and worktree baseBranch
+- Compact Chat Mode folds thinking and tool calls into a tap-to-expand summary.
+- Long sessions load 50 messages with Load earlier and cap oversized tool outputs.
+- Markdown in agent question prompts and Enter-to-run for slash commands.
+- Stable session list on SSE updates, explicit ACP run.failed errors, and launcher v14 baseBranch.

@@ -116,6 +116,10 @@
       "replyInMyLanguage": {
         "label": "L'agent parle ma langue",
         "description": "Demandez à l'agent de réfléchir et de répondre dans la langue de l'application."
+      },
+      "compactChatMode": {
+        "label": "Mode chat compact",
+        "description": "Regroupe la réflexion et les appels d’outils dans un résumé compact dépliable d’un appui."
       }
     }
   },
@@ -188,7 +192,11 @@
       "imageFailedMessage": "Une ou plusieurs images n'ont pas pu être traitées. Veuillez essayer une autre photo.",
       "speechErrorTitle": "Échec de la saisie vocale",
       "speechErrorMessage": "Impossible d'utiliser la saisie vocale. Vérifiez l'autorisation du microphone et réessayez."
-    }
+    },
+    "header": {
+      "compactMode": "Basculer le mode chat compact"
+    },
+    "loadEarlier": "Charger les messages précédents"
   },
   "connection": {
     "shared": {
@@ -517,6 +525,10 @@
       "title": "Actions ({{count}})",
       "show": "Afficher",
       "hide": "Masquer"
+    },
+    "compact": {
+      "thinking": "Réflexion",
+      "tools": "{{count}} outils"
     }
   },
   "demo": {

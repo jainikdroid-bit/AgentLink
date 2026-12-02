@@ -317,8 +317,15 @@ function onResponse(state: AcpState, msg: RpcMessage): AcpState {
   }
   if (method === "session/prompt") {
     next = { ...next, busy: false, pendingPermissions: [] }
-    if (failed) return notice(next, errorText(msg.error), "error")
+    if (failed) {
+      const errMsg = errorText(msg.error)
+      return notice({ ...next, error: errMsg }, errMsg, "error")
+    }
     const stop = str(msg.result?.stopReason)
+    if (stop === "error" || stop === "failed" || stop === "run.failed") {
+      const errMsg = str(msg.result?.error?.message) || str(msg.result?.message) || `Run failed (${stop})`
+      return notice({ ...next, error: errMsg }, errMsg, "error")
+    }
     if (stop === "refusal" || stop === "max_tokens" || stop === "max_turn_requests") return notice(next, stop, "info")
     return next
   }
@@ -363,6 +370,16 @@ function onUpdate(state: AcpState, update: Record<string, any>): AcpState {
       return Number.isFinite(update.used) && Number.isFinite(update.size)
         ? { ...state, usage: { used: update.used, size: update.size } }
         : state
+    case "run.failed":
+    case "run_failed":
+    case "error": {
+      const errMsg =
+        str(update.error?.message) ||
+        str(update.message) ||
+        str(update.reason) ||
+        "Agent run failed"
+      return notice({ ...state, busy: false, error: errMsg }, errMsg, "error")
+    }
     default:
       return state
   }
@@ -435,6 +452,14 @@ export function reduceAcp(state: AcpState, event: StreamEvent): AcpState {
       const msg = event.msg
       if (typeof msg.method === "string") {
         if (msg.id !== undefined && msg.id !== null) return onAgentRequest(next, msg)
+        if (msg.method === "run.failed" || msg.method === "session/error") {
+          const errMsg =
+            str(msg.params?.error?.message) ||
+            str(msg.params?.message) ||
+            str(msg.params?.reason) ||
+            "Agent run failed"
+          return notice({ ...next, busy: false, error: errMsg }, errMsg, "error")
+        }
         if (msg.method === "session/update" && isObject(msg.params?.update)) return onUpdate(next, msg.params.update)
         return next
       }

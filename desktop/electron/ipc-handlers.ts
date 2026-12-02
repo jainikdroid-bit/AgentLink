@@ -193,6 +193,7 @@ export class DesktopConfigStore {
     }
     if (typeof patch.minimizeToTray === "boolean") next.minimizeToTray = patch.minimizeToTray
     if (typeof patch.launchAtLogin === "boolean") next.launchAtLogin = patch.launchAtLogin
+    if (typeof patch.compactChatMode === "boolean") next.compactChatMode = patch.compactChatMode
     if (patch.autoApprove && typeof patch.autoApprove === "object") {
       const prevApprove = next.autoApprove ?? DEFAULT_AUTO_APPROVE
       next.autoApprove = {

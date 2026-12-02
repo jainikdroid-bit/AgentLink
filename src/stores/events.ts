@@ -6,6 +6,8 @@ import { sanitizeBody } from "../lib/notify-format"
 import { statusFromPart } from "../lib/status-labels"
 import { isAuthError } from "../lib/api-error"
 import { isSessionActuallyIdle } from "../lib/session-status-reconcile"
+import { INITIAL_MESSAGE_LIMIT } from "../lib/message-guard"
+import { applySessionCreated } from "../lib/session-list"
 import { AppState } from "react-native"
 import { mergePendingPermissions, normalizePendingPermission, normalizePermissionEvent, type PendingPermission } from "../lib/permissions"
 import type { Client, Part, Session, Message } from "../lib/sdk"
@@ -145,7 +147,7 @@ async function resyncBusySessions() {
           : connState.client
         if (!client) return
 
-        const response = await client.session.messages(sessionID)
+        const response = await client.session.messages(sessionID, { limit: INITIAL_MESSAGE_LIMIT })
         const messages = (response || []).map((m) => m.info)
         if (!isSessionActuallyIdle(messages)) return // server says still busy - leave it alone
 
@@ -350,11 +352,9 @@ export const useEvents = create<EventsState>((set, get) => ({
             case "session.created": {
               const info = props.info as Session | undefined
               if (!info) break
-              // Add to sessions list
               useSessions.setState((state) => {
-                const exists = state.sessions.some((s) => s.id === info.id)
-                if (exists) return {}
-                return { sessions: [info, ...state.sessions] }
+                const next = applySessionCreated(state.sessions, info, state.currentSession?.id)
+                return next === state.sessions ? {} : { sessions: next }
               })
               break
             }

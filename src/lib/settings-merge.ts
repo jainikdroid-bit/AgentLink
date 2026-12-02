@@ -13,13 +13,17 @@ export function clampPageSize(size: number): number {
  * user upgrading to a build with a new setting gets that setting's default rather
  * than `undefined`. Defaults are passed in to keep this module dependency-free.
  */
-export function mergeStoredSettings<T extends { notifications: Record<string, boolean> }>(
+export function mergeStoredSettings<T extends { notifications: Record<string, boolean>; compactChatMode?: boolean }>(
   defaults: T,
   parsed: Partial<T>,
 ): T {
-  return {
+  const merged = {
     ...defaults,
     ...parsed,
     notifications: { ...defaults.notifications, ...parsed.notifications },
   }
+  if ("compactChatMode" in defaults) {
+    merged.compactChatMode = typeof parsed.compactChatMode === "boolean" ? parsed.compactChatMode : defaults.compactChatMode
+  }
+  return merged
 }

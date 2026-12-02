@@ -197,3 +197,32 @@ test("resume requires advertised capability and keeps existing protocol session 
  assert.equal(state.sessionId,"saved");assert.equal(state.handshake,"done")
  assert.equal(nextHandshakeStep({...initialState,replaying:false,handshake:"initialized"},"/w","0.26.6","saved"),null)
 })
+
+test("run.failed updates, notifications, and error stopReason surface as explicit errors instead of silent end_turn", () => {
+  const s1 = run([
+    ...handshake,
+    sent(promptRequest(3, "s1", "do work")),
+    out({ method: "session/update", params: { update: { sessionUpdate: "run.failed", error: { message: "Provider overloaded" } } } }),
+  ])
+  assert.equal(s1.busy, false)
+  assert.equal(s1.error, "Provider overloaded")
+  assert.ok(s1.items.some((i) => i.type === "notice" && i.tone === "error" && i.text === "Provider overloaded"))
+
+  const s2 = run([
+    ...handshake,
+    sent(promptRequest(3, "s1", "do work")),
+    out({ method: "run.failed", params: { reason: "Sandbox crashed" } }),
+  ])
+  assert.equal(s2.busy, false)
+  assert.equal(s2.error, "Sandbox crashed")
+  assert.ok(s2.items.some((i) => i.type === "notice" && i.tone === "error" && i.text === "Sandbox crashed"))
+
+  const s3 = run([
+    ...handshake,
+    sent(promptRequest(3, "s1", "do work")),
+    out({ id: 3, result: { stopReason: "failed", message: "Tool loop failed" } }),
+  ])
+  assert.equal(s3.busy, false)
+  assert.equal(s3.error, "Tool loop failed")
+  assert.ok(s3.items.some((i) => i.type === "notice" && i.tone === "error" && i.text === "Tool loop failed"))
+})

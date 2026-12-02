@@ -53,7 +53,8 @@ const DEFAULT_CONFIG: DesktopConfig = {
   minimizeToTray: true,
   launchAtLogin: false,
   autoApprove: { read: false, edit: false, safeCommands: false },
-  appVersion: "0.27.3",
+  compactChatMode: false,
+  appVersion: "0.27.4",
 }
 
 export const App: React.FC = () => {
@@ -361,6 +362,8 @@ export const App: React.FC = () => {
                   sidebarVisible={sidebarVisible}
                   autoApprove={config.autoApprove}
                   onSaveAutoApprove={(patch) => void handleSaveAutoApprove(patch)}
+                  compactChatMode={config.compactChatMode}
+                  onToggleCompactChatMode={() => void saveConfig({ compactChatMode: !config.compactChatMode })}
                   terminalLinesRef={terminalLinesRef}
                   focusSessionRequest={focusSessionReq}
                   newChatTrigger={newChatTick}

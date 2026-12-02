@@ -116,6 +116,10 @@
       "replyInMyLanguage": {
         "label": "Agente fala meu idioma",
         "description": "Peça ao agente para pensar e responder no idioma do aplicativo."
+      },
+      "compactChatMode": {
+        "label": "Modo de chat compacto",
+        "description": "Recolhe raciocínio intermediário e chamadas de ferramentas em um resumo compacto expansível ao tocar."
       }
     }
   },
@@ -188,7 +192,11 @@
       "imageFailedMessage": "Uma ou mais imagens não puderam ser processadas. Tente uma foto diferente.",
       "speechErrorTitle": "Entrada por voz falhou",
       "speechErrorMessage": "Não foi possível usar a entrada por voz. Verifique a permissão do microfone e tente novamente."
-    }
+    },
+    "header": {
+      "compactMode": "Alternar modo de chat compacto"
+    },
+    "loadEarlier": "Carregar mensagens anteriores"
   },
   "connection": {
     "shared": {
@@ -517,6 +525,10 @@
       "title": "Ações ({{count}})",
       "show": "Mostrar",
       "hide": "Ocultar"
+    },
+    "compact": {
+      "thinking": "Raciocínio",
+      "tools": "{{count}} ferramentas"
     }
   },
   "demo": {

@@ -533,6 +533,19 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
             </div>
           ) : (
             <>
+              {acpState.error && (
+                <div
+                  className="prompt-card"
+                  style={{ borderColor: "var(--red)", background: "rgba(255, 77, 109, 0.12)" }}
+                >
+                  <div className="prompt-card-title" style={{ color: "var(--red)" }}>
+                    <ShieldAlert size={16} color="var(--red)" />
+                    <span>{t(lang, "acpRunFailedBanner")}</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: "var(--text)" }}>{acpState.error}</div>
+                </div>
+              )}
+
               {acpState.items.map(renderItem)}
 
               {acpState.pendingPermissions.map((perm) => (
