@@ -1,5 +1,12 @@
 import crypto from "node:crypto"
-import type { DesktopConfig, LanguageId, ThemeId } from "../shared/ipc-types.ts"
+import path from "node:path"
+import type {
+  DesktopConfig,
+  LanguageId,
+  NotifyOptions,
+  PickedAttachment,
+  ThemeId,
+} from "../shared/ipc-types.ts"
 
 export const VALID_THEMES: readonly ThemeId[] = ["cyber", "aurora", "nebula", "ember"]
 export const VALID_LANGUAGES: readonly LanguageId[] = ["ru", "en"]
@@ -307,4 +314,152 @@ export function compareSemver(a: string, b: string): number {
     if (da !== db) return da > db ? 1 : -1
   }
   return 0
+}
+
+/** Converts http(s):// base URL to ws(s):// PTY WebSocket URL with optional apiPrefix and directory query. */
+export function buildPtyWebSocketUrl(
+  baseUrl: string,
+  ptyId: string,
+  options?: { directory?: string; apiPrefix?: string },
+): string {
+  const cleanBase = String(baseUrl || "").trim().replace(/\/+$/, "")
+  if (!/^https?:\/\//i.test(cleanBase) && !/^wss?:\/\//i.test(cleanBase)) {
+    throw new Error(`Invalid PTY base URL: ${baseUrl}`)
+  }
+  const cleanId = String(ptyId || "").replace(/[\r\n]/g, "").trim()
+  if (!cleanId) {
+    throw new Error("PTY id is required")
+  }
+
+  let prefix = ""
+  if (options?.apiPrefix && options.apiPrefix.trim()) {
+    const rawPrefix = options.apiPrefix.trim().replace(/\/+$/, "")
+    if (!rawPrefix.startsWith("/") || rawPrefix.startsWith("//") || /[\r\n?#]/.test(rawPrefix)) {
+      throw new Error(`Invalid PTY apiPrefix: ${options.apiPrefix}`)
+    }
+    prefix = rawPrefix
+  }
+
+  const wsBase = cleanBase.replace(/^http/i, "ws")
+  const url = new URL(`${wsBase}${prefix}/pty/${encodeURIComponent(cleanId)}/connect`)
+  const dir = options?.directory?.replace(/[\r\n]/g, "").trim()
+  if (dir) {
+    url.searchParams.set("directory", dir)
+  }
+  return url.toString()
+}
+
+export function buildPtyHeaders(opts: {
+  username?: string
+  password?: string
+  directory?: string
+}): Record<string, string> {
+  const headers: Record<string, string> = {}
+  if (opts.password) {
+    headers["Authorization"] = buildBasicAuthHeader(opts.username || "opencode", opts.password)
+  }
+  const dir = opts.directory?.replace(/[\r\n]/g, "").trim()
+  if (dir) {
+    headers["x-opencode-directory"] = dir
+  }
+  return headers
+}
+
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024 // 10 MiB
+
+const ATTACHMENT_MIME_MAP: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".bmp": "image/bmp",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".pdf": "application/pdf",
+  ".json": "application/json",
+  ".xml": "application/xml",
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+  ".markdown": "text/markdown",
+  ".csv": "text/csv",
+  ".log": "text/plain",
+  ".html": "text/html",
+  ".htm": "text/html",
+  ".css": "text/css",
+  ".scss": "text/plain",
+  ".js": "text/javascript",
+  ".mjs": "text/javascript",
+  ".cjs": "text/javascript",
+  ".jsx": "text/javascript",
+  ".ts": "text/typescript",
+  ".tsx": "text/typescript",
+  ".py": "text/x-python",
+  ".go": "text/plain",
+  ".rs": "text/plain",
+  ".java": "text/plain",
+  ".kt": "text/plain",
+  ".c": "text/plain",
+  ".cpp": "text/plain",
+  ".h": "text/plain",
+  ".hpp": "text/plain",
+  ".cs": "text/plain",
+  ".sh": "text/x-shellscript",
+  ".ps1": "text/plain",
+  ".bat": "text/plain",
+  ".cmd": "text/plain",
+  ".sql": "text/plain",
+  ".yaml": "text/yaml",
+  ".yml": "text/yaml",
+  ".toml": "text/plain",
+  ".ini": "text/plain",
+  ".conf": "text/plain",
+  ".diff": "text/x-diff",
+  ".patch": "text/x-diff",
+}
+
+export function detectAttachmentMime(filePath: string): string {
+  const ext = path.extname(String(filePath || "")).toLowerCase()
+  return ATTACHMENT_MIME_MAP[ext] || "application/octet-stream"
+}
+
+export function buildAttachmentFromBuffer(
+  fileName: string,
+  buffer: Buffer,
+  maxBytes = MAX_ATTACHMENT_BYTES,
+): PickedAttachment {
+  if (buffer.length > maxBytes) {
+    throw new Error(`Attachment "${fileName}" exceeds the ${Math.round(maxBytes / (1024 * 1024))} MiB limit`)
+  }
+  const cleanName = path.basename(String(fileName || "attachment"))
+  const mime = detectAttachmentMime(cleanName)
+  return {
+    name: cleanName,
+    mime,
+    dataUrl: `data:${mime};base64,${buffer.toString("base64")}`,
+    size: buffer.length,
+  }
+}
+
+export function sanitizeNotificationPayload(
+  options: Partial<NotifyOptions> | null | undefined,
+  knownSecrets: readonly string[] = [],
+): NotifyOptions {
+  const rawTitle = sanitizeText(String(options?.title ?? ""), knownSecrets)
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+  const rawBody = sanitizeText(String(options?.body ?? ""), knownSecrets)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .trim()
+  const rawSessionId =
+    typeof options?.sessionId === "string"
+      ? options.sessionId.replace(/[\r\n\u0000-\u001f\u007f]/g, "").trim().slice(0, 200)
+      : undefined
+
+  return {
+    title: (rawTitle || "AgentLink Desktop").slice(0, 120),
+    body: rawBody.slice(0, 400),
+    ...(rawSessionId ? { sessionId: rawSessionId } : {}),
+  }
 }

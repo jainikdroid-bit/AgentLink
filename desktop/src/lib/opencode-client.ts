@@ -13,6 +13,17 @@ export interface SessionInfo {
     updated: number
     archived?: number
   }
+  revert?: {
+    messageID: string
+    partID?: string
+  }
+}
+
+export interface MessageTokens {
+  input: number
+  output: number
+  reasoning?: number
+  cache?: { read: number; write: number }
 }
 
 export interface MessageInfo {
@@ -24,6 +35,7 @@ export interface MessageInfo {
   modelID?: string
   providerID?: string
   cost?: number
+  tokens?: MessageTokens
   error?: { message: string }
 }
 
@@ -58,6 +70,56 @@ export interface ModelItem {
   modelID: string
   name: string
   variants: string[]
+}
+
+export interface ProjectInfo {
+  id: string
+  name: string
+  directory: string
+}
+
+export interface OpenCodeAgent {
+  name: string
+  description?: string
+  mode: "subagent" | "primary" | "all" | string
+  hidden?: boolean
+  color?: string
+}
+
+export interface SlashCommand {
+  name: string
+  description?: string
+  template?: string
+}
+
+export interface SessionDiffFile {
+  file: string
+  before?: string
+  after?: string
+  diff?: string
+  additions: number
+  deletions: number
+}
+
+export interface McpServerRow {
+  name: string
+  status: "connected" | "disabled" | "failed" | "needs_auth" | string
+  error?: string
+}
+
+export interface PtyInfo {
+  id: string
+  title: string
+  command?: string
+  cwd?: string
+  status?: "running" | "exited" | string
+}
+
+export interface PromptAttachment {
+  name: string
+  mime: string
+  dataUrl: string
+  size?: number
 }
 
 export interface PendingPermission {
@@ -188,6 +250,9 @@ function normalizeV2Session(raw: any): SessionInfo {
       updated: Number(raw?.time?.updated ?? 0),
       archived: raw?.time?.archived,
     },
+    revert: raw?.revert?.messageID
+      ? { messageID: String(raw.revert.messageID), partID: raw.revert.partID ? String(raw.revert.partID) : undefined }
+      : undefined,
   }
 }
 
@@ -201,6 +266,19 @@ function normalizeV2Messages(list: any[]): MessageWithParts[] {
     if (m?.type === "user") {
       const parts: MessagePart[] = []
       if (m.text) parts.push({ id: `${m.id}-text`, messageID: m.id, type: "text", text: String(m.text) })
+      for (const f of m.files || []) {
+        const url = f.uri || (f.data && f.mime ? `data:${f.mime};base64,${f.data}` : "")
+        if (url) {
+          parts.push({
+            id: `${m.id}-file-${parts.length}`,
+            messageID: m.id,
+            type: "file",
+            mime: f.mime,
+            url,
+            filename: f.name,
+          })
+        }
+      }
       out.push({
         info: {
           id: m.id,
@@ -244,9 +322,18 @@ function normalizeV2Messages(list: any[]): MessageWithParts[] {
           sessionID: m.sessionID ?? "",
           role: "assistant",
           time: { created: Number(m.time?.created ?? 0), completed: m.time?.completed },
+          agent: m.agent,
           modelID: m.model?.id,
           providerID: m.model?.providerID,
-          cost: m.cost,
+          cost: typeof m.cost === "number" ? m.cost : undefined,
+          tokens: m.tokens
+            ? {
+                input: Number(m.tokens.input ?? 0),
+                output: Number(m.tokens.output ?? 0),
+                reasoning: typeof m.tokens.reasoning === "number" ? m.tokens.reasoning : undefined,
+                cache: m.tokens.cache,
+              }
+            : undefined,
           error: m.error ? { message: String(m.error.message || JSON.stringify(m.error)) } : undefined,
         },
         parts,
@@ -324,6 +411,21 @@ export async function deleteSession(sessionID: string, directory?: string): Prom
   if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
 }
 
+export async function renameSession(sessionID: string, title: string, directory?: string): Promise<SessionInfo | null> {
+  const api = await detectServerApi()
+  const path = api === "v2" ? `/api/session/${sessionID}` : `/session/${sessionID}`
+  const res = await window.agentLink.api<any>({
+    target: "server",
+    path,
+    method: "PATCH",
+    body: { title },
+    directory,
+  })
+  if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+  if (!res.data) return null
+  return api === "v2" ? normalizeV2Session(res.data.data ?? res.data) : (res.data as SessionInfo)
+}
+
 export async function getSessionMessages(sessionID: string, directory?: string): Promise<MessageWithParts[]> {
   const api = await detectServerApi()
   if (api === "v2") {
@@ -352,9 +454,12 @@ export async function sendSessionPrompt(
     directory?: string
     model?: { providerID: string; modelID: string }
     variant?: string
+    agent?: string
+    attachments?: PromptAttachment[]
   } = {},
 ): Promise<void> {
   const api = await detectServerApi()
+  const attachments = opts.attachments || []
   if (api === "v2") {
     if (opts.model) {
       await window.agentLink.api({
@@ -371,15 +476,31 @@ export async function sendSessionPrompt(
         directory: opts.directory,
       })
     }
+    if (opts.agent) {
+      await window.agentLink.api({
+        target: "server",
+        path: `/api/session/${sessionID}/agent`,
+        method: "POST",
+        body: { agent: opts.agent },
+        directory: opts.directory,
+      })
+    }
+    const files = attachments.map((a) => ({ uri: a.dataUrl, name: a.name }))
     const res = await window.agentLink.api({
       target: "server",
       path: `/api/session/${sessionID}/prompt`,
       method: "POST",
-      body: { text, files: [] },
+      body: { text, files },
       directory: opts.directory,
     })
     if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
     return
+  }
+
+  const parts: Array<{ type: "text"; text: string } | { type: "file"; mime: string; url: string; filename?: string }> = []
+  if (text) parts.push({ type: "text", text })
+  for (const att of attachments) {
+    parts.push({ type: "file", mime: att.mime || "application/octet-stream", url: att.dataUrl, filename: att.name })
   }
 
   const res = await window.agentLink.api({
@@ -387,9 +508,10 @@ export async function sendSessionPrompt(
     path: `/session/${sessionID}/prompt_async`,
     method: "POST",
     body: {
-      parts: [{ type: "text", text }],
+      parts,
       ...(opts.model ? { model: opts.model } : {}),
       ...(opts.variant ? { variant: opts.variant } : {}),
+      ...(opts.agent ? { agent: opts.agent } : {}),
     },
     directory: opts.directory,
   })
@@ -406,6 +528,383 @@ export async function abortSession(sessionID: string, directory?: string): Promi
     directory,
   })
   if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+}
+
+export async function listProjects(): Promise<ProjectInfo[]> {
+  const api = await detectServerApi()
+  if (api === "v2") {
+    const res = await window.agentLink.api<Array<{ id: string; canonical?: string; directory?: string }>>({
+      target: "server",
+      path: "/api/project",
+    })
+    if (!res.ok || !Array.isArray(res.data)) return []
+    return res.data
+      .map((p) => {
+        const dir = p.canonical || p.directory || ""
+        const base = dir.split(/[\\/]+/).filter(Boolean).pop() || dir || p.id
+        return { id: p.id, name: base, directory: dir }
+      })
+      .filter((p) => !!p.directory)
+  }
+  const res = await window.agentLink.api<
+    Array<{ id: string; name?: string; worktree?: string; path?: { cwd?: string; root?: string; absolute?: string } }>
+  >({
+    target: "server",
+    path: "/project",
+  })
+  if (!res.ok || !Array.isArray(res.data)) return []
+  return res.data
+    .map((p) => {
+      const dir = p.path?.root || p.path?.cwd || p.path?.absolute || p.worktree || ""
+      const base = p.name || dir.split(/[\\/]+/).filter(Boolean).pop() || p.id
+      return { id: p.id, name: base, directory: dir }
+    })
+    .filter((p) => !!p.directory)
+}
+
+export async function listAgents(directory?: string): Promise<OpenCodeAgent[]> {
+  const api = await detectServerApi()
+  if (api === "v2") {
+    const query = directory ? { "location[directory]": directory } : undefined
+    const res = await window.agentLink.api<{ data?: any[] }>({
+      target: "server",
+      path: "/api/agent",
+      query,
+      directory,
+    })
+    if (!res.ok) return []
+    return (res.data?.data || [])
+      .map((a) => ({
+        name: String(a.name || a.id || ""),
+        description: a.description ? String(a.description) : undefined,
+        mode: String(a.mode || "primary"),
+        hidden: Boolean(a.hidden),
+        color: a.color ? String(a.color) : undefined,
+      }))
+      .filter((a) => a.name && !a.hidden && a.mode !== "subagent")
+  }
+  const res = await window.agentLink.api<any[]>({
+    target: "server",
+    path: "/agent",
+    directory,
+  })
+  if (!res.ok || !Array.isArray(res.data)) return []
+  return res.data
+    .map((a) => ({
+      name: String(a.name || ""),
+      description: a.description ? String(a.description) : undefined,
+      mode: String(a.mode || "primary"),
+      hidden: Boolean(a.hidden),
+      color: a.color ? String(a.color) : undefined,
+    }))
+    .filter((a) => a.name && !a.hidden && a.mode !== "subagent")
+}
+
+export async function listCommands(directory?: string): Promise<SlashCommand[]> {
+  const api = await detectServerApi()
+  if (api === "v2") {
+    const query = directory ? { "location[directory]": directory } : undefined
+    const res = await window.agentLink.api<{ data?: any[] }>({
+      target: "server",
+      path: "/api/command",
+      query,
+      directory,
+    })
+    if (!res.ok) return []
+    return (res.data?.data || [])
+      .map((c) => ({
+        name: String(c.name || ""),
+        description: c.description ? String(c.description) : undefined,
+      }))
+      .filter((c) => !!c.name)
+  }
+  const res = await window.agentLink.api<any[]>({
+    target: "server",
+    path: "/command",
+    directory,
+  })
+  if (!res.ok || !Array.isArray(res.data)) return []
+  return res.data
+    .map((c) => ({
+      name: String(c.name || ""),
+      description: c.description ? String(c.description) : undefined,
+      template: c.template ? String(c.template) : undefined,
+    }))
+    .filter((c) => !!c.name)
+}
+
+export async function sendCommand(
+  sessionID: string,
+  params: {
+    command: string
+    arguments: string
+    agent?: string
+    model?: string
+    variant?: string
+    attachments?: PromptAttachment[]
+  },
+  directory?: string,
+): Promise<void> {
+  const api = await detectServerApi()
+  const attachments = params.attachments || []
+  if (api === "v2") {
+    const res = await window.agentLink.api({
+      target: "server",
+      path: `/api/session/${sessionID}/command`,
+      method: "POST",
+      body: {
+        name: params.command,
+        text: params.arguments,
+        files: attachments.map((a) => ({ uri: a.dataUrl, name: a.name })),
+      },
+      directory,
+    })
+    if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+    return
+  }
+  const res = await window.agentLink.api({
+    target: "server",
+    path: `/session/${sessionID}/command`,
+    method: "POST",
+    body: {
+      command: params.command,
+      arguments: params.arguments,
+      sessionID,
+      ...(params.agent ? { agent: params.agent } : {}),
+      ...(params.model ? { model: params.model } : {}),
+      ...(params.variant ? { variant: params.variant } : {}),
+      ...(attachments.length > 0
+        ? { parts: attachments.map((a) => ({ type: "file", mime: a.mime, url: a.dataUrl, filename: a.name })) }
+        : {}),
+    },
+    directory,
+  })
+  if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+}
+
+export async function getSessionDiff(sessionID: string, directory?: string): Promise<SessionDiffFile[]> {
+  const api = await detectServerApi()
+  const path = api === "v2" ? `/api/session/${sessionID}/diff` : `/session/${sessionID}/diff`
+  const res = await window.agentLink.api<any>({
+    target: "server",
+    path,
+    directory,
+  })
+  if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+  const rawList: any[] = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.data) ? res.data.data : []
+  return rawList.map((item) => {
+    const file = String(item?.file || item?.path || item?.filename || "file")
+    const before = typeof item?.before === "string" ? item.before : undefined
+    const after = typeof item?.after === "string" ? item.after : undefined
+    const diff = typeof item?.diff === "string" ? item.diff : typeof item?.patch === "string" ? item.patch : undefined
+    let additions = typeof item?.additions === "number" ? item.additions : 0
+    let deletions = typeof item?.deletions === "number" ? item.deletions : 0
+    if (additions === 0 && deletions === 0 && diff) {
+      for (const line of diff.split("\n")) {
+        if (line.startsWith("+") && !line.startsWith("+++")) additions++
+        else if (line.startsWith("-") && !line.startsWith("---")) deletions++
+      }
+    }
+    return { file, before, after, diff, additions, deletions }
+  })
+}
+
+export async function revertSession(sessionID: string, messageID: string, directory?: string): Promise<SessionInfo | null> {
+  const api = await detectServerApi()
+  if (api === "v2") {
+    const res = await window.agentLink.api({
+      target: "server",
+      path: `/api/session/${sessionID}/revert/stage`,
+      method: "POST",
+      body: { messageID },
+      directory,
+    })
+    if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+    const getRes = await window.agentLink.api<{ data?: any }>({
+      target: "server",
+      path: `/api/session/${sessionID}`,
+      directory,
+    })
+    return getRes.data?.data ? normalizeV2Session(getRes.data.data) : null
+  }
+  const res = await window.agentLink.api<SessionInfo>({
+    target: "server",
+    path: `/session/${sessionID}/revert`,
+    method: "POST",
+    body: { messageID },
+    directory,
+  })
+  if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+  return res.data
+}
+
+export async function unrevertSession(sessionID: string, directory?: string): Promise<SessionInfo | null> {
+  const api = await detectServerApi()
+  if (api === "v2") {
+    const res = await window.agentLink.api({
+      target: "server",
+      path: `/api/session/${sessionID}/revert`,
+      method: "DELETE",
+      directory,
+    })
+    if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+    const getRes = await window.agentLink.api<{ data?: any }>({
+      target: "server",
+      path: `/api/session/${sessionID}`,
+      directory,
+    })
+    return getRes.data?.data ? normalizeV2Session(getRes.data.data) : null
+  }
+  const res = await window.agentLink.api<SessionInfo>({
+    target: "server",
+    path: `/session/${sessionID}/unrevert`,
+    method: "POST",
+    directory,
+  })
+  if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+  return res.data
+}
+
+export async function summarizeSession(
+  sessionID: string,
+  model?: { providerID: string; modelID: string },
+  directory?: string,
+): Promise<void> {
+  const api = await detectServerApi()
+  if (api === "v2") {
+    const res = await window.agentLink.api({
+      target: "server",
+      path: `/api/session/${sessionID}/compact`,
+      method: "POST",
+      body: model ? { providerID: model.providerID, modelID: model.modelID } : {},
+      directory,
+    })
+    if (res.ok) return
+    // Fallback to slash command /compact if endpoint absent
+    await sendCommand(sessionID, { command: "compact", arguments: "" }, directory)
+    return
+  }
+  const res = await window.agentLink.api({
+    target: "server",
+    path: `/session/${sessionID}/summarize`,
+    method: "POST",
+    body: model ? { providerID: model.providerID, modelID: model.modelID } : {},
+    directory,
+    timeoutMs: 60_000,
+  })
+  if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+}
+
+export async function findFiles(query: string, directory?: string): Promise<string[]> {
+  const api = await detectServerApi()
+  const q = query.trim()
+  if (api === "v1") {
+    const res = await window.agentLink.api<string[]>({
+      target: "server",
+      path: "/find/file",
+      query: { query: q },
+      directory,
+      timeoutMs: 6000,
+    })
+    if (res.ok && Array.isArray(res.data)) {
+      return res.data.slice(0, 40)
+    }
+  }
+  // Fallback: list files from server /file or /api/fs/list
+  const path = api === "v2" ? "/api/fs/list" : "/file"
+  const res = await window.agentLink.api<any>({
+    target: "server",
+    path,
+    query: api === "v2" && directory ? { path: ".", "location[directory]": directory } : { path: "." },
+    directory,
+    timeoutMs: 6000,
+  })
+  if (!res.ok) return []
+  const raw: any[] = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.data) ? res.data.data : []
+  const names = raw.map((e) => String(e?.path || e?.name || "")).filter(Boolean)
+  if (!q) return names.slice(0, 40)
+  const lower = q.toLowerCase()
+  return names.filter((n) => n.toLowerCase().includes(lower)).slice(0, 40)
+}
+
+export async function listMcp(directory?: string): Promise<McpServerRow[]> {
+  const res = await window.agentLink.api<Record<string, { status?: string; error?: string }>>({
+    target: "server",
+    path: "/mcp",
+    directory,
+    timeoutMs: 8000,
+  })
+  if (!res.ok || !res.data || typeof res.data !== "object") return []
+  return Object.entries(res.data)
+    .map(([name, info]) => ({
+      name,
+      status: String(info?.status || "unknown"),
+      error: info?.error ? String(info.error) : undefined,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export async function connectMcp(name: string, directory?: string): Promise<void> {
+  const res = await window.agentLink.api({
+    target: "server",
+    path: `/mcp/${encodeURIComponent(name)}/connect`,
+    method: "POST",
+    directory,
+    timeoutMs: 15_000,
+  })
+  if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+}
+
+export async function disconnectMcp(name: string, directory?: string): Promise<void> {
+  const res = await window.agentLink.api({
+    target: "server",
+    path: `/mcp/${encodeURIComponent(name)}/disconnect`,
+    method: "POST",
+    directory,
+    timeoutMs: 15_000,
+  })
+  if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+}
+
+export async function createPty(
+  options: { title?: string; command?: string; cwd?: string } = {},
+  directory?: string,
+): Promise<PtyInfo> {
+  const res = await window.agentLink.api<PtyInfo>({
+    target: "server",
+    path: "/pty",
+    method: "POST",
+    body: {
+      title: options.title || "Desktop",
+      ...(options.command ? { command: options.command } : {}),
+      ...(options.cwd || directory ? { cwd: options.cwd || directory } : {}),
+    },
+    directory,
+    timeoutMs: 15_000,
+  })
+  if (!res.ok || !res.data?.id) throw new Error(res.error || `HTTP ${res.status}`)
+  return res.data
+}
+
+export async function resizePty(id: string, cols: number, rows: number, directory?: string): Promise<void> {
+  await window.agentLink.api({
+    target: "server",
+    path: `/pty/${encodeURIComponent(id)}`,
+    method: "PUT",
+    body: { size: { rows, cols } },
+    directory,
+    timeoutMs: 5000,
+  })
+}
+
+export async function removePty(id: string, directory?: string): Promise<void> {
+  await window.agentLink.api({
+    target: "server",
+    path: `/pty/${encodeURIComponent(id)}`,
+    method: "DELETE",
+    directory,
+    timeoutMs: 5000,
+  })
 }
 
 export async function listModels(directory?: string): Promise<ModelItem[]> {
@@ -633,13 +1132,11 @@ export function createOpenCodeEventTranslator() {
     } catch {
       return []
     }
-    // v1 envelope: { payload?: { type, properties } } or { type, properties }
     const payload = parsed?.payload || parsed
     if (payload && typeof payload.type === "string" && payload.properties && typeof payload.properties === "object") {
       return [{ type: payload.type, properties: payload.properties }]
     }
 
-    // v2 envelope: { type, data }
     const type = String(parsed?.type || "")
     const d = parsed?.data || {}
     const sid = d.sessionID as string | undefined
@@ -668,8 +1165,27 @@ export function createOpenCodeEventTranslator() {
                     sessionID: sid,
                     role: "assistant",
                     time: { created: d.started || Date.now() },
+                    agent: d.agent,
                     modelID: d.model?.id,
                     providerID: d.model?.providerID,
+                  },
+                },
+              },
+            ]
+          : []
+      case "session.step.ended":
+        return d.assistantMessageID
+          ? [
+              {
+                type: "message.updated",
+                properties: {
+                  info: {
+                    id: d.assistantMessageID,
+                    sessionID: sid || "",
+                    role: "assistant",
+                    time: { created: Date.now(), completed: Date.now() },
+                    cost: typeof d.cost === "number" ? d.cost : undefined,
+                    tokens: d.tokens,
                   },
                 },
               },

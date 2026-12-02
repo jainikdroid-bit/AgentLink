@@ -1,5 +1,6 @@
 import React, { useMemo } from "react"
 import { Marked, type Tokens } from "marked"
+import hljs from "highlight.js"
 
 function escapeHtml(text: string): string {
   return text
@@ -17,6 +18,22 @@ function safeHref(href: string | null | undefined): string {
   return "#"
 }
 
+function highlightCode(source: string, rawLang: string | undefined): { html: string; label: string } {
+  const lang = (rawLang || "").trim().split(/\s+/)[0].toLowerCase()
+  try {
+    if (lang && hljs.getLanguage(lang)) {
+      return { html: hljs.highlight(source, { language: lang, ignoreIllegals: true }).value, label: lang }
+    }
+    if (source.length <= 20_000 && source.trim().length > 0) {
+      const auto = hljs.highlightAuto(source)
+      return { html: auto.value, label: lang || auto.language || "text" }
+    }
+  } catch {
+    // fall back to escaped plain text
+  }
+  return { html: escapeHtml(source), label: lang || "text" }
+}
+
 function renderMarkdownSafe(source: string, copyLabel: string): string {
   const instance = new Marked({
     gfm: true,
@@ -29,17 +46,15 @@ function renderMarkdownSafe(source: string, copyLabel: string): string {
         return escapeHtml(token.text)
       },
       code(token: Tokens.Code) {
-        const lang = (token.lang || "text").trim().split(/\s+/)[0] || "text"
-        const safeLang = escapeHtml(lang)
-        const escapedCode = escapeHtml(token.text)
+        const { html, label } = highlightCode(token.text, token.lang)
         const encoded = encodeURIComponent(token.text)
         return (
           `<div class="md-code-block">` +
           `<div class="md-code-header">` +
-          `<span>${safeLang}</span>` +
+          `<span>${escapeHtml(label)}</span>` +
           `<button type="button" class="md-copy-btn" data-copy-code="${encoded}">${escapeHtml(copyLabel)}</button>` +
           `</div>` +
-          `<pre><code>${escapedCode}</code></pre>` +
+          `<pre><code class="hljs">${html}</code></pre>` +
           `</div>`
         )
       },

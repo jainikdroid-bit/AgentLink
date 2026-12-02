@@ -2,18 +2,24 @@ import assert from "node:assert/strict"
 import crypto from "node:crypto"
 import { describe, it } from "node:test"
 import {
+  buildAttachmentFromBuffer,
   buildBasicAuthHeader,
   buildPairingLink,
   buildProxyHeaders,
+  buildPtyHeaders,
+  buildPtyWebSocketUrl,
   buildTargetUrl,
   compareSemver,
   computeHelloProof,
   deriveLauncherUrl,
+  detectAttachmentMime,
   getTitleBarOverlay,
   isAllowedExternalUrl,
+  MAX_ATTACHMENT_BYTES,
   normalizeProxyPath,
   redactConfigForRenderer,
   sanitizeLogs,
+  sanitizeNotificationPayload,
   sanitizeText,
 } from "./security.ts"
 
@@ -172,5 +178,72 @@ describe("security: URL, headers, pairing link, and hello proof", () => {
     assert.equal(compareSemver("v0.28.0", "0.27.3"), 1)
     assert.equal(compareSemver("0.27.3", "0.27.3"), 0)
     assert.equal(compareSemver("0.27.2", "0.27.3"), -1)
+  })
+})
+
+describe("security: PTY WebSocket URL & headers, attachments, and notifications", () => {
+  it("converts http/https to ws/wss, encodes ptyId and directory, and supports apiPrefix", () => {
+    assert.equal(
+      buildPtyWebSocketUrl("http://127.0.0.1:4096/", "pty_abc/1", { directory: "C:\\II\\repo" }),
+      "ws://127.0.0.1:4096/pty/pty_abc%2F1/connect?directory=C%3A%5CII%5Crepo",
+    )
+    assert.equal(
+      buildPtyWebSocketUrl("https://my-host.ts.net:4096", "pty_42", { apiPrefix: "/api", directory: "/work" }),
+      "wss://my-host.ts.net:4096/api/pty/pty_42/connect?directory=%2Fwork",
+    )
+    assert.equal(
+      buildPtyWebSocketUrl("http://127.0.0.1:4096", "pty_plain"),
+      "ws://127.0.0.1:4096/pty/pty_plain/connect",
+    )
+    assert.throws(() => buildPtyWebSocketUrl("ftp://bad:4096", "pty_1"))
+    assert.throws(() => buildPtyWebSocketUrl("http://127.0.0.1:4096", ""))
+    assert.throws(() => buildPtyWebSocketUrl("http://127.0.0.1:4096", "pty_1", { apiPrefix: "//evil.com" }))
+
+    const headers = buildPtyHeaders({
+      username: "opencode",
+      password: "pty-secret-password",
+      directory: "C:\\II\\proj",
+    })
+    assert.equal(headers["Authorization"], buildBasicAuthHeader("opencode", "pty-secret-password"))
+    assert.equal(headers["x-opencode-directory"], "C:\\II\\proj")
+    assert.equal(headers["Content-Type"], undefined)
+  })
+
+  it("enforces the 10 MiB attachment limit and encodes MIME data URLs", () => {
+    assert.equal(MAX_ATTACHMENT_BYTES, 10 * 1024 * 1024)
+    assert.equal(detectAttachmentMime("C:\\dir\\screen.PNG"), "image/png")
+    assert.equal(detectAttachmentMime("app.tsx"), "text/typescript")
+    assert.equal(detectAttachmentMime("unknown.bin"), "application/octet-stream")
+
+    const buf = Buffer.from("hello world", "utf8")
+    const att = buildAttachmentFromBuffer("C:\\tmp\\notes.md", buf)
+    assert.equal(att.name, "notes.md")
+    assert.equal(att.mime, "text/markdown")
+    assert.equal(att.size, buf.length)
+    assert.equal(att.dataUrl, `data:text/markdown;base64,${buf.toString("base64")}`)
+
+    const oversized = Buffer.alloc(1024)
+    assert.throws(() => buildAttachmentFromBuffer("big.png", oversized, 512), /limit/i)
+  })
+
+  it("sanitizes notification title/body against secrets and control chars", () => {
+    const secret = "NotifySecret_ABC999"
+    const payload = sanitizeNotificationPayload(
+      {
+        title: `Done\nfor ${secret}\tnow`,
+        body: `Authorization: Bearer superToken1234567890 password=${secret}`,
+        sessionId: "sess_123\r\n",
+      },
+      [secret],
+    )
+    assert.ok(!payload.title.includes(secret))
+    assert.ok(!payload.title.includes("\n"))
+    assert.ok(!payload.body.includes(secret))
+    assert.ok(!payload.body.includes("superToken1234567890"))
+    assert.equal(payload.sessionId, "sess_123")
+
+    const fallback = sanitizeNotificationPayload({ title: "   ", body: "ok" })
+    assert.equal(fallback.title, "AgentLink Desktop")
+    assert.equal(fallback.body, "ok")
   })
 })

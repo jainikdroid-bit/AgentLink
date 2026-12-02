@@ -17,6 +17,7 @@ let tray: Tray | null = null
 let isQuitting = false
 let configStore: DesktopConfigStore | null = null
 let cleanupAllSse: (() => void) | null = null
+let cleanupAllPty: (() => void) | null = null
 
 function resolveBuildAsset(filename: string): string {
   const candidates = [
@@ -185,6 +186,7 @@ if (gotLock) {
   app.on("before-quit", () => {
     isQuitting = true
     cleanupAllSse?.()
+    cleanupAllPty?.()
     tray?.destroy()
     tray = null
   })
@@ -207,12 +209,15 @@ if (gotLock) {
     const handlers = registerIpcHandlers({
       configStore,
       getMainWindow: () => mainWindow,
+      showMainWindow,
+      resolveIconPath: () => resolveBuildAsset("icon.ico"),
       hooks: {
         onThemeChanged: (theme) => applyTitleBarTheme(mainWindow, theme),
         onAutostartChanged: (enabled) => applyAutostart(enabled),
       },
     })
     cleanupAllSse = handlers.cleanupAllSse
+    cleanupAllPty = handlers.cleanupAllPty
 
     createTray()
     createMainWindow()

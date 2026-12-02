@@ -181,6 +181,34 @@ export interface ReleaseCheckResult {
   error?: string
 }
 
+export interface PtyConnectOptions {
+  ptyId: string
+  directory?: string
+  /** Optional API route prefix (e.g. "/api" if server mounts PTY under /api/pty). */
+  apiPrefix?: string
+}
+
+export interface PtyStatusEvent {
+  ptyId: string
+  status: "connecting" | "open" | "closed" | "error"
+  code?: number
+  reason?: string
+  error?: string
+}
+
+export interface NotifyOptions {
+  title: string
+  body: string
+  sessionId?: string
+}
+
+export interface PickedAttachment {
+  name: string
+  mime: string
+  dataUrl: string
+  size: number
+}
+
 export interface AgentLinkBridge {
   /** Proxy an authenticated HTTP request to OpenCode (:4096) or Launcher (:4095). */
   api<T = unknown>(options: ApiRequestOptions): Promise<ApiResponse<T>>
@@ -193,6 +221,28 @@ export interface AgentLinkBridge {
     options: SseSubscribeOptions,
     listener: (message: SseEventMessage) => void,
   ): () => void
+
+  /**
+   * Open an authenticated WebSocket stream to an OpenCode PTY in Main process.
+   * Returns an unsubscribe function that closes the WebSocket cleanly.
+   */
+  ptyConnect(
+    options: PtyConnectOptions,
+    onData: (data: string) => void,
+    onStatus?: (status: PtyStatusEvent) => void,
+  ): () => void
+
+  /** Send user input/escape sequences to an open PTY WebSocket by ptyId. */
+  ptySend(ptyId: string, data: string): Promise<void>
+
+  /** Show a native OS notification; clicking focuses the window and emits onFocusSession. */
+  notify(options: NotifyOptions): Promise<void>
+
+  /** Subscribe to session focus requests triggered by clicking a native notification. */
+  onFocusSession(listener: (sessionId: string) => void): () => void
+
+  /** Open native file picker for chat attachments (images/text/code, max 10 MiB per file). */
+  pickAttachments(): Promise<PickedAttachment[]>
 
   /** Read desktop configuration (never contains plaintext passwords). */
   getConfig(): Promise<DesktopConfig>

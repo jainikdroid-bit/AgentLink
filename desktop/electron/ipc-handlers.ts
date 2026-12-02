@@ -6,16 +6,23 @@ import {
   clipboard,
   dialog,
   ipcMain,
+  nativeImage,
+  Notification,
   safeStorage,
   shell,
   type WebContents,
 } from "electron"
+import WebSocket, { type RawData } from "ws"
 import type {
   ApiRequestOptions,
   ApiResponse,
   ApiTarget,
   DesktopConfig,
   LocalServerAction,
+  NotifyOptions,
+  PickedAttachment,
+  PtyConnectOptions,
+  PtyStatusEvent,
   ReleaseCheckResult,
   SaveConfigPatch,
   SseEventMessage,
@@ -32,15 +39,20 @@ import {
   startLocalLauncher,
 } from "./local-control.ts"
 import {
+  buildAttachmentFromBuffer,
   buildProxyHeaders,
+  buildPtyHeaders,
+  buildPtyWebSocketUrl,
   buildTargetUrl,
   compareSemver,
   DEFAULT_STORED_CONFIG,
   deriveLauncherUrl,
   isAllowedExternalUrl,
+  MAX_ATTACHMENT_BYTES,
   redactConfigForRenderer,
   resolveLanguageId,
   resolveThemeId,
+  sanitizeNotificationPayload,
   sanitizeText,
   type StoredDesktopConfig,
 } from "./security.ts"
@@ -245,12 +257,18 @@ function parseSseFrames(
 export function registerIpcHandlers(deps: {
   configStore: DesktopConfigStore
   getMainWindow: () => BrowserWindow | null
+  showMainWindow?: () => void
+  resolveIconPath?: () => string
   hooks: ConfigStoreHooks
-}): { cleanupAllSse: () => void } {
-  const { configStore, getMainWindow, hooks } = deps
+}): { cleanupAllSse: () => void; cleanupAllPty: () => void } {
+  const { configStore, getMainWindow, showMainWindow, resolveIconPath, hooks } = deps
 
   // Map<webContentsId, Map<subscriptionId, AbortController>>
   const sseStreams = new Map<number, Map<string, AbortController>>()
+  // Map<webContentsId, Map<ptyId, { connectionId: string; ws: WebSocket }>>
+  const ptySockets = new Map<number, Map<string, { connectionId: string; ws: WebSocket }>>()
+  // Keep references to active notifications until closed so GC doesn't drop click listeners on Windows.
+  const activeNotifications = new Set<Notification>()
 
   const stopStream = (webContentsId: number, subscriptionId: string) => {
     const bucket = sseStreams.get(webContentsId)
@@ -261,25 +279,90 @@ export function registerIpcHandlers(deps: {
     }
   }
 
+  const stopPty = (webContentsId: number, ptyId: string, expectedConnectionId?: string) => {
+    const bucket = ptySockets.get(webContentsId)
+    const entry = bucket?.get(ptyId)
+    if (!entry) return
+    if (expectedConnectionId && entry.connectionId !== expectedConnectionId) return
+    bucket?.delete(ptyId)
+    try {
+      if (entry.ws.readyState === WebSocket.OPEN || entry.ws.readyState === WebSocket.CONNECTING) {
+        entry.ws.close(1000, "client disconnect")
+      }
+    } catch {
+      try {
+        entry.ws.terminate()
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   const cleanupForWebContents = (webContentsId: number) => {
     const bucket = sseStreams.get(webContentsId)
-    if (!bucket) return
-    for (const ctrl of bucket.values()) {
-      ctrl.abort()
+    if (bucket) {
+      for (const ctrl of bucket.values()) {
+        ctrl.abort()
+      }
+      bucket.clear()
+      sseStreams.delete(webContentsId)
     }
-    bucket.clear()
-    sseStreams.delete(webContentsId)
+    const ptyBucket = ptySockets.get(webContentsId)
+    if (ptyBucket) {
+      for (const ptyId of [...ptyBucket.keys()]) {
+        stopPty(webContentsId, ptyId)
+      }
+      ptyBucket.clear()
+      ptySockets.delete(webContentsId)
+    }
   }
 
   const cleanupAllSse = () => {
     for (const id of [...sseStreams.keys()]) {
-      cleanupForWebContents(id)
+      const bucket = sseStreams.get(id)
+      if (!bucket) continue
+      for (const ctrl of bucket.values()) ctrl.abort()
+      bucket.clear()
+      sseStreams.delete(id)
+    }
+  }
+
+  const cleanupAllPty = () => {
+    for (const id of [...ptySockets.keys()]) {
+      const bucket = ptySockets.get(id)
+      if (!bucket) continue
+      for (const ptyId of [...bucket.keys()]) stopPty(id, ptyId)
+      bucket.clear()
+      ptySockets.delete(id)
     }
   }
 
   const sendSseMessage = (sender: WebContents, msg: SseEventMessage) => {
     if (!sender.isDestroyed()) {
       sender.send("agentlink:sse:message", msg)
+    }
+  }
+
+  const sendPtyData = (sender: WebContents, payload: { connectionId: string; ptyId: string; data: string }) => {
+    if (!sender.isDestroyed()) {
+      sender.send("agentlink:pty:data", payload)
+    }
+  }
+
+  const sendPtyStatus = (sender: WebContents, payload: PtyStatusEvent & { connectionId: string }) => {
+    if (!sender.isDestroyed()) {
+      sender.send("agentlink:pty:status", payload)
+    }
+  }
+
+  const ensureWebContentsHooks = (sender: WebContents) => {
+    const senderId = sender.id
+    const alreadyHooked = sseStreams.has(senderId) || ptySockets.has(senderId)
+    if (!sseStreams.has(senderId)) sseStreams.set(senderId, new Map())
+    if (!ptySockets.has(senderId)) ptySockets.set(senderId, new Map())
+    if (!alreadyHooked) {
+      sender.once("destroyed", () => cleanupForWebContents(senderId))
+      sender.on("did-start-navigation", () => cleanupForWebContents(senderId))
     }
   }
 
@@ -397,13 +480,8 @@ export function registerIpcHandlers(deps: {
         return
       }
 
-      let bucket = sseStreams.get(senderId)
-      if (!bucket) {
-        bucket = new Map()
-        sseStreams.set(senderId, bucket)
-        sender.once("destroyed", () => cleanupForWebContents(senderId))
-        sender.on("did-start-navigation", () => cleanupForWebContents(senderId))
-      }
+      ensureWebContentsHooks(sender)
+      const bucket = sseStreams.get(senderId)!
 
       stopStream(senderId, subscriptionId)
       const controller = new AbortController()
@@ -498,6 +576,202 @@ export function registerIpcHandlers(deps: {
 
   ipcMain.on("agentlink:sse:unsubscribe", (event, subscriptionId: string) => {
     stopStream(event.sender.id, subscriptionId)
+  })
+
+  // ----- Authenticated PTY WebSocket proxy -----
+  ipcMain.on(
+    "agentlink:pty:connect",
+    (event, connectionId: string, options: PtyConnectOptions) => {
+      const sender = event.sender
+      const senderId = sender.id
+      const ptyId = typeof options?.ptyId === "string" ? options.ptyId.trim() : ""
+      if (!connectionId || !ptyId) {
+        sendPtyStatus(sender, {
+          connectionId: String(connectionId || ""),
+          ptyId,
+          status: "error",
+          error: "Invalid PTY connect options",
+        })
+        return
+      }
+
+      ensureWebContentsHooks(sender)
+      stopPty(senderId, ptyId)
+
+      let secret = ""
+      try {
+        const conn = resolveConnection(configStore, "server")
+        secret = conn.password
+        const wsUrl = buildPtyWebSocketUrl(conn.baseUrl, ptyId, {
+          directory: options.directory,
+          apiPrefix: options.apiPrefix,
+        })
+        const headers = buildPtyHeaders({
+          username: conn.username,
+          password: conn.password,
+          directory: options.directory,
+        })
+
+        sendPtyStatus(sender, { connectionId, ptyId, status: "connecting" })
+
+        const ws = new WebSocket(wsUrl, {
+          headers,
+          handshakeTimeout: 15_000,
+        })
+        const bucket = ptySockets.get(senderId)!
+        bucket.set(ptyId, { connectionId, ws })
+
+        ws.on("open", () => {
+          sendPtyStatus(sender, { connectionId, ptyId, status: "open" })
+        })
+
+        ws.on("message", (raw: RawData) => {
+          let text = ""
+          if (typeof raw === "string") {
+            text = raw
+          } else if (Buffer.isBuffer(raw)) {
+            text = raw.toString("utf8")
+          } else if (Array.isArray(raw)) {
+            text = Buffer.concat(raw).toString("utf8")
+          } else {
+            text = Buffer.from(raw).toString("utf8")
+          }
+          sendPtyData(sender, { connectionId, ptyId, data: text })
+        })
+
+        ws.on("error", (err) => {
+          const message = err instanceof Error ? err.message : String(err)
+          sendPtyStatus(sender, {
+            connectionId,
+            ptyId,
+            status: "error",
+            error: sanitizeText(message, secret ? [secret] : []),
+          })
+        })
+
+        ws.on("close", (code, reasonBuf) => {
+          const current = ptySockets.get(senderId)?.get(ptyId)
+          if (current?.connectionId === connectionId) {
+            ptySockets.get(senderId)?.delete(ptyId)
+          }
+          const reason = reasonBuf ? reasonBuf.toString("utf8") : ""
+          sendPtyStatus(sender, {
+            connectionId,
+            ptyId,
+            status: "closed",
+            code,
+            ...(reason ? { reason: sanitizeText(reason, secret ? [secret] : []) } : {}),
+          })
+        })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        sendPtyStatus(sender, {
+          connectionId,
+          ptyId,
+          status: "error",
+          error: sanitizeText(message, secret ? [secret] : []),
+        })
+      }
+    },
+  )
+
+  ipcMain.on("agentlink:pty:disconnect", (event, connectionId: string, ptyId: string) => {
+    if (!ptyId) return
+    stopPty(event.sender.id, ptyId, connectionId)
+  })
+
+  ipcMain.handle("agentlink:pty:send", (event, ptyId: string, data: string): void => {
+    const cleanId = typeof ptyId === "string" ? ptyId.trim() : ""
+    if (!cleanId || typeof data !== "string") return
+    const entry = ptySockets.get(event.sender.id)?.get(cleanId)
+    if (!entry || entry.ws.readyState !== WebSocket.OPEN) return
+    try {
+      entry.ws.send(data)
+    } catch {
+      // Ignore writes raced with close
+    }
+  })
+
+  // ----- Native OS notifications -----
+  ipcMain.handle("agentlink:notify", (_event, options: NotifyOptions): void => {
+    if (!Notification.isSupported()) return
+    const knownSecrets: string[] = []
+    try {
+      const cfg = configStore.getStored()
+      if (cfg.mode === "remote") {
+        const rp = configStore.getRemotePassword()
+        if (rp) knownSecrets.push(rp)
+      } else {
+        const lp = readLocalPassword(getLocalEndpoints(cfg.localConnectDir).connectDir)
+        if (lp) knownSecrets.push(lp)
+      }
+    } catch {
+      // ignore secret collection failure
+    }
+
+    const clean = sanitizeNotificationPayload(options, knownSecrets)
+    const iconPath = resolveIconPath?.()
+    const icon = iconPath && fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : undefined
+
+    const notification = new Notification({
+      title: clean.title,
+      body: clean.body,
+      ...(icon && !icon.isEmpty() ? { icon } : {}),
+    })
+    activeNotifications.add(notification)
+
+    const release = () => activeNotifications.delete(notification)
+    notification.once("close", release)
+    notification.once("failed", release)
+    notification.once("click", () => {
+      release()
+      showMainWindow?.()
+      if (clean.sessionId) {
+        const win = getMainWindow()
+        if (win && !win.isDestroyed()) {
+          win.webContents.send("agentlink:focus-session", clean.sessionId)
+        }
+      }
+    })
+    notification.show()
+  })
+
+  // ----- Chat attachments file picker (10 MiB max per file) -----
+  ipcMain.handle("agentlink:dialog:pick-attachments", async (): Promise<PickedAttachment[]> => {
+    const win = getMainWindow()
+    const opts: Electron.OpenDialogOptions = {
+      properties: ["openFile", "multiSelections"],
+      filters: [
+        {
+          name: "Images, Code & Text",
+          extensions: [
+            "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg",
+            "txt", "md", "json", "yaml", "yml", "xml", "csv", "log", "pdf",
+            "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "go", "rs", "java",
+            "kt", "c", "cpp", "h", "hpp", "cs", "sh", "ps1", "bat", "sql",
+            "html", "css", "scss", "toml", "ini", "diff", "patch",
+          ],
+        },
+        { name: "Images", extensions: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"] },
+        { name: "All Files", extensions: ["*"] },
+      ],
+    }
+
+    const result = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    if (result.canceled || result.filePaths.length === 0) return []
+
+    const attachments: PickedAttachment[] = []
+    for (const filePath of result.filePaths) {
+      try {
+        const stat = fs.statSync(filePath)
+        if (!stat.isFile() || stat.size > MAX_ATTACHMENT_BYTES) continue
+        const buf = fs.readFileSync(filePath)
+        attachments.push(buildAttachmentFromBuffer(filePath, buf, MAX_ATTACHMENT_BYTES))
+      } catch {
+        // Skip unreadable or oversized files safely
+      }
+    }
+    return attachments
   })
 
   // ----- Local PC server & launcher controls -----
@@ -604,5 +878,5 @@ export function registerIpcHandlers(deps: {
     }
   })
 
-  return { cleanupAllSse }
+  return { cleanupAllSse, cleanupAllPty }
 }

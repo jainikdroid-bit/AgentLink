@@ -8,7 +8,11 @@ import type {
   LocalLogsResult,
   LocalProbeResult,
   LocalServerAction,
+  NotifyOptions,
   PairingPayload,
+  PickedAttachment,
+  PtyConnectOptions,
+  PtyStatusEvent,
   ReleaseCheckResult,
   SaveConfigPatch,
   SseEventMessage,
@@ -17,7 +21,14 @@ import type {
 } from "../shared/ipc-types.ts"
 
 const sseListeners = new Map<string, (message: SseEventMessage) => void>()
+const ptyListeners = new Map<
+  string,
+  { onData: (data: string) => void; onStatus?: (status: PtyStatusEvent) => void }
+>()
+const focusSessionListeners = new Set<(sessionId: string) => void>()
+
 let sseCounter = 0
+let ptyCounter = 0
 
 ipcRenderer.on("agentlink:sse:message", (_event, message: SseEventMessage) => {
   if (!message || !message.subscriptionId) return
@@ -28,6 +39,49 @@ ipcRenderer.on("agentlink:sse:message", (_event, message: SseEventMessage) => {
   } finally {
     if (message.type === "close") {
       sseListeners.delete(message.subscriptionId)
+    }
+  }
+})
+
+ipcRenderer.on(
+  "agentlink:pty:data",
+  (_event, payload: { connectionId: string; ptyId: string; data: string }) => {
+    if (!payload?.connectionId) return
+    const entry = ptyListeners.get(payload.connectionId)
+    if (!entry) return
+    entry.onData(payload.data)
+  },
+)
+
+ipcRenderer.on(
+  "agentlink:pty:status",
+  (_event, payload: PtyStatusEvent & { connectionId: string }) => {
+    if (!payload?.connectionId) return
+    const entry = ptyListeners.get(payload.connectionId)
+    if (!entry) return
+    try {
+      entry.onStatus?.({
+        ptyId: payload.ptyId,
+        status: payload.status,
+        ...(payload.code !== undefined ? { code: payload.code } : {}),
+        ...(payload.reason !== undefined ? { reason: payload.reason } : {}),
+        ...(payload.error !== undefined ? { error: payload.error } : {}),
+      })
+    } finally {
+      if (payload.status === "closed") {
+        ptyListeners.delete(payload.connectionId)
+      }
+    }
+  },
+)
+
+ipcRenderer.on("agentlink:focus-session", (_event, sessionId: string) => {
+  if (typeof sessionId !== "string" || !sessionId) return
+  for (const listener of focusSessionListeners) {
+    try {
+      listener(sessionId)
+    } catch {
+      // Isolate listener errors
     }
   }
 })
@@ -52,6 +106,43 @@ const apiBridge: AgentLinkBridge = {
       sseListeners.delete(subscriptionId)
       ipcRenderer.send("agentlink:sse:unsubscribe", subscriptionId)
     }
+  },
+
+  ptyConnect(
+    options: PtyConnectOptions,
+    onData: (data: string) => void,
+    onStatus?: (status: PtyStatusEvent) => void,
+  ): () => void {
+    const connectionId = `pty-${++ptyCounter}-${Date.now()}`
+    ptyListeners.set(connectionId, { onData, onStatus })
+    ipcRenderer.send("agentlink:pty:connect", connectionId, options)
+
+    let unsubscribed = false
+    return () => {
+      if (unsubscribed) return
+      unsubscribed = true
+      ptyListeners.delete(connectionId)
+      ipcRenderer.send("agentlink:pty:disconnect", connectionId, options?.ptyId || "")
+    }
+  },
+
+  ptySend(ptyId: string, data: string): Promise<void> {
+    return ipcRenderer.invoke("agentlink:pty:send", ptyId, data)
+  },
+
+  notify(options: NotifyOptions): Promise<void> {
+    return ipcRenderer.invoke("agentlink:notify", options)
+  },
+
+  onFocusSession(listener: (sessionId: string) => void): () => void {
+    focusSessionListeners.add(listener)
+    return () => {
+      focusSessionListeners.delete(listener)
+    }
+  },
+
+  pickAttachments(): Promise<PickedAttachment[]> {
+    return ipcRenderer.invoke("agentlink:dialog:pick-attachments")
   },
 
   getConfig(): Promise<DesktopConfig> {

@@ -1,22 +1,35 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import {
   Bot,
+  Command,
   FolderGit2,
   FolderOpen,
   MessageSquare,
+  PanelLeft,
   Server,
   Settings,
   Terminal,
+  X,
 } from "lucide-react"
 import type { DesktopConfig, LocalProbeResult, SaveConfigPatch } from "../shared/ipc-types"
-import { applyTheme, resolveTheme } from "./themes"
+import { applyTheme, resolveTheme, type ThemeId } from "./themes"
 import { t, type Lang } from "./i18n"
 import { ToastStack, type ToastItem } from "./components/Toast"
+import { TerminalDrawer } from "./components/TerminalDrawer"
+import { CommandPalette } from "./components/CommandPalette"
+import { McpPanel } from "./components/McpPanel"
 import { ChatsView } from "./views/ChatsView"
 import { AcpView } from "./views/AcpView"
 import { WorkspaceView } from "./views/WorkspaceView"
 import { ServerView } from "./views/ServerView"
 import { SettingsView } from "./views/SettingsView"
+import {
+  listProjects,
+  type OpenCodeAgent,
+  type ProjectInfo,
+  type SessionInfo,
+  type SlashCommand,
+} from "./lib/opencode-client"
 
 type NavSection = "chats" | "acp" | "workspace" | "server" | "settings"
 
@@ -46,6 +59,23 @@ export const App: React.FC = () => {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const toastIdRef = useRef(1)
 
+  // Stage 2 global UI states
+  const [sidebarVisible, setSidebarVisible] = useState(true)
+  const [terminalOpen, setTerminalOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [mcpModalOpen, setMcpModalOpen] = useState(false)
+
+  // Cross-view sync for CommandPalette & notifications
+  const [sessions, setSessions] = useState<SessionInfo[]>([])
+  const [projects, setProjects] = useState<ProjectInfo[]>([])
+  const [agents, setAgents] = useState<OpenCodeAgent[]>([])
+  const [commands, setCommands] = useState<SlashCommand[]>([])
+  const [focusSessionReq, setFocusSessionReq] = useState<{ sessionId: string; seq: number } | null>(null)
+  const [newChatTick, setNewChatTick] = useState(0)
+  const [agentSelectReq, setAgentSelectReq] = useState<{ agent: string; seq: number } | null>(null)
+  const [commandRunReq, setCommandRunReq] = useState<{ command: string; seq: number } | null>(null)
+  const seqRef = useRef(1)
+
   const lang: Lang = config.language === "en" ? "en" : "ru"
 
   const notify = useCallback((text: string, tone: "info" | "success" | "error" = "info") => {
@@ -67,15 +97,12 @@ export const App: React.FC = () => {
     }
   }, [])
 
-  const saveConfig = useCallback(
-    async (patch: SaveConfigPatch) => {
-      const updated = await window.agentLink.saveConfig(patch)
-      setConfig(updated)
-      applyTheme(resolveTheme(updated.theme))
-      document.documentElement.lang = updated.language
-    },
-    [],
-  )
+  const saveConfig = useCallback(async (patch: SaveConfigPatch) => {
+    const updated = await window.agentLink.saveConfig(patch)
+    setConfig(updated)
+    applyTheme(resolveTheme(updated.theme))
+    document.documentElement.lang = updated.language
+  }, [])
 
   const refreshProbe = useCallback(async () => {
     if (config.mode === "local") {
@@ -110,6 +137,50 @@ export const App: React.FC = () => {
     return () => clearInterval(timer)
   }, [refreshProbe])
 
+  const serverOnline = config.mode === "local" ? Boolean(probe?.serverHealthy) : remoteServerOnline
+  const launcherOnline = config.mode === "local" ? Boolean(probe?.launcherHealthy) : remoteLauncherOnline
+
+  useEffect(() => {
+    if (!serverOnline) return
+    void listProjects()
+      .then(setProjects)
+      .catch(() => {})
+  }, [serverOnline])
+
+  // Native notification click -> jump directly to session
+  useEffect(() => {
+    const unsub = window.agentLink.onFocusSession((sessionId) => {
+      if (!sessionId) return
+      setNav("chats")
+      setFocusSessionReq({ sessionId, seq: seqRef.current++ })
+    })
+    return unsub
+  }, [])
+
+  // Global keyboard shortcuts: Ctrl+K, Ctrl+`, Ctrl+N, Ctrl+B
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      const key = e.key.toLowerCase()
+      if (key === "k") {
+        e.preventDefault()
+        setPaletteOpen((v) => !v)
+      } else if (e.code === "Backquote" || key === "`") {
+        e.preventDefault()
+        setTerminalOpen((v) => !v)
+      } else if (key === "n") {
+        e.preventDefault()
+        setNav("chats")
+        setNewChatTick((n) => n + 1)
+      } else if (key === "b") {
+        e.preventDefault()
+        setSidebarVisible((v) => !v)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+
   const handleSelectWorkspace = useCallback(
     async (dir: string) => {
       const clean = dir.trim()
@@ -126,9 +197,6 @@ export const App: React.FC = () => {
       await handleSelectWorkspace(picked)
     }
   }, [config.workspaceDir, handleSelectWorkspace])
-
-  const serverOnline = config.mode === "local" ? Boolean(probe?.serverHealthy) : remoteServerOnline
-  const launcherOnline = config.mode === "local" ? Boolean(probe?.launcherHealthy) : remoteLauncherOnline
 
   const navItems: Array<{ id: NavSection; label: string; icon: React.ReactNode }> = [
     { id: "chats", label: t(lang, "navChats"), icon: <MessageSquare size={17} /> },
@@ -148,6 +216,15 @@ export const App: React.FC = () => {
           </div>
           <span className="brand-title">{t(lang, "appTitle")}</span>
           <span className="brand-badge">v{config.appVersion}</span>
+          <button
+            type="button"
+            className="btn btn-icon btn-ghost"
+            style={{ width: 26, height: 26, WebkitAppRegion: "no-drag" } as React.CSSProperties}
+            onClick={() => setSidebarVisible((v) => !v)}
+            title={t(lang, "toggleSidebar")}
+          >
+            <PanelLeft size={14} />
+          </button>
         </div>
 
         <div className="titlebar-center">
@@ -159,6 +236,28 @@ export const App: React.FC = () => {
           >
             <FolderOpen size={14} color="var(--cyan)" />
             <span className="dir-pill-path">{config.workspaceDir || t(lang, "noWorkingDir")}</span>
+          </button>
+
+          <button
+            type="button"
+            className="status-chip"
+            onClick={() => setPaletteOpen(true)}
+            title="Ctrl+K"
+          >
+            <Command size={12} color="var(--cyan)" />
+            <span>{t(lang, "commandPaletteBtn")}</span>
+            <kbd className="kbd">Ctrl+K</kbd>
+          </button>
+
+          <button
+            type="button"
+            className="status-chip"
+            style={terminalOpen ? { borderColor: "var(--cyan)", color: "var(--cyan)" } : undefined}
+            onClick={() => setTerminalOpen((v) => !v)}
+            title="Ctrl+`"
+          >
+            <Terminal size={12} />
+            <span>{t(lang, "terminalBtn")}</span>
           </button>
         </div>
 
@@ -196,46 +295,116 @@ export const App: React.FC = () => {
           </div>
         </nav>
 
-        <main className="main-content">
-          {nav === "chats" && (
-            <ChatsView
-              lang={lang}
-              workspaceDir={config.workspaceDir}
-              serverOnline={serverOnline}
-              onNotify={notify}
-            />
-          )}
-          {nav === "acp" && (
-            <AcpView
-              lang={lang}
-              workspaceDir={config.workspaceDir}
-              launcherOnline={launcherOnline}
-              onNotify={notify}
-            />
-          )}
-          {nav === "workspace" && (
-            <WorkspaceView
-              lang={lang}
-              workspaceDir={config.workspaceDir}
-              recentWorkspaces={config.recentWorkspaces}
-              onSelectWorkspace={(dir) => void handleSelectWorkspace(dir)}
-              onPickWorkspace={() => void handlePickWorkspace()}
-              onNotify={notify}
-            />
-          )}
-          {nav === "server" && (
-            <ServerView
-              lang={lang}
-              probe={probe}
-              onRefreshProbe={refreshProbe}
-              onNotify={notify}
-            />
-          )}
-          {nav === "settings" && (
-            <SettingsView config={config} onSaveConfig={saveConfig} onNotify={notify} />
-          )}
-        </main>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
+          <main className="main-content">
+            {nav === "chats" && (
+              <ChatsView
+                lang={lang}
+                workspaceDir={config.workspaceDir}
+                serverOnline={serverOnline}
+                sidebarVisible={sidebarVisible}
+                focusSessionRequest={focusSessionReq}
+                newChatTrigger={newChatTick}
+                agentSelectRequest={agentSelectReq}
+                commandRunRequest={commandRunReq}
+                onSessionsSync={setSessions}
+                onAgentsSync={setAgents}
+                onCommandsSync={setCommands}
+                onNotify={notify}
+              />
+            )}
+            {nav === "acp" && (
+              <AcpView
+                lang={lang}
+                workspaceDir={config.workspaceDir}
+                launcherOnline={launcherOnline}
+                onNotify={notify}
+              />
+            )}
+            {nav === "workspace" && (
+              <WorkspaceView
+                lang={lang}
+                workspaceDir={config.workspaceDir}
+                recentWorkspaces={config.recentWorkspaces}
+                sidebarVisible={sidebarVisible}
+                onSelectWorkspace={(dir) => void handleSelectWorkspace(dir)}
+                onPickWorkspace={() => void handlePickWorkspace()}
+                onNotify={notify}
+              />
+            )}
+            {nav === "server" && (
+              <ServerView
+                lang={lang}
+                workspaceDir={config.workspaceDir}
+                probe={probe}
+                onRefreshProbe={refreshProbe}
+                onNotify={notify}
+              />
+            )}
+            {nav === "settings" && (
+              <SettingsView config={config} onSaveConfig={saveConfig} onNotify={notify} />
+            )}
+          </main>
+
+          {/* Built-in Resizable xterm.js Terminal Drawer */}
+          <TerminalDrawer
+            open={terminalOpen}
+            lang={lang}
+            theme={resolveTheme(config.theme)}
+            directory={config.workspaceDir}
+            serverOnline={serverOnline}
+            onClose={() => setTerminalOpen(false)}
+            onNotify={notify}
+          />
+        </div>
       </div>
+
+      {/* Ctrl+K Command Palette */}
+      <CommandPalette
+        open={paletteOpen}
+        lang={lang}
+        sessions={sessions}
+        projects={projects}
+        commands={commands}
+        agents={agents}
+        onClose={() => setPaletteOpen(false)}
+        onNewChat={() => {
+          setNav("chats")
+          setNewChatTick((n) => n + 1)
+        }}
+        onSelectSession={(sid) => {
+          setNav("chats")
+          setFocusSessionReq({ sessionId: sid, seq: seqRef.current++ })
+        }}
+        onSelectProject={(dir) => void handleSelectWorkspace(dir)}
+        onRunSlashCommand={(cmd) => {
+          setNav("chats")
+          setCommandRunReq({ command: cmd, seq: seqRef.current++ })
+        }}
+        onSelectAgent={(ag) => {
+          setNav("chats")
+          setAgentSelectReq({ agent: ag, seq: seqRef.current++ })
+        }}
+        onSelectNav={setNav}
+        onSelectTheme={(tid: ThemeId) => void saveConfig({ theme: tid })}
+        onToggleTerminal={() => setTerminalOpen((v) => !v)}
+        onToggleSidebar={() => setSidebarVisible((v) => !v)}
+        onOpenMcpModal={() => setMcpModalOpen(true)}
+      />
+
+      {/* MCP Servers Modal (invoked from Command Palette) */}
+      {mcpModalOpen && (
+        <div className="modal-backdrop" onClick={() => setMcpModalOpen(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+              <button type="button" className="btn btn-icon btn-ghost" onClick={() => setMcpModalOpen(false)}>
+                <X size={15} />
+              </button>
+            </div>
+            <McpPanel lang={lang} directory={config.workspaceDir || undefined} onNotify={notify} />
+          </div>
+        </div>
+      )}
 
       <ToastStack toasts={toasts} />
     </div>

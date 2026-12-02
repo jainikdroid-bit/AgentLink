@@ -23,9 +23,11 @@ import {
   type HostHardware,
   type LocalLlmStatus,
 } from "../lib/opencode-client"
+import { McpPanel } from "../components/McpPanel"
 
 interface ServerViewProps {
   lang: Lang
+  workspaceDir: string
   probe: LocalProbeResult | null
   onRefreshProbe: () => Promise<void>
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
@@ -55,7 +57,7 @@ function barTone(pct: number): string {
   return ""
 }
 
-export const ServerView: React.FC<ServerViewProps> = ({ lang, probe, onRefreshProbe, onNotify }) => {
+export const ServerView: React.FC<ServerViewProps> = ({ lang, workspaceDir, probe, onRefreshProbe, onNotify }) => {
   const [actionBusy, setActionBusy] = useState<string | null>(null)
   const [hardware, setHardware] = useState<HostHardware | null>(null)
   const [llm, setLlm] = useState<LocalLlmStatus>({ available: false })
@@ -457,6 +459,9 @@ export const ServerView: React.FC<ServerViewProps> = ({ lang, probe, onRefreshPr
           )}
         </div>
       </div>
+
+      {/* MCP Connectors Manager */}
+      <McpPanel lang={lang} directory={workspaceDir || undefined} onNotify={onNotify} />
 
       {/* Local LLM Manager */}
       <div className="card">

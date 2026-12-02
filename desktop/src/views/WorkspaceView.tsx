@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   FileCode2,
   Folder,
   FolderOpen,
@@ -13,6 +14,7 @@ import {
   RefreshCw,
   Save,
   Search,
+  X,
 } from "lucide-react"
 import { t, type Lang } from "../i18n"
 import { DiffViewer } from "../components/DiffViewer"
@@ -35,9 +37,17 @@ interface WorkspaceViewProps {
   lang: Lang
   workspaceDir: string
   recentWorkspaces: string[]
+  sidebarVisible: boolean
   onSelectWorkspace: (dir: string) => void
   onPickWorkspace: () => void
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
+}
+
+interface OpenFileTab {
+  path: string
+  text: string
+  savedText: string
+  revision: string
 }
 
 const FileTreeItem: React.FC<{
@@ -95,6 +105,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   lang,
   workspaceDir,
   recentWorkspaces,
+  sidebarVisible,
   onSelectWorkspace,
   onPickWorkspace,
   onNotify,
@@ -111,21 +122,33 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   const [committing, setCommitting] = useState(false)
   const [newBranch, setNewBranch] = useState("")
 
-  // Files & Editor
+  // Files & Multi-tab Editor
   const [files, setFiles] = useState<string[]>([])
   const [fileFilter, setFileFilter] = useState("")
   const [expandedDirs, setExpandedDirs] = useState<Set<string>>(() => new Set())
-  const [editorFile, setEditorFile] = useState<string | null>(null)
-  const [editorText, setEditorText] = useState("")
-  const [editorSavedText, setEditorSavedText] = useState("")
-  const [editorRevision, setEditorRevision] = useState("")
+  const [openTabs, setOpenTabs] = useState<OpenFileTab[]>([])
+  const [activeEditorPath, setActiveEditorPath] = useState<string | null>(null)
   const [savingFile, setSavingFile] = useState(false)
+
+  // In-file Find (Ctrl+F)
+  const [findOpen, setFindOpen] = useState(false)
+  const [findQuery, setFindQuery] = useState("")
+  const [findMatchIdx, setFindMatchIdx] = useState(0)
 
   // Commit log
   const [logText, setLogText] = useState("")
 
   // Right panel mode
   const [rightMode, setRightMode] = useState<"diff" | "editor">("diff")
+
+  const editorRef = useRef<HTMLTextAreaElement | null>(null)
+  const gutterRef = useRef<HTMLDivElement | null>(null)
+  const findInputRef = useRef<HTMLInputElement | null>(null)
+
+  const activeTab = useMemo(
+    () => openTabs.find((item) => item.path === activeEditorPath) ?? null,
+    [openTabs, activeEditorPath],
+  )
 
   const repoOptions = useMemo(() => {
     const set = new Set<string>()
@@ -177,6 +200,46 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   }, [files, fileFilter])
 
   const fileTree = useMemo(() => buildFileTree(filteredFiles), [filteredFiles])
+
+  // Line numbers for active tab
+  const lineCount = useMemo(() => {
+    if (!activeTab) return 1
+    return Math.max(1, activeTab.text.split("\n").length)
+  }, [activeTab?.text])
+
+  // Matches in active tab for Ctrl+F
+  const findMatches = useMemo(() => {
+    if (!activeTab || !findQuery) return []
+    const text = activeTab.text.toLowerCase()
+    const q = findQuery.toLowerCase()
+    const indices: number[] = []
+    let pos = 0
+    while (pos <= text.length - q.length) {
+      const at = text.indexOf(q, pos)
+      if (at < 0) break
+      indices.push(at)
+      pos = at + Math.max(1, q.length)
+      if (indices.length >= 1000) break
+    }
+    return indices
+  }, [activeTab?.text, findQuery])
+
+  const jumpToMatch = useCallback(
+    (index: number) => {
+      if (findMatches.length === 0 || !editorRef.current || !findQuery) return
+      const wrapped = ((index % findMatches.length) + findMatches.length) % findMatches.length
+      setFindMatchIdx(wrapped)
+      const start = findMatches[wrapped]
+      const end = start + findQuery.length
+      const ta = editorRef.current
+      ta.focus()
+      ta.setSelectionRange(start, end)
+      const lineNum = ta.value.slice(0, start).split("\n").length - 1
+      ta.scrollTop = Math.max(0, lineNum * 19.4 - 80)
+      if (gutterRef.current) gutterRef.current.scrollTop = ta.scrollTop
+    },
+    [findMatches, findQuery],
+  )
 
   const openDiff = async (file: string, staged: boolean) => {
     if (!inventory) return
@@ -244,25 +307,53 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
 
   const openFileInEditor = async (relPath: string) => {
     if (!inventory) return
+    const existing = openTabs.find((item) => item.path === relPath)
+    if (existing) {
+      setActiveEditorPath(relPath)
+      setRightMode("editor")
+      return
+    }
     try {
       const res = await readGitFile(inventory.root, relPath)
-      setEditorFile(relPath)
-      setEditorText(res.text)
-      setEditorSavedText(res.text)
-      setEditorRevision(res.revision)
+      setOpenTabs((prev) => [
+        ...prev,
+        { path: relPath, text: res.text, savedText: res.text, revision: res.revision },
+      ])
+      setActiveEditorPath(relPath)
       setRightMode("editor")
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
     }
   }
 
+  const closeEditorTab = (relPath: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setOpenTabs((prev) => {
+      const next = prev.filter((item) => item.path !== relPath)
+      if (activeEditorPath === relPath) {
+        setActiveEditorPath(next[next.length - 1]?.path ?? null)
+      }
+      return next
+    })
+  }
+
+  const updateActiveTabText = (nextText: string) => {
+    if (!activeEditorPath) return
+    setOpenTabs((prev) =>
+      prev.map((item) => (item.path === activeEditorPath ? { ...item, text: nextText } : item)),
+    )
+  }
+
   const saveEditorFile = async () => {
-    if (!inventory || !editorFile || !editorRevision || savingFile) return
+    if (!inventory || !activeTab || !activeTab.revision || savingFile) return
     setSavingFile(true)
     try {
-      const res = await writeGitFile(inventory.root, editorFile, editorText, editorRevision)
-      setEditorRevision(res.revision)
-      setEditorSavedText(editorText)
+      const res = await writeGitFile(inventory.root, activeTab.path, activeTab.text, activeTab.revision)
+      setOpenTabs((prev) =>
+        prev.map((item) =>
+          item.path === activeTab.path ? { ...item, savedText: activeTab.text, revision: res.revision } : item,
+        ),
+      )
       onNotify(t(lang, "fileSaved"), "success")
       void loadWorkspace()
     } catch (err) {
@@ -281,255 +372,256 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
     })
   }
 
-  const isDirty = editorFile !== null && editorText !== editorSavedText
+  const isDirty = !!activeTab && activeTab.text !== activeTab.savedText
 
   return (
     <div className="split-view">
       {/* Left Workspace / Git Panel */}
-      <aside className="middle-pane" style={{ width: 320, maxWidth: 360 }}>
-        <div className="middle-header">
-          <div className="middle-header-row">
-            <span className="pane-title">{t(lang, "workspaceTitle")}</span>
-            <div style={{ display: "flex", gap: 4 }}>
-              <button type="button" className="btn btn-sm" onClick={onPickWorkspace}>
-                <FolderOpen size={13} />
-                {t(lang, "addRepo")}
-              </button>
-              <button type="button" className="btn btn-icon btn-ghost" onClick={() => void loadWorkspace()} title={t(lang, "refresh")}>
-                <RefreshCw size={14} className={loading ? "spin" : ""} />
-              </button>
+      {sidebarVisible && (
+        <aside className="middle-pane" style={{ width: 320, maxWidth: 360 }}>
+          <div className="middle-header">
+            <div className="middle-header-row">
+              <span className="pane-title">{t(lang, "workspaceTitle")}</span>
+              <div style={{ display: "flex", gap: 4 }}>
+                <button type="button" className="btn btn-sm" onClick={onPickWorkspace}>
+                  <FolderOpen size={13} />
+                  {t(lang, "addRepo")}
+                </button>
+                <button type="button" className="btn btn-icon btn-ghost" onClick={() => void loadWorkspace()} title={t(lang, "refresh")}>
+                  <RefreshCw size={14} className={loading ? "spin" : ""} />
+                </button>
+              </div>
             </div>
-          </div>
 
-          {repoOptions.length > 0 && (
-            <select
-              className="select"
-              style={{ width: "100%" }}
-              value={workspaceDir}
-              onChange={(e) => onSelectWorkspace(e.target.value)}
-            >
-              {repoOptions.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {inventory && (
-            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <GitBranch size={14} color="var(--cyan)" />
+            {repoOptions.length > 0 && (
               <select
                 className="select"
-                style={{ flex: 1, minWidth: 0 }}
-                value={currentBranch}
-                onChange={(e) => void handleSwitchBranch(e.target.value)}
+                style={{ width: "100%" }}
+                value={workspaceDir}
+                onChange={(e) => onSelectWorkspace(e.target.value)}
               >
-                {inventory.branches.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
+                {repoOptions.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
                   </option>
                 ))}
               </select>
-            </div>
-          )}
+            )}
 
-          <div className="tabs">
-            <button type="button" className={`tab-btn ${tab === "changes" ? "active" : ""}`} onClick={() => setTab("changes")}>
-              {t(lang, "tabChanges")} ({changes.length})
-            </button>
-            <button type="button" className={`tab-btn ${tab === "files" ? "active" : ""}`} onClick={() => setTab("files")}>
-              {t(lang, "tabFiles")}
-            </button>
-            <button type="button" className={`tab-btn ${tab === "history" ? "active" : ""}`} onClick={() => setTab("history")}>
-              {t(lang, "tabHistory")}
-            </button>
-          </div>
-        </div>
+            {inventory && (
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <GitBranch size={14} color="var(--cyan)" />
+                <select
+                  className="select"
+                  style={{ flex: 1, minWidth: 0 }}
+                  value={currentBranch}
+                  onChange={(e) => void handleSwitchBranch(e.target.value)}
+                >
+                  {inventory.branches.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-        <div className="middle-list">
-          {!workspaceDir || invError ? (
-            <div className="empty-state" style={{ padding: 18 }}>
-              <GitBranch size={28} opacity={0.4} />
-              <div style={{ fontSize: 12 }}>{invError || t(lang, "gitNotEnabled")}</div>
-              <button type="button" className="btn btn-primary btn-sm" onClick={onPickWorkspace}>
-                <FolderOpen size={13} />
-                {t(lang, "addRepo")}
+            <div className="tabs">
+              <button type="button" className={`tab-btn ${tab === "changes" ? "active" : ""}`} onClick={() => setTab("changes")}>
+                {t(lang, "tabChanges")} ({changes.length})
+              </button>
+              <button type="button" className={`tab-btn ${tab === "files" ? "active" : ""}`} onClick={() => setTab("files")}>
+                {t(lang, "tabFiles")}
+              </button>
+              <button type="button" className={`tab-btn ${tab === "history" ? "active" : ""}`} onClick={() => setTab("history")}>
+                {t(lang, "tabHistory")}
               </button>
             </div>
-          ) : tab === "changes" ? (
-            <>
-              {/* Commit Box */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
-                <textarea
-                  className="textarea"
-                  rows={2}
-                  placeholder={t(lang, "commitPlaceholder")}
-                  value={commitMessage}
-                  onChange={(e) => setCommitMessage(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={!commitMessage.trim() || stagedChanges.length === 0 || committing}
-                  onClick={() => void handleCommit()}
-                >
-                  <GitCommit size={13} />
-                  {t(lang, "commitButton")} ({stagedChanges.length})
+          </div>
+
+          <div className="middle-list">
+            {!workspaceDir || invError ? (
+              <div className="empty-state" style={{ padding: 18 }}>
+                <GitBranch size={28} opacity={0.4} />
+                <div style={{ fontSize: 12 }}>{invError || t(lang, "gitNotEnabled")}</div>
+                <button type="button" className="btn btn-primary btn-sm" onClick={onPickWorkspace}>
+                  <FolderOpen size={13} />
+                  {t(lang, "addRepo")}
                 </button>
               </div>
-
-              {changes.length === 0 ? (
-                <div className="empty-state" style={{ padding: 18 }}>
-                  <Check size={24} color="var(--green)" />
-                  <span>{t(lang, "noChanges")}</span>
+            ) : tab === "changes" ? (
+              <>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+                  <textarea
+                    className="textarea"
+                    rows={2}
+                    placeholder={t(lang, "commitPlaceholder")}
+                    value={commitMessage}
+                    onChange={(e) => setCommitMessage(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={!commitMessage.trim() || stagedChanges.length === 0 || committing}
+                    onClick={() => void handleCommit()}
+                  >
+                    <GitCommit size={13} />
+                    {t(lang, "commitButton")} ({stagedChanges.length})
+                  </button>
                 </div>
-              ) : (
-                <>
-                  {stagedChanges.length > 0 && (
-                    <>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--green)", padding: "4px 6px" }}>
-                        {t(lang, "stagedChanges")} ({stagedChanges.length})
-                      </div>
-                      {stagedChanges.map((c) => (
-                        <div
-                          key={`s-${c.path}`}
-                          role="button"
-                          tabIndex={0}
-                          className={`list-card ${selectedDiffTarget?.file === c.path && selectedDiffTarget.staged ? "active" : ""}`}
-                          onClick={() => void openDiff(c.path, true)}
-                          onKeyDown={(e) => e.key === "Enter" && void openDiff(c.path, true)}
-                        >
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                            <span className="list-card-path" style={{ color: "var(--text)" }}>
-                              [{c.indexStatus}] {c.path}
-                            </span>
-                            <button
-                              type="button"
-                              className="btn btn-icon btn-ghost"
-                              style={{ width: 22, height: 22 }}
-                              title={t(lang, "unstage")}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                void handleStageToggle(c, "unstage")
-                              }}
-                            >
-                              <Minus size={12} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </>
-                  )}
 
-                  {unstagedChanges.length > 0 && (
-                    <>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--amber)", padding: "8px 6px 4px" }}>
-                        {t(lang, "unstagedChanges")} ({unstagedChanges.length})
-                      </div>
-                      {unstagedChanges.map((c) => (
-                        <div
-                          key={`u-${c.path}`}
-                          role="button"
-                          tabIndex={0}
-                          className={`list-card ${selectedDiffTarget?.file === c.path && !selectedDiffTarget.staged ? "active" : ""}`}
-                          onClick={() => void openDiff(c.path, false)}
-                          onKeyDown={(e) => e.key === "Enter" && void openDiff(c.path, false)}
-                        >
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                            <span className="list-card-path" style={{ color: "var(--text)" }}>
-                              [{c.status === "??" ? "?" : c.worktreeStatus}] {c.path}
-                            </span>
-                            <div style={{ display: "flex", gap: 2 }}>
+                {changes.length === 0 ? (
+                  <div className="empty-state" style={{ padding: 18 }}>
+                    <Check size={24} color="var(--green)" />
+                    <span>{t(lang, "noChanges")}</span>
+                  </div>
+                ) : (
+                  <>
+                    {stagedChanges.length > 0 && (
+                      <>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--green)", padding: "4px 6px" }}>
+                          {t(lang, "stagedChanges")} ({stagedChanges.length})
+                        </div>
+                        {stagedChanges.map((c) => (
+                          <div
+                            key={`s-${c.path}`}
+                            role="button"
+                            tabIndex={0}
+                            className={`list-card ${selectedDiffTarget?.file === c.path && selectedDiffTarget.staged ? "active" : ""}`}
+                            onClick={() => void openDiff(c.path, true)}
+                            onKeyDown={(e) => e.key === "Enter" && void openDiff(c.path, true)}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                              <span className="list-card-path" style={{ color: "var(--text)" }}>
+                                [{c.indexStatus}] {c.path}
+                              </span>
                               <button
                                 type="button"
                                 className="btn btn-icon btn-ghost"
                                 style={{ width: 22, height: 22 }}
-                                title={t(lang, "editorTitle")}
+                                title={t(lang, "unstage")}
                                 onClick={(e) => {
                                   e.stopPropagation()
-                                  void openFileInEditor(c.path)
+                                  void handleStageToggle(c, "unstage")
                                 }}
                               >
-                                <FileCode2 size={12} />
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-icon btn-ghost"
-                                style={{ width: 22, height: 22 }}
-                                title={t(lang, "stage")}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  void handleStageToggle(c, "stage")
-                                }}
-                              >
-                                <Plus size={12} />
+                                <Minus size={12} />
                               </button>
                             </div>
                           </div>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                </>
-              )}
-            </>
-          ) : tab === "files" ? (
-            <>
-              <div className="search-wrap" style={{ marginBottom: 6 }}>
-                <Search size={13} className="search-icon" />
-                <input
-                  className="input"
-                  placeholder={t(lang, "searchFiles")}
-                  value={fileFilter}
-                  onChange={(e) => setFileFilter(e.target.value)}
-                />
-              </div>
-              {fileTree.length === 0 ? (
-                <div className="empty-state" style={{ padding: 18 }}>
-                  <span>{t(lang, "noFiles")}</span>
-                </div>
-              ) : (
-                fileTree.map((node) => (
-                  <FileTreeItem
-                    key={node.path}
-                    node={node}
-                    depth={0}
-                    selectedFile={editorFile}
-                    expanded={expandedDirs}
-                    onToggleDir={toggleDir}
-                    onSelectFile={(p) => void openFileInEditor(p)}
-                  />
-                ))
-              )}
-            </>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", gap: 6 }}>
-                <input
-                  className="input"
-                  placeholder={t(lang, "newBranchPlaceholder")}
-                  value={newBranch}
-                  onChange={(e) => setNewBranch(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={!newBranch.trim()}
-                  onClick={() => void handleCreateBranch()}
-                >
-                  <Plus size={13} />
-                </button>
-              </div>
-              <pre className="mono-pre" style={{ color: "var(--muted)", padding: 6 }}>
-                {logText || "—"}
-              </pre>
-            </div>
-          )}
-        </div>
-      </aside>
+                        ))}
+                      </>
+                    )}
 
-      {/* Right Pane: Diff Viewer or Code Editor */}
+                    {unstagedChanges.length > 0 && (
+                      <>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--amber)", padding: "8px 6px 4px" }}>
+                          {t(lang, "unstagedChanges")} ({unstagedChanges.length})
+                        </div>
+                        {unstagedChanges.map((c) => (
+                          <div
+                            key={`u-${c.path}`}
+                            role="button"
+                            tabIndex={0}
+                            className={`list-card ${selectedDiffTarget?.file === c.path && !selectedDiffTarget.staged ? "active" : ""}`}
+                            onClick={() => void openDiff(c.path, false)}
+                            onKeyDown={(e) => e.key === "Enter" && void openDiff(c.path, false)}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                              <span className="list-card-path" style={{ color: "var(--text)" }}>
+                                [{c.status === "??" ? "?" : c.worktreeStatus}] {c.path}
+                              </span>
+                              <div style={{ display: "flex", gap: 2 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-icon btn-ghost"
+                                  style={{ width: 22, height: 22 }}
+                                  title={t(lang, "editorTitle")}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    void openFileInEditor(c.path)
+                                  }}
+                                >
+                                  <FileCode2 size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-icon btn-ghost"
+                                  style={{ width: 22, height: 22 }}
+                                  title={t(lang, "stage")}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    void handleStageToggle(c, "stage")
+                                  }}
+                                >
+                                  <Plus size={12} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            ) : tab === "files" ? (
+              <>
+                <div className="search-wrap" style={{ marginBottom: 6 }}>
+                  <Search size={13} className="search-icon" />
+                  <input
+                    className="input"
+                    placeholder={t(lang, "searchFiles")}
+                    value={fileFilter}
+                    onChange={(e) => setFileFilter(e.target.value)}
+                  />
+                </div>
+                {fileTree.length === 0 ? (
+                  <div className="empty-state" style={{ padding: 18 }}>
+                    <span>{t(lang, "noFiles")}</span>
+                  </div>
+                ) : (
+                  fileTree.map((node) => (
+                    <FileTreeItem
+                      key={node.path}
+                      node={node}
+                      depth={0}
+                      selectedFile={activeEditorPath}
+                      expanded={expandedDirs}
+                      onToggleDir={toggleDir}
+                      onSelectFile={(p) => void openFileInEditor(p)}
+                    />
+                  ))
+                )}
+              </>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input
+                    className="input"
+                    placeholder={t(lang, "newBranchPlaceholder")}
+                    value={newBranch}
+                    onChange={(e) => setNewBranch(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={!newBranch.trim()}
+                    onClick={() => void handleCreateBranch()}
+                  >
+                    <Plus size={13} />
+                  </button>
+                </div>
+                <pre className="mono-pre" style={{ color: "var(--muted)", padding: 6 }}>
+                  {logText || "—"}
+                </pre>
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Right Pane: Diff Viewer or Multi-tab Code Editor */}
       <section className="work-pane">
         <header className="work-header">
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
@@ -546,7 +638,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                 className={`tab-btn ${rightMode === "editor" ? "active" : ""}`}
                 onClick={() => setRightMode("editor")}
               >
-                {t(lang, "editorTitle")}
+                {t(lang, "editorTitle")} {openTabs.length > 0 ? `(${openTabs.length})` : ""}
               </button>
             </div>
             <span
@@ -559,23 +651,66 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                 whiteSpace: "nowrap",
               }}
             >
-              {rightMode === "diff" ? selectedDiffTarget?.file || "" : editorFile || ""}
+              {rightMode === "diff" ? selectedDiffTarget?.file || "" : activeTab?.path || ""}
             </span>
             {rightMode === "editor" && isDirty && <span className="badge badge-amber">{t(lang, "unsavedChanges")}</span>}
           </div>
 
-          {rightMode === "editor" && editorFile && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={!isDirty || savingFile}
-              onClick={() => void saveEditorFile()}
-            >
-              <Save size={13} />
-              {t(lang, "save")}
-            </button>
+          {rightMode === "editor" && activeTab && (
+            <div style={{ display: "flex", gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setFindOpen(true)
+                  setTimeout(() => findInputRef.current?.focus(), 20)
+                }}
+                title="Ctrl+F"
+              >
+                <Search size={13} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={!isDirty || savingFile}
+                onClick={() => void saveEditorFile()}
+              >
+                <Save size={13} />
+                {t(lang, "save")}
+              </button>
+            </div>
           )}
         </header>
+
+        {/* Multi-tab bar for open files */}
+        {rightMode === "editor" && openTabs.length > 0 && (
+          <div className="editor-tabs-bar">
+            {openTabs.map((item) => {
+              const tabDirty = item.text !== item.savedText
+              const name = item.path.split("/").pop() || item.path
+              return (
+                <button
+                  key={item.path}
+                  type="button"
+                  className={`editor-tab ${item.path === activeEditorPath ? "active" : ""}`}
+                  onClick={() => setActiveEditorPath(item.path)}
+                  title={item.path}
+                >
+                  {tabDirty && <span className="editor-dirty-dot" />}
+                  <span>{name}</span>
+                  <span
+                    role="button"
+                    tabIndex={-1}
+                    onClick={(e) => closeEditorTab(item.path, e)}
+                    style={{ display: "inline-flex", opacity: 0.7 }}
+                  >
+                    <X size={12} />
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: 14, minHeight: 0 }}>
           {rightMode === "diff" ? (
@@ -587,20 +722,91 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                 <span>{t(lang, "selectFileForDiff")}</span>
               </div>
             )
-          ) : editorFile ? (
+          ) : activeTab ? (
             <div className="code-editor-wrap">
-              <textarea
-                className="code-editor-area"
-                spellCheck={false}
-                value={editorText}
-                onChange={(e) => setEditorText(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-                    e.preventDefault()
-                    void saveEditorFile()
-                  }
-                }}
-              />
+              {findOpen && (
+                <div className="editor-find-bar">
+                  <Search size={13} color="var(--cyan)" />
+                  <input
+                    ref={findInputRef}
+                    className="input"
+                    style={{ maxWidth: 260, padding: "4px 8px" }}
+                    placeholder={t(lang, "findInFilePlaceholder")}
+                    value={findQuery}
+                    onChange={(e) => {
+                      setFindQuery(e.target.value)
+                      setFindMatchIdx(0)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault()
+                        jumpToMatch(e.shiftKey ? findMatchIdx - 1 : findMatchIdx + 1)
+                      } else if (e.key === "Escape") {
+                        setFindOpen(false)
+                      }
+                    }}
+                  />
+                  <span style={{ fontSize: 11.5, color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
+                    {findMatches.length > 0
+                      ? t(lang, "matchesCount", { current: (findMatchIdx % findMatches.length) + 1, total: findMatches.length })
+                      : "0 / 0"}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-icon btn-ghost"
+                    style={{ width: 24, height: 24 }}
+                    onClick={() => jumpToMatch(findMatchIdx - 1)}
+                  >
+                    <ChevronUp size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-icon btn-ghost"
+                    style={{ width: 24, height: 24 }}
+                    onClick={() => jumpToMatch(findMatchIdx + 1)}
+                  >
+                    <ChevronDown size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-icon btn-ghost"
+                    style={{ width: 24, height: 24, marginLeft: "auto" }}
+                    onClick={() => setFindOpen(false)}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+
+              <div className="editor-lined-body">
+                <div ref={gutterRef} className="editor-line-gutter" aria-hidden="true">
+                  {Array.from({ length: lineCount }, (_, i) => (
+                    <div key={i}>{i + 1}</div>
+                  ))}
+                </div>
+                <textarea
+                  ref={editorRef}
+                  className="code-editor-area"
+                  spellCheck={false}
+                  value={activeTab.text}
+                  onChange={(e) => updateActiveTabText(e.target.value)}
+                  onScroll={(e) => {
+                    if (gutterRef.current) {
+                      gutterRef.current.scrollTop = e.currentTarget.scrollTop
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+                      e.preventDefault()
+                      void saveEditorFile()
+                    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+                      e.preventDefault()
+                      setFindOpen(true)
+                      setTimeout(() => findInputRef.current?.focus(), 20)
+                    }
+                  }}
+                />
+              </div>
             </div>
           ) : (
             <div className="empty-state">
