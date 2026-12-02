@@ -233,3 +233,69 @@ test('host CPU uses deltas and leaves unsupported sensors unknown',async()=>{
  assert.equal(value.storage.availableBytes,163840)
  assert.equal(value.temperatureC,null)
 })
+
+// ----- request bodies: UTF-8 across chunks, 413 over the limit, JSON null -----
+async function withRawServer(deps, fn) {
+  const launcher = createLauncher(deps)
+  const server = http.createServer((req, res) => { launcher.handle(req, res) })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const port = server.address().port
+  /** Sends `pieces` (Buffers) as separate writes, 20 ms apart, and resolves with the status and parsed JSON. */
+  const post = (route, pieces) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: route, method: 'POST', headers: { Authorization: basic('opencode', PASSWORD) } }, (res) => {
+      let text = ''
+      res.on('data', (c) => { text += c })
+      res.on('end', () => resolve({ status: res.statusCode, json: text ? JSON.parse(text) : null }))
+    })
+    req.on('error', reject)
+    let i = 0
+    const next = () => { if (i < pieces.length - 1) { req.write(pieces[i++]); setTimeout(next, 20) } else req.end(pieces[i]) }
+    next()
+  })
+  try { await fn(post) } finally { server.close() }
+}
+
+test('a multi-byte character split across two request chunks arrives intact', async () => {
+  const seen = []
+  const { deps } = fakeDeps({ llm: { llmAction: async (action, model) => { seen.push([action, model]); return { ok: true } } } })
+  await withRawServer(deps, async (post) => {
+    const model = 'модель-qwen-🙂'
+    const body = Buffer.from(JSON.stringify({ model }), 'utf8')
+    // cut inside the first Cyrillic letter and inside the 4-byte emoji
+    const first = body.indexOf(Buffer.from('м', 'utf8')) + 1
+    const emoji = body.indexOf(Buffer.from('🙂', 'utf8')) + 2
+    const result = await post('/llm/load', [body.subarray(0, first), body.subarray(first, emoji), body.subarray(emoji)])
+    assert.equal(result.status, 200)
+    assert.deepEqual(seen, [['load', model]])
+  })
+})
+
+test('a request body over the limit gets 413 and is not acted on', async () => {
+  let calls = 0
+  const { deps } = fakeDeps({ llm: { llmAction: async () => { calls++; return { ok: true } } } })
+  await withRawServer(deps, async (post) => {
+    const big = Buffer.from(JSON.stringify({ model: 'x'.repeat(20_000) }))
+    const result = await post('/llm/load', [big.subarray(0, 5000), big.subarray(5000)])
+    assert.equal(result.status, 413)
+    assert.equal(result.json.ok, false)
+    assert.equal(calls, 0)
+    const pair = await post('/pair', [Buffer.from(JSON.stringify({ code: '1'.repeat(5000) }))])
+    assert.equal(pair.status, 413, 'the unauthenticated pairing route has the same limit')
+  })
+})
+
+test('a JSON null, a non-object or an empty body is treated as an empty object', async () => {
+  const seen = []
+  const { deps } = fakeDeps({ llm: {
+    llmAction: async (action, model) => { seen.push(['action', action, model]); return { ok: false, error: 'unknown model' } },
+    benchmark: async (engine, model) => { seen.push(['benchmark', engine, model]); return { ok: false, error: 'invalid model' } },
+  } })
+  await withRawServer(deps, async (post) => {
+    for (const text of ['null', '[1,2]', '"text"', '', '{broken']) {
+      assert.equal((await post('/llm/benchmark', [Buffer.from(text)])).status, 400, `benchmark with ${JSON.stringify(text)}`)
+      assert.equal((await post('/llm/unload', [Buffer.from(text)])).status, 400)
+    }
+    assert.ok(seen.filter((s) => s[0] === 'benchmark').every((s) => s[1] === undefined && s[2] === undefined))
+    assert.ok(seen.filter((s) => s[0] === 'action').every((s) => s[2] === ''))
+  })
+})

@@ -10,12 +10,22 @@ const run=promisify(execFile)
 const allowedRoots=()=>String(process.env.AGENTLINK_GIT_ROOTS||'').split(path.delimiter).filter(p=>path.isAbsolute(p))
 function inside(root,child){const rel=path.relative(root,child);return rel===''||(!path.isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+path.sep))}
 function problem(status,message){return Object.assign(new Error(message),{status})}
+function mapGitError(error){
+ if(!error||error.status)return error
+ if(error.code==='ERR_CHILD_PROCESS_STDIO_MAXBUFFER')return problem(413,'Git output exceeded the 2 MiB limit')
+ if(error.code==='ETIMEDOUT'||error.killed===true)return problem(504,'Git command timed out')
+ return error
+}
 async function git(cwd,args){
  const env={...process.env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0',GIT_CONFIG_NOSYSTEM:'1'}
  // Do not let inherited Git variables redirect repository or index selection.
  for(const key of ['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR','GIT_INDEX_FILE','GIT_OBJECT_DIRECTORY','GIT_ALTERNATE_OBJECT_DIRECTORIES','GIT_CONFIG','GIT_CONFIG_COUNT','GIT_CONFIG_PARAMETERS','GIT_CEILING_DIRECTORIES'])delete env[key]
- const {stdout}=await run('git',['-c','core.fsmonitor=false','-c','core.hooksPath='+(process.platform==='win32'?'NUL':'/dev/null'),'-c','core.quotePath=false','-C',cwd,...args],{encoding:'utf8',timeout:8000,maxBuffer:2*1024*1024,windowsHide:true,env})
- return stdout
+ try{
+  const {stdout}=await run('git',['-c','core.fsmonitor=false','-c','core.hooksPath='+(process.platform==='win32'?'NUL':'/dev/null'),'-c','core.quotePath=false','-C',cwd,...args],{encoding:'utf8',timeout:8000,maxBuffer:2*1024*1024,windowsHide:true,env})
+  return stdout
+ }catch(error){
+  throw mapGitError(error)
+ }
 }
 async function resolveWorkspace(requested,{roots=allowedRoots(),execute=git}={}){
  if(!roots.length)throw problem(403,'Git workspace access is not enabled on this computer')
@@ -24,12 +34,13 @@ async function resolveWorkspace(requested,{roots=allowedRoots(),execute=git}={})
  const permitted=(await Promise.all(roots.map(r=>fs.realpath(r).catch(()=>null)))).filter(Boolean)
  if(!permitted.some(r=>inside(r,actual)))throw problem(403,'project outside configured roots')
  if(!(await fs.stat(actual)).isDirectory())throw problem(400,'project folder required')
+ const runGit=async(dir,args)=>{try{return await execute(dir,args)}catch(error){throw mapGitError(error)}}
  let top
- try{top=await fs.realpath((await execute(actual,['rev-parse','--show-toplevel'])).trim())}catch{throw problem(400,'not a Git working tree')}
+ try{top=await fs.realpath((await runGit(actual,['rev-parse','--show-toplevel'])).trim())}catch(error){if(error&&error.status===504)throw error;throw problem(400,'not a Git working tree')}
  if(!permitted.some(r=>inside(r,top)))throw problem(403,'repository outside configured roots')
- const common=await fs.realpath((await execute(top,['rev-parse','--path-format=absolute','--git-common-dir'])).trim()).catch(()=>{throw problem(400,'Git common directory unavailable')})
+ const common=await fs.realpath((await runGit(top,['rev-parse','--path-format=absolute','--git-common-dir'])).trim()).catch((error)=>{if(error&&error.status===504)throw error;throw problem(400,'Git common directory unavailable')})
  if(!permitted.some(r=>inside(r,common)))throw problem(403,'Git metadata outside configured roots')
- return {top,permitted,execute,common}
+ return {top,permitted,execute:runGit,common}
 }
 async function inventory(requested,options={}){
  const {top,permitted,execute}=await resolveWorkspace(requested,options)
@@ -124,11 +135,14 @@ async function listFiles(cwd,options={}){
 }
 async function gitAction(cwd,body,options={}){
  const {top,permitted,execute,common}=await resolveWorkspace(cwd,options)
+ // Read-only queries run with GIT_OPTIONAL_LOCKS=0 and do not mutate repository state, so they can run in parallel.
+ switch(body?.action){
+  case 'diff':return {text:await execute(top,['--literal-pathspecs','diff','--no-ext-diff','--no-textconv',...(body.staged===true?['--cached']:[]),'--',...(body.file?[safeRelative(body.file)]:[])])}
+  case 'files':return listFiles(top,options)
+  case 'log':return {text:await execute(top,['log','-30','--format=%h %s','--'])}
+ }
  return exclusive(common,async()=>{
   switch(body?.action){
-   case 'diff':return {text:await execute(top,['--literal-pathspecs','diff','--no-ext-diff','--no-textconv',...(body.staged===true?['--cached']:[]),'--',...(body.file?[safeRelative(body.file)]:[])])}
-   case 'files':return listFiles(top,options)
-   case 'log':return {text:await execute(top,['log','-30','--format=%h %s','--'])}
    case 'stage':case 'unstage':{
     const name=safeRelative(body.file)
     await execute(top,body.action==='stage'?['--literal-pathspecs','add','--',name]:['--literal-pathspecs','restore','--staged','--',name])

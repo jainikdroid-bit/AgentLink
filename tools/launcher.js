@@ -29,7 +29,7 @@ const { spawn, execFileSync } = require('node:child_process')
 
 /** The local-model control module; absent in older installs. */
 const llm = () => require('./llm-control.js')
-const VERSION = 12
+const VERSION = 13
 const LAN_RESCAN_MS = 30_000
 const PRIVATE_V4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/
 const MAX_FAILS = 6 // wrong passwords per minute per address before answering 429
@@ -37,6 +37,7 @@ const MAX_FAILS = 6 // wrong passwords per minute per address before answering 4
 // served without the password, so it is one-time, short-lived and dies after a few wrong guesses.
 const PAIR_MAX_FAILS = 5
 const PAIR_BODY_LIMIT = 1024
+const DRAIN_LIMIT = 16 * 1024 * 1024 // how much of an oversized upload is read and thrown away before the connection is cut
 
 // Lightweight host metrics. CPU is measured between two samples (not loadavg).
 // Unknown sensor values remain null rather than inventing hardware readings.
@@ -155,18 +156,42 @@ function createLauncher(deps) {
     return pair
   }
 
+  /**
+   * The JSON body as an object ({} when it is empty, not JSON, or not an object, e.g. `null`).
+   * Bytes are collected and decoded once: decoding chunk by chunk breaks a multi-byte character that is
+   * split across two chunks. Over the limit it rejects with status 413 (the rest of the upload is discarded,
+   * not destroyed, so the answer can still reach the sender).
+   */
   function readBody(req, limit = PAIR_BODY_LIMIT) {
-    return new Promise((resolve) => {
-      let text = ''
+    return new Promise((resolve, reject) => {
+      const chunks = []
+      let size = 0
+      let over = false
       req.on('data', (chunk) => {
-        text += chunk
-        if (Buffer.byteLength(text) > limit) { text = ''; req.destroy() }
+        size += chunk.length
+        if (over) { if (size > limit + DRAIN_LIMIT) req.destroy(); return } // a runaway upload is cut off after all
+        if (size > limit) {
+          over = true
+          chunks.length = 0
+          reject(Object.assign(new Error('request body too large'), { status: 413, closeConnection: true }))
+          return
+        }
+        chunks.push(chunk)
       })
-      req.on('end', () => { try { resolve(JSON.parse(text)) } catch { resolve({}) } })
+      req.on('end', () => {
+        if (over) return
+        try {
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+          resolve(body && typeof body === 'object' && !Array.isArray(body) ? body : {})
+        } catch { resolve({}) }
+      })
       req.on('error', () => resolve({}))
       req.on('close', () => resolve({}))
     })
   }
+
+  /** Errors that carry an HTTP status (413 for an oversized body) keep it; anything else is a 500. */
+  const failure = (res, error) => send(res, Number(error && error.status) >= 400 && Number(error.status) < 600 ? Number(error.status) : 500, { ok: false, error: String(error && error.message ? error.message : error) }, error && error.closeConnection ? { Connection: 'close' } : {})
 
   /** GET: "a code is waiting here" (no secrets). POST {code}: trade the right code for the connection details. */
   async function pair(req, res) {
@@ -216,7 +241,7 @@ function createLauncher(deps) {
 
   async function handle(req, res) {
     if ((req.url || '/').split('?')[0] === '/pair') {
-      try { return await pair(req, res) } catch (error) { return send(res, 500, { ok: false, error: String(error && error.message ? error.message : error) }) }
+      try { return await pair(req, res) } catch (error) { return failure(res, error) }
     }
     if ((req.url || '/').split('?')[0] === '/hello' && req.method === 'GET') return hello(req, res)
     const address = req.socket.remoteAddress || '?'
@@ -254,7 +279,12 @@ function createLauncher(deps) {
           }
           return send(res,200,{ok:true,...result})
         }
-        catch (e) { return send(res, e.status || 500, {ok:false,error:e.status ? e.message : 'Git inventory failed'}) }
+        catch (e) {
+          if (e && e.status) return failure(res, e)
+          if (e && e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return send(res, 413, { ok: false, error: 'Git output exceeded the 2 MiB limit' })
+          if (e && (e.code === 'ETIMEDOUT' || e.killed === true)) return send(res, 504, { ok: false, error: 'Git command timed out' })
+          return send(res, 500, { ok: false, error: 'Git workspace operation failed' })
+        }
       }
       if (route === '/hardware' && req.method === 'GET') return send(res, 200, { ok: true, ...(await (deps.hardware || sampleHardware)()) })
       if (route === '/status' && req.method === 'GET') return send(res, 200, { ok: true, launcher: VERSION, acp: !!deps.acp, server: await status(), ...addresses(deps.readState() || {}) })
@@ -269,8 +299,8 @@ function createLauncher(deps) {
       const llmMatch = /^\/llm\/(load|unload)$/.exec(route)
       if (llmMatch) {
         if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'use POST' })
-        const body = await readBody(req).catch(() => null)
-        const result = await (deps.llm || llm()).llmAction(llmMatch[1], body && typeof body.model === 'string' ? body.model : '')
+        const body = await readBody(req)
+        const result = await (deps.llm || llm()).llmAction(llmMatch[1], typeof body.model === 'string' ? body.model : '')
         return send(res, result.ok ? 200 : 400, result)
       }
       const name = route.slice(1)
@@ -284,7 +314,7 @@ function createLauncher(deps) {
       }
       return send(res, 404, { ok: false, error: 'not found' })
     } catch (error) {
-      return send(res, 500, { ok: false, error: String(error && error.message ? error.message : error) })
+      return failure(res, error)
     }
   }
 
