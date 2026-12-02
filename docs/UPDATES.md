@@ -1,8 +1,8 @@
 # AgentLink updates
 
-Android checks the official GitHub Releases feed once a day while the app is open. Since `v0.27.2`, automatic APK updates are enabled by default (configurable in **Settings → Updates**): verified matching APKs are downloaded and opened in the Android installer, where Android still asks you to confirm installation and checks the signing certificate. You can also trigger checks manually via the update banner or **Settings → About → Version**. Builds installed through an app store should be updated through that store if signatures differ.
+Android checks the official GitHub Releases feed once a day while the app is open. Since `v0.27.2`, automatic APK updates are enabled by default (configurable in **Settings → Updates**): verified matching APKs are downloaded and opened in the Android installer (at most once per 24 hours per version since `v0.27.3` so cancelling the dialog does not re-download on every launch), where Android still asks you to confirm installation and checks the signing certificate. You can also trigger checks manually via the update banner or **Settings → About → Version**. Builds installed through an app store should be updated through that store if signatures differ.
 
-Starting with version 6 (currently version 12 in `v0.27.2`), the launcher checks GitHub Releases shortly after startup and once an hour. It verifies the new launcher's SHA-256 and postpones the restart while ACP sessions are open or the launcher is starting or stopping OpenCode. The desktop OpenCode server stays running. Run the installer once to enable this feature on older launcher installations.
+Starting with version 6 (currently version 13 in `v0.27.3`), the launcher checks GitHub Releases shortly after startup and once an hour. It verifies the new launcher's SHA-256 and postpones the restart while ACP sessions are open or the launcher is starting or stopping OpenCode. The desktop OpenCode server stays running. Run the installer once to enable this feature on older launcher installations.
 
 ## Publishing update assets
 

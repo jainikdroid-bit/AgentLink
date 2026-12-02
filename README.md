@@ -100,7 +100,7 @@ any screen, and the notification has the same buttons.
 
 **On-device local AI (no Termux required).** Run GGUF models directly on Android via the built-in native `llama.cpp` module (`:localmodel`), with hardware performance presets, thermal protection and reproducible local benchmarks.
 
-**Themes & automatic verified updates.** Switch between Cyber (default), Aurora, Nebula and Ember themes. Verified APK auto-updates (checked via SHA-256 against GitHub Releases, with Android install confirmation) are enabled by default in v0.27.2, and the desktop launcher (v12) updates itself automatically. See [`docs/UPDATES.md`](docs/UPDATES.md).
+**Themes & automatic verified updates.** Switch between Cyber (default), Aurora, Nebula and Ember themes. Verified APK auto-updates (checked via SHA-256 against GitHub Releases, with 24-hour per-version cooldown and Android install confirmation) are enabled by default, and the desktop launcher (v13) updates itself automatically. See [`docs/UPDATES.md`](docs/UPDATES.md).
 
 **Give the agent a phone (optional).** Ready-made tools let an agent look at and tap the screen, read the
 battery, send notifications, take photos and more, always behind per-action approval. See
@@ -178,9 +178,9 @@ For trusted home Wi-Fi only, replace the final `sh` with `sh -s -- --mode lan`.
 
 </details>
 
-### Latest release: v0.27.2
+### Latest release: v0.27.3
 
-[AgentLink v0.27.2](https://github.com/jainikdroid-bit/AgentLink/releases/latest) includes the guided in-app setup wizard (2-step LAN / 3-step Tailscale), Workspace (hardware monitor, saved ACP sessions, Git & worktrees, live editor, dev preview, attention center, message queue), on-device native `llama.cpp` local AI, Aurora/Nebula/Ember themes, Byte and Orbit 3D companions, desktop launcher v12, and verified APK auto-updates enabled by default. Release builds are published as `AgentLink-<version>-<abi>.apk` and `AgentLink-<version>.apk` with `SHA256SUMS-<version>`.
+[AgentLink v0.27.3](https://github.com/jainikdroid-bit/AgentLink/releases/latest) includes unified avatar selection and clearer navigation, the guided in-app setup wizard (2-step LAN / 3-step Tailscale), Workspace (hardware monitor, saved ACP sessions, Git & worktrees, live editor, dev preview, attention center, message queue), on-device native `llama.cpp` local AI, Aurora/Nebula/Ember themes, Byte and Orbit 3D companions, desktop launcher v13 (UTF-8 body safety, non-blocking ACP discovery, parallel read-only Git queries, resilient rate limiting), and verified APK auto-updates with 24-hour per-version cooldown. Release builds are published as `AgentLink-<version>-<abi>.apk` and `AgentLink-<version>.apk` with `SHA256SUMS-<version>`.
 
 ### Let an AI agent do it
 
