@@ -64,7 +64,7 @@
 
 ## Быстрый старт — выберите способ подключения
 
-[Скачать APK для Android](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Подробная инструкция](../INSTALL.ru.md)
+[Скачать APK для Android](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Установщик Windows Desktop (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.3/AgentLink-Desktop-0.27.3-win-x64-setup.exe) · [Подробная инструкция](../INSTALL.ru.md)
 
 | Где будете пользоваться | Что выбрать |
 |---|---|
@@ -111,7 +111,7 @@ curl -fsSL https://raw.githubusercontent.com/jainikdroid-bit/AgentLink/main/tool
 
 ### Актуальный релиз: v0.27.3
 
-В [релизе AgentLink v0.27.3](https://github.com/jainikdroid-bit/AgentLink/releases/latest) доступны единый выбор аватара и обновлённая навигация, пошаговый мастер подключения (LAN за 2 шага / Tailscale за 3 шага), Workspace (мониторинг ПК, сохранённые ACP-сессии, Git и worktree, редактор, центр внимания), локальный ИИ на устройстве без Termux, темы Aurora/Nebula/Ember, 3D-компаньоны Byte и Orbit, лаунчер v13 (целостность UTF-8, неблокирующий поиск ACP, параллельный read-only Git, устойчивый rate-limit) и проверенные автообновления APK с 24-часовым cooldown на версию. Сборки публикуются как `AgentLink-<версия>-<abi>.apk` и `AgentLink-<версия>.apk` вместе с `SHA256SUMS-<версия>`.
+В [релизе AgentLink v0.27.3](https://github.com/jainikdroid-bit/AgentLink/releases/latest) появился **AgentLink Desktop для Windows** (`AgentLink-Desktop-0.27.3-win-x64-setup.exe` — нативный Electron-клиент с чатами OpenCode, ACP-агентами, Workspace/Git и редактором, управлением локальным сервером/лаунчером, QR и 6-значным сопряжением телефона, локальными LLM, треем и автозапуском, 4 темами, RU/EN), а также единый выбор аватара и обновлённая навигация на Android, пошаговый мастер подключения, Workspace, локальный ИИ на устройстве без Termux, темы Aurora/Nebula/Ember, 3D-компаньоны Byte и Orbit, лаунчер v13 и проверенные автообновления APK с 24-часовым cooldown на версию. Сборки публикуются как `AgentLink-<версия>-<abi>.apk`, `AgentLink-<версия>.apk`, `AgentLink-Desktop-<версия>-win-x64-setup.exe` и `AgentLink-launcher-13.cjs` вместе с `SHA256SUMS-<версия>`.
 
 ### Пусть всё сделает ИИ-агент
 

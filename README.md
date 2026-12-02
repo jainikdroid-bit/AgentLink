@@ -134,7 +134,7 @@ license allows redistribution, modification and commercial use; see
 
 ## Get started — choose your connection
 
-[Download Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
+[Download Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Windows Desktop Setup (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.3/AgentLink-Desktop-0.27.3-win-x64-setup.exe) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
 
 | Where you connect | Setup |
 |---|---|
@@ -180,7 +180,7 @@ For trusted home Wi-Fi only, replace the final `sh` with `sh -s -- --mode lan`.
 
 ### Latest release: v0.27.3
 
-[AgentLink v0.27.3](https://github.com/jainikdroid-bit/AgentLink/releases/latest) includes unified avatar selection and clearer navigation, the guided in-app setup wizard (2-step LAN / 3-step Tailscale), Workspace (hardware monitor, saved ACP sessions, Git & worktrees, live editor, dev preview, attention center, message queue), on-device native `llama.cpp` local AI, Aurora/Nebula/Ember themes, Byte and Orbit 3D companions, desktop launcher v13 (UTF-8 body safety, non-blocking ACP discovery, parallel read-only Git queries, resilient rate limiting), and verified APK auto-updates with 24-hour per-version cooldown. Release builds are published as `AgentLink-<version>-<abi>.apk` and `AgentLink-<version>.apk` with `SHA256SUMS-<version>`.
+[AgentLink v0.27.3](https://github.com/jainikdroid-bit/AgentLink/releases/latest) includes **AgentLink Desktop for Windows** (`AgentLink-Desktop-0.27.3-win-x64-setup.exe` — native Electron client with OpenCode chats, ACP agents, Workspace/Git diff & editor, local server/launcher control, QR/6-digit phone pairing, local LLM controls, system tray, autostart, RU/EN, 4 themes), unified Android avatar selection and clearer navigation, the guided in-app setup wizard (2-step LAN / 3-step Tailscale), Workspace, on-device native `llama.cpp` local AI, Aurora/Nebula/Ember themes, Byte and Orbit 3D companions, desktop launcher v13 (UTF-8 body safety, non-blocking ACP discovery, parallel read-only Git queries, resilient rate limiting), and verified APK auto-updates with 24-hour per-version cooldown. Release builds are published as `AgentLink-<version>-<abi>.apk`, `AgentLink-<version>.apk`, `AgentLink-Desktop-<version>-win-x64-setup.exe`, and `AgentLink-launcher-13.cjs` with `SHA256SUMS-<version>`.
 
 ### Let an AI agent do it
 
