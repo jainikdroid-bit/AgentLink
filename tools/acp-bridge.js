@@ -42,6 +42,7 @@ const AGENTS = [
   { id: 'claude', name: 'Claude Code', bin: 'claude', cmd: 'npx', args: ['-y', '@agentclientprotocol/claude-agent-acp@0.107.0'] },
   { id: 'codex', name: 'Codex', bin: 'codex', cmd: 'npx', args: ['-y', '@agentclientprotocol/codex-acp@2.6.0'] },
   { id: 'gemini', name: 'Gemini CLI', bin: 'gemini', cmd: 'gemini', args: ['--acp'] },
+  { id: 'antigravity', name: 'Antigravity', bin: 'agy', cmd: 'agy', args: ['acp', '--sandbox'] },
   { id: 'goose', name: 'Goose', bin: 'goose', cmd: 'goose', args: ['acp'] },
   { id: 'qwen', name: 'Qwen Code', bin: 'qwen', cmd: 'qwen', args: ['--acp'] },
   { id: 'copilot', name: 'GitHub Copilot', bin: 'copilot', cmd: 'copilot', args: ['--acp'] },

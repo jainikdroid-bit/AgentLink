@@ -32,3 +32,19 @@ nsis:
   installerHeaderIcon: build/icon.ico
   uninstallDisplayName: AgentLink Desktop
   artifactName: AgentLink-Desktop-${version}-win-x64-setup.exe
+linux:
+  category: Development
+  icon: build/app-icon.png
+  maintainer: AgentLink <noreply@github.com>
+  syncDesktopName: true
+  target:
+    - AppImage
+    - deb
+  artifactName: AgentLink-Desktop-${version}-linux-${arch}.${ext}
+mac:
+  category: public.app-category.developer-tools
+  icon: build/app-icon.png
+  target:
+    - dmg
+    - zip
+  artifactName: AgentLink-Desktop-${version}-mac-${arch}.${ext}

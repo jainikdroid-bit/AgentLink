@@ -156,7 +156,7 @@ test('stopping works, and the known-agents table pins the adapters', async () =>
 
 test('the known-agents table covers the popular ACP agents, each once, with fixed arguments', () => {
   const ids = AGENTS.map((a) => a.id)
-  for (const id of ['opencode', 'claude', 'codex', 'gemini', 'goose', 'qwen', 'copilot', 'cursor', 'kimi', 'vibe', 'auggie', 'droid', 'kiro']) {
+  for (const id of ['opencode', 'claude', 'codex', 'gemini', 'antigravity', 'goose', 'qwen', 'copilot', 'cursor', 'kimi', 'vibe', 'auggie', 'droid', 'kiro']) {
     assert.ok(ids.includes(id), `${id} missing`)
   }
   assert.equal(new Set(ids).size, ids.length, 'ids must be unique')

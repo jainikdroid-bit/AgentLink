@@ -18,6 +18,7 @@ import { isAllowedExternalUrl, sanitizeText } from "./security.ts"
 
 export const ALLOWED_RULE_FILES: readonly ProjectRuleFileName[] = [
   "AGENTS.md",
+  ".agentlink-handoff.md",
   "CLAUDE.md",
   ".cursorrules",
   ".github/copilot-instructions.md",

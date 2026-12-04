@@ -257,6 +257,7 @@ export interface FetchUrlTextResult {
 
 export type ProjectRuleFileName =
   | "AGENTS.md"
+  | ".agentlink-handoff.md"
   | "CLAUDE.md"
   | ".cursorrules"
   | ".github/copilot-instructions.md"

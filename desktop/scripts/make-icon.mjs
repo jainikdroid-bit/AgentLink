@@ -296,6 +296,7 @@ function main() {
 
   const icoBuffer = encodeIco(icoEntries)
   fs.writeFileSync(OUT_ICO, icoBuffer)
+  fs.writeFileSync(path.join(BUILD_DIR, "app-icon.png"), encodePng(resizeRgba(src, 512, 512)))
 
   const trayImg = resizeRgba(src, 32, 32)
   const trayPng = encodePng(trayImg)

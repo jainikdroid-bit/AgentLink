@@ -37,7 +37,7 @@ describe("project-tools: project rules read/write & path traversal protection", 
     const dir = makeTempDir()
     const initial = readProjectRules({ dir })
     assert.equal(initial.ok, true)
-    assert.equal(initial.files.length, 4)
+    assert.equal(initial.files.length, 5)
     assert.ok(initial.files.every((f) => f.exists === false))
 
     const w1 = writeProjectRules({ dir, fileName: "AGENTS.md", text: "# Rules\nKeep it clean.\n" })
@@ -57,6 +57,18 @@ describe("project-tools: project rules read/write & path traversal protection", 
     assert.equal(agents?.text, "# Rules\nKeep it clean.\n")
     assert.equal(copilot?.exists, true)
     assert.equal(copilot?.text, "Always write unit tests.")
+  })
+
+  it("shares a handoff note through the selected project without changing AGENTS.md", () => {
+    const dir = makeTempDir()
+    const otherDir = makeTempDir()
+    const fileName = ".agentlink-handoff.md"
+    const note = "## Done\nChecked the build.\n## Next\nRun the smoke test."
+    assert.equal(writeProjectRules({ dir, fileName, text: note }).ok, true)
+    const files = readProjectRules({ dir }).files
+    assert.equal(files.find((f) => f.fileName === fileName)?.text, note)
+    assert.equal(files.find((f) => f.fileName === "AGENTS.md")?.exists, false)
+    assert.equal(readProjectRules({ dir: otherDir }).files.find((f) => f.fileName === fileName)?.exists, false)
   })
 
   it("blocks path traversal and non-allowlisted filenames", () => {
