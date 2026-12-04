@@ -10,14 +10,38 @@ import { useOverallStatus } from "../lib/useOverallStatus"
 import { AVATAR_ASPECT, AVATAR_OPACITIES, AVATAR_SIZES, avatarMood, clampPosition, pinchWidth, type AvatarSize } from "../lib/avatar-mood"
 import { WALK_TURN_MS, walkScreenSpeed } from "../lib/cheri/walk"
 
-const SOURCE = { uri: "file:///android_asset/cheri3d/index.html" }
-const COMPANION_SOURCES = { byte: { uri: "file:///android_asset/companions3d/byte.html" }, orbit: { uri: "file:///android_asset/companions3d/orbit.html" } } as const
+const AVATAR_SOURCES = {
+  cheri: { uri: "file:///android_asset/cheri3d/index.html" },
+  byte: { uri: "file:///android_asset/companions3d/byte.html" },
+  orbit: { uri: "file:///android_asset/companions3d/orbit.html" },
+} as const
+type AvatarCharacter = keyof typeof AVATAR_SOURCES
 const CELEBRATE_MS = 6000
+
+export function AvatarPreview({ character, opacity, height }: { character: AvatarCharacter; opacity: number; height: number }) {
+  if (Platform.OS !== "android") return null
+  return (
+    <View pointerEvents="none" style={[s.preview, { opacity, height, width: Math.round(height / AVATAR_ASPECT) }]} testID={`avatar-preview-${character}`}>
+      <WebView
+        key={character}
+        source={AVATAR_SOURCES[character]}
+        originWhitelist={["file://*"]}
+        allowFileAccess
+        allowFileAccessFromFileURLs
+        javaScriptEnabled
+        scrollEnabled={false}
+        androidLayerType="hardware"
+        style={s.transparent}
+        containerStyle={s.transparent}
+      />
+    </View>
+  )
+}
 
 // The floating 3D Cheri (three.js + VRM in a transparent WebView, see web/cheri3d). She floats over every
 // screen, can be dragged, reacts to what the agent does, and a long press opens her menu.
-export function FloatingCheri({ character = "cheri" }: { character?: "cheri" | "byte" | "orbit" }) {
-  const source = character === "cheri" ? SOURCE : COMPANION_SOURCES[character]
+export function FloatingCheri({ character = "cheri" }: { character?: AvatarCharacter }) {
+  const source = AVATAR_SOURCES[character]
   const avatar = useSettings((s) => s.avatar)
   const setAvatar = useSettings((s) => s.setAvatar)
   const activity = useAvatar((s) => s.activity)
@@ -269,6 +293,7 @@ export function AvatarControls() {
 }
 
 const s = StyleSheet.create({
+  preview: { alignSelf: "center" },
   window: { position: "absolute", left: 0, top: 0, zIndex: 50, elevation: 50 },
   transparent: { backgroundColor: "transparent", flex: 1 },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 24 },

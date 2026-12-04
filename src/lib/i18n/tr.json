@@ -859,8 +859,8 @@
     }
   },
   "avatar": {
-    "show": "3D Cheri'yi göster",
-    "showHint": "Uygulamanın üzerinde süzülür ve ajana tepki verir. Sürükleyebilirsin; uzun basınca bu menü açılır.",
+    "show": "3B avatarı göster",
+    "showHint": "Avatar ajana tepki verir. Taşımak için sürükleyin, boyutlandırmak için iki parmağınızı kullanın, seçenekler için basılı tutun.",
     "opacity": "Saydamlık",
     "size": "Boyut",
     "sizes": {
@@ -868,9 +868,9 @@
       "m": "Orta",
       "l": "Büyük"
     },
-    "reset": "Köşeye geri koy",
-    "menuTitle": "Cheri",
-    "hide": "Cheri'yi gizle",
+    "reset": "Konumu sıfırla",
+    "menuTitle": "3B avatar",
+    "hide": "Avatarı gizle",
     "openSettings": "Avatar ayarları"
   },
   "termuxSetup": {

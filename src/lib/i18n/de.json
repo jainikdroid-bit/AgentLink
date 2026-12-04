@@ -859,8 +859,8 @@
     }
   },
   "avatar": {
-    "show": "3D-Cheri anzeigen",
-    "showHint": "Sie schwebt über der App und reagiert auf den Agenten. Zieh sie herum; lange drücken öffnet dieses Menü.",
+    "show": "3D-Avatar anzeigen",
+    "showHint": "Der Avatar reagiert auf den Agenten. Ziehen zum Verschieben, mit zwei Fingern skalieren, für Optionen gedrückt halten.",
     "opacity": "Transparenz",
     "size": "Größe",
     "sizes": {
@@ -868,9 +868,9 @@
       "m": "Mittel",
       "l": "Groß"
     },
-    "reset": "Zurück in die Ecke",
-    "menuTitle": "Cheri",
-    "hide": "Cheri ausblenden",
+    "reset": "Position zurücksetzen",
+    "menuTitle": "3D-Avatar",
+    "hide": "Avatar ausblenden",
     "openSettings": "Avatar-Einstellungen"
   },
   "termuxSetup": {

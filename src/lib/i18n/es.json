@@ -859,8 +859,8 @@
     }
   },
   "avatar": {
-    "show": "Mostrar Cheri 3D",
-    "showHint": "Flota sobre la app y reacciona al agente. Arrástrala; mantén pulsado para este menú.",
+    "show": "Mostrar avatar 3D",
+    "showHint": "El avatar reacciona al agente. Arrástralo para moverlo, usa dos dedos para cambiar el tamaño y mantén pulsado para ver las opciones.",
     "opacity": "Transparencia",
     "size": "Tamaño",
     "sizes": {
@@ -868,9 +868,9 @@
       "m": "Mediana",
       "l": "Grande"
     },
-    "reset": "Volver a la esquina",
-    "menuTitle": "Cheri",
-    "hide": "Ocultar a Cheri",
+    "reset": "Restablecer posición",
+    "menuTitle": "Avatar 3D",
+    "hide": "Ocultar avatar",
     "openSettings": "Ajustes del avatar"
   },
   "termuxSetup": {

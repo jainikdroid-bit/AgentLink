@@ -859,8 +859,8 @@
     }
   },
   "avatar": {
-    "show": "Show 3D Cheri",
-    "showHint": "She floats over the app and reacts to the agent. Drag her with one finger, pinch with two to resize, hold for this menu.",
+    "show": "Show 3D avatar",
+    "showHint": "The avatar reacts to the agent. Drag to move, pinch to resize, and press and hold for options.",
     "opacity": "Transparency",
     "size": "Size",
     "sizes": {
@@ -868,9 +868,9 @@
       "m": "Medium",
       "l": "Large"
     },
-    "reset": "Put her back in the corner",
-    "menuTitle": "Cheri",
-    "hide": "Hide Cheri",
+    "reset": "Reset position",
+    "menuTitle": "3D avatar",
+    "hide": "Hide avatar",
     "openSettings": "Avatar settings"
   },
   "termuxSetup": {

@@ -1,6 +1,6 @@
 import { useTheme } from "../src/theme/useTheme"
 import { useEffect, useRef, useState } from "react"
-import { Stack, router } from "expo-router"
+import { Stack, router, usePathname } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import { Appearance, useColorScheme, View, ActivityIndicator, AppState } from "react-native"
 import { Mascot } from "../src/components/Mascot"
@@ -33,6 +33,7 @@ Appearance.setColorScheme("dark")
 const queryClient = new QueryClient()
 
 function RootLayout() {
+  const isSettings = usePathname() === "/settings"
   const avatarCharacter = useSettings(s => s.loaded ? floatingCharacter(s.mascot) : null)
   const palette = useTheme()
   const colorScheme = useColorScheme()
@@ -225,7 +226,7 @@ function RootLayout() {
               />
             </Stack>
               <PermissionBanner />
-              {avatarCharacter && <FloatingCheri key={avatarCharacter} character={avatarCharacter} />}
+              {!isSettings && avatarCharacter && <FloatingCheri key={avatarCharacter} character={avatarCharacter} />}
               <StatusBar style="light" />
             </AuthGate>
           </QueryClientProvider>

@@ -32,7 +32,8 @@ import { useAppUpdate } from "../../src/lib/useAppUpdate"
 import { canInstallApps, installerAvailable, openInstallSettings } from "../../src/lib/termux-installer"
 import { CURRENT_VERSION, checkForUpdate, type AvailableUpdate } from "../../src/lib/update-check"
 import { MascotOf } from "../../src/components/Mascot"
-import { AvatarControls } from "../../src/components/FloatingCheri"
+import { AvatarControls, AvatarPreview } from "../../src/components/FloatingCheri"
+import { useIsFocused } from "@react-navigation/native"
 import { MASCOT_KINDS, floatingCharacter } from "../../src/lib/mascot-choice"
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type LocalePreference } from "../../src/lib/i18n/locale-resolve"
 import { McpConnectors } from "../../src/components/McpConnectors"
@@ -152,7 +153,8 @@ export default function SettingsScreen() {
     },
     [setLocale],
   )
-  const canFloat = floatingCharacter(mascot) !== null
+  const character = floatingCharacter(mascot)
+  const focused = useIsFocused()
 
   return (
     <ScrollView style={[styles.container, isDark && styles.containerDark]} contentContainerStyle={styles.content}>
@@ -188,7 +190,7 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           ))}
         </View>
-        {canFloat && (
+        {character && (
           <SettingRow
             icon="happy-outline"
             label={t("avatar.show")}
@@ -197,8 +199,9 @@ export default function SettingsScreen() {
             right={<Switch value={avatar.enabled} onValueChange={(value) => void setAvatar({ enabled: value })} trackColor={{ false: palette.muted, true: palette.cyanDim }} testID="avatar-enabled" />}
           />
         )}
-        {canFloat && avatar.enabled && (
+        {character && avatar.enabled && (
           <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+            {focused && <AvatarPreview character={character} opacity={avatar.opacity} height={144} />}
             <AvatarControls />
             <TouchableOpacity onPress={() => void setAvatar({ pos: null })} style={styles.avatarReset}>
               <Text style={{ color: palette.cyan, fontSize: 14 }}>{t("avatar.reset")}</Text>

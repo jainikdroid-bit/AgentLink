@@ -859,8 +859,8 @@
     }
   },
   "avatar": {
-    "show": "显示 3D Cheri",
-    "showHint": "她漂浮在应用上方，会对智能体作出反应。可以拖动；长按打开此菜单。",
+    "show": "显示 3D 化身",
+    "showHint": "化身会响应智能体的状态。拖动可移动，双指捏合可调整大小，长按可打开菜单。",
     "opacity": "透明度",
     "size": "大小",
     "sizes": {
@@ -868,9 +868,9 @@
       "m": "中",
       "l": "大"
     },
-    "reset": "放回角落",
-    "menuTitle": "Cheri",
-    "hide": "隐藏 Cheri",
+    "reset": "重置位置",
+    "menuTitle": "3D 化身",
+    "hide": "隐藏化身",
     "openSettings": "头像设置"
   },
   "termuxSetup": {
