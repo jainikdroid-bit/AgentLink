@@ -1,0 +1,2 @@
+v0.27.5 — clearer avatar settings
+- Preview 3D avatars below the picker without covering its controls. Avatar labels reflect any character in all supported languages.

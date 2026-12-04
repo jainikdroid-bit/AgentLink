@@ -54,7 +54,7 @@ const DEFAULT_CONFIG: DesktopConfig = {
   launchAtLogin: false,
   autoApprove: { read: false, edit: false, safeCommands: false },
   compactChatMode: false,
-  appVersion: "0.27.4",
+  appVersion: "0.27.5",
 }
 
 export const App: React.FC = () => {
