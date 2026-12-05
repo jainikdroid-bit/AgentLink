@@ -180,6 +180,12 @@ const apiBridge: AgentLinkBridge = {
     return ipcRenderer.invoke("agentlink:config:save", patch)
   },
 
+  pcClientsList() {
+    return ipcRenderer.invoke("agentlink:pc-clients:list")
+  },
+  pcClientAction(id, mode, action) {
+    return ipcRenderer.invoke("agentlink:pc-clients:action", id, mode, action)
+  },
   localServer: {
     probe(): Promise<LocalProbeResult> {
       return ipcRenderer.invoke("agentlink:local:probe")

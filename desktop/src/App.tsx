@@ -7,6 +7,7 @@ import {
   Command,
   FolderGit2,
   FolderOpen,
+  Layers3,
   Globe,
   MessageSquare,
   PanelLeft,
@@ -29,6 +30,8 @@ import { ChatsView } from "./views/ChatsView"
 import { AcpView } from "./views/AcpView"
 import { WorkspaceView } from "./views/WorkspaceView"
 import { ServerView } from "./views/ServerView"
+import { PcClientsView } from "./views/PcClientsView"
+import { PcWorkflowView } from "./views/PcWorkflowView"
 import { PcRuntimeView } from "./views/PcRuntimeView"
 import { AutomationsView } from "./views/AutomationsView"
 import { SettingsView } from "./views/SettingsView"
@@ -40,7 +43,7 @@ import {
   type SlashCommand,
 } from "./lib/opencode-client"
 
-type NavSection = "chats" | "acp" | "workspace" | "server" | "runtime" | "automations" | "settings"
+type NavSection = "chats" | "acp" | "workspace" | "server" | "runtime" | "clients" | "automations" | "settings"
 
 const DEFAULT_CONFIG: DesktopConfig = {
   theme: "cyber",
@@ -247,6 +250,7 @@ export const App: React.FC = () => {
     { id: "workspace", label: t(lang, "navWorkspace"), icon: <FolderGit2 size={17} /> },
     { id: "automations", label: t(lang, "navAutomations"), icon: <Clock size={17} /> },
     { id: "server", label: t(lang, "navServer"), icon: <Server size={17} /> },
+    { id: "clients", label: lang === "ru" ? "Клиенты на ПК" : "PC clients", icon: <Layers3 size={17} /> },
     { id: "runtime", label: lang === "ru" ? "Модели и нагрузка" : "Models & hardware", icon: <Activity size={17} /> },
     { id: "settings", label: t(lang, "navSettings"), icon: <Settings size={17} /> },
   ]
@@ -313,11 +317,11 @@ export const App: React.FC = () => {
           ))}
           <div className="nav-spacer" />
           <div className="nav-footer">
-            <button type="button" className="nav-connection" onClick={() => setNav("server")} title={t(lang, "opencodePort")} aria-label={`OpenCode: ${t(lang, serverOnline ? "statusOnline" : "statusOffline")}`}>
+            <button type="button" className="nav-connection" onClick={() => setNav("server")} title={`OpenCode: ${t(lang, serverOnline ? "statusOnline" : "statusOffline")} · ${t(lang, "navServer")}`} aria-label={`OpenCode: ${t(lang, serverOnline ? "statusOnline" : "statusOffline")}`}>
               <span className={`status-dot ${serverOnline ? "online" : "offline"}`} />
               <span>OpenCode</span>
             </button>
-            <button type="button" className="nav-connection" onClick={() => setNav("server")} title={t(lang, "launcherPort")} aria-label={`${t(lang, "launcherLabel")}: ${t(lang, launcherOnline ? "statusOnline" : "statusOffline")}`}>
+            <button type="button" className="nav-connection" onClick={() => setNav("server")} title={`${t(lang, "launcherLabel")}: ${t(lang, launcherOnline ? "statusOnline" : "statusOffline")} · ${t(lang, "navServer")}`} aria-label={`${t(lang, "launcherLabel")}: ${t(lang, launcherOnline ? "statusOnline" : "statusOffline")}`}>
               <span className={`status-dot ${launcherOnline ? "online" : "offline"}`} />
               <span>{t(lang, "launcherLabel")}</span>
             </button>
@@ -330,7 +334,7 @@ export const App: React.FC = () => {
               <button type="button" className="context-icon" onClick={() => setSidebarVisible((v) => !v)} title={t(lang, "toggleSidebar")} aria-label={t(lang, "toggleSidebar")} aria-pressed={sidebarVisible}>
                 <PanelLeft size={16} />
               </button>
-              <button type="button" className="workspace-picker" onClick={() => void handlePickWorkspace()} title={config.workspaceDir || t(lang, "pickWorkingDir")}>
+              <button type="button" className="workspace-picker" onClick={() => void handlePickWorkspace()} title={config.workspaceDir ? `${t(lang, "pickWorkingDir")}: ${config.workspaceDir}` : t(lang, "pickWorkingDir")} aria-label={t(lang, "pickWorkingDir")}>
                 <FolderOpen size={16} aria-hidden="true" />
                 <span>{config.workspaceDir.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || t(lang, "noWorkingDir")}</span>
               </button>
@@ -401,6 +405,12 @@ export const App: React.FC = () => {
                   onRefreshProbe={refreshProbe}
                   onNotify={notify}
                 />
+              )}
+              {nav === "clients" && (
+                <PcClientsView lang={lang}>
+                  <PcWorkflowView lang={lang} cwd={config.workspaceDir || ""} launcherReady={config.mode === "local" && launcherOnline}
+                    onPickWorkspace={() => void handlePickWorkspace()} />
+                </PcClientsView>
               )}
               {nav === "runtime" && <PcRuntimeView lang={lang} launcherOnline={launcherOnline} onNotify={notify} />}
               {nav === "automations" && (

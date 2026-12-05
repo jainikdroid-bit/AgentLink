@@ -8,6 +8,7 @@
 //   POST /stop      stop the server
 //   POST /restart   stop, then start
 //   GET/POST /pair  pairing by a short code, only while the installer has one active (see below)
+//   GET/PUT /workflow/graph   exchange declarative graph layouts between paired clients (no execution)
 //   /acp/...        other coding agents through the Agent Client Protocol (see acp-bridge.js)
 //   GET  /hello     proof of identity for a phone at home (a hash of a phone nonce and the password; no secrets)
 // It listens on 127.0.0.1 only and is published to your private Tailscale network like the server itself.
@@ -26,10 +27,12 @@ const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { spawn, execFileSync } = require('node:child_process')
+// Keep an older partial installer working even before the workflow module is copied.
+const workflow = () => require('./flow-store.js')
 
 /** The local-model control module; absent in older installs. */
 const llm = () => require('./llm-control.js')
-const VERSION = 16
+const VERSION = 17
 const LAN_RESCAN_MS = 30_000
 const PRIVATE_V4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/
 const MAX_FAILS = 6 // wrong passwords per minute per address before answering 429
@@ -287,6 +290,18 @@ function createLauncher(deps) {
           return send(res, 500, { ok: false, error: 'Git workspace operation failed' })
         }
       }
+      if (route === '/workflow/graph') {
+        if (req.method !== 'GET' && req.method !== 'PUT') return send(res, 405, { ok: false, error: 'use GET or PUT' }, { Allow: 'GET, PUT' })
+        if (!deps.flowStore) return send(res, 503, { ok: false, error: 'workflow_graph_unavailable' })
+        const input = req.method === 'PUT' ? await readBody(req, workflow().BODY_LIMIT) : null
+        try {
+          if (req.method === 'GET') return send(res, 200, { ok: true, ...(await deps.flowStore.get()) })
+          const result = await deps.flowStore.put(input)
+          return send(res, result.status, result.payload)
+        } catch {
+          return send(res, 503, { ok: false, error: 'workflow_graph_unavailable' })
+        }
+      }
       if (route === '/hardware' && req.method === 'GET') return send(res, 200, { ok: true, ...(await (deps.hardware || sampleHardware)()) })
       if (route === '/status' && req.method === 'GET') return send(res, 200, { ok: true, launcher: VERSION, acp: !!deps.acp, server: await status(), ...addresses(deps.readState() || {}) })
       // Local model (llama.cpp router): state, and load/unload it from the computer's memory.
@@ -507,6 +522,7 @@ function startTunnelMode(dir, state, deps) {
 function main() {
   const dir = defaultDir()
   const deps = realDeps(dir)
+  try { deps.flowStore = workflow().createFlowStore({ dir }) } catch { /* older partial install */ }
   try { deps.llmStartup = llm().createLlmStartup({ dir }) } catch { /* older partial install */ }
   const state = deps.readState()
   const port = Number(process.env.OPENCODE_LAUNCHER_PORT) || Number(state.launcherPort) || (Number(state.port) || 4096) - 1

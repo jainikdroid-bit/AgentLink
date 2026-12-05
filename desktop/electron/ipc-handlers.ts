@@ -60,6 +60,7 @@ import {
   searchProjectFiles,
   writeProjectRules,
 } from "./project-tools.ts"
+import { createClientSupervisor } from "./client-supervisor.ts"
 import { AutomationScheduler, type ExecuteAutomationResult } from "./scheduler.ts"
 import {
   buildAttachmentFromBuffer,
@@ -305,6 +306,7 @@ export function registerIpcHandlers(deps: {
   const { configStore, getMainWindow, showMainWindow, resolveIconPath, hooks } = deps
   const userDataDir = app.getPath("userData")
   const promptStore = new PromptTemplateStore(userDataDir)
+  const pcClients = createClientSupervisor(() => configStore.getStored().localConnectDir)
 
   // Map<webContentsId, Map<subscriptionId, AbortController>>
   const sseStreams = new Map<number, Map<string, AbortController>>()
@@ -819,6 +821,18 @@ export function registerIpcHandlers(deps: {
       }
     }
     return attachments
+  })
+
+  // ----- Explicit Windows developer client controls -----
+  ipcMain.handle("agentlink:pc-clients:list", (event) => {
+    const main = getMainWindow()?.webContents
+    if (!main || main !== event.sender || event.senderFrame !== main.mainFrame) return []
+    return pcClients.list()
+  })
+  ipcMain.handle("agentlink:pc-clients:action", (event, id: unknown, mode: unknown, action: unknown) => {
+    const main = getMainWindow()?.webContents
+    if (!main || main !== event.sender || event.senderFrame !== main.mainFrame) return { ok: false, error: "invalid-action" }
+    return pcClients.action(id, mode, action)
   })
 
   // ----- Local PC server & launcher controls -----

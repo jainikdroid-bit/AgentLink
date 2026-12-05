@@ -358,7 +358,32 @@ export interface AutomationRunEvent {
   run: AutomationRunRecord
 }
 
+export type PcClientId = "opencode" | "codex" | "claude" | "antigravity"
+export type PcClientMode = "gui" | "cli"
+export type PcClientAction = "start" | "stop"
+export interface PcClientModeState {
+  installed: boolean
+  running: "owned" | "external" | "stopped" | "unknown"
+  canStart: boolean
+  canStop: boolean
+  reason?: string
+}
+export interface PcClientState {
+  id: PcClientId
+  gui: PcClientModeState
+  cli: PcClientModeState
+}
+export interface PcClientActionResult {
+  ok: boolean
+  error?: string
+}
+
 export interface AgentLinkBridge {
+  /** Inspect Windows developer clients; no applications are started by a status request. */
+  pcClientsList(): Promise<PcClientState[]>
+  /** Explicit actions only; never stops a process owned by another launcher. */
+  pcClientAction(id: PcClientId, mode: PcClientMode, action: PcClientAction): Promise<PcClientActionResult>
+
   /** Proxy an authenticated HTTP request to OpenCode (:4096) or Launcher (:4095). */
   api<T = unknown>(options: ApiRequestOptions): Promise<ApiResponse<T>>
 

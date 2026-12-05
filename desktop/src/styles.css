@@ -2174,3 +2174,40 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 @media (prefers-reduced-motion: reduce) {
   .nav-item, .list-card, .btn { transition: none; }
 }
+
+/* Local client controls: responsive, native-sized cards rather than a dashboard wall. */
+.pc-clients { width: 100%; min-width: 0; overflow: auto; }
+.pc-clients-content { max-width: 1180px; margin: auto; padding: 28px clamp(16px, 4vw, 46px) 36px; }
+.pc-clients-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.pc-clients-header .btn { flex: 0 0 auto; margin-top: 21px; }
+.pc-clients-overline { display: flex; gap: 6px; align-items: center; color: var(--cyan); font-size: 11px; font-weight: 650; }
+.pc-clients-header h1 { margin: 7px 0; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.04em; font-weight: 650; }
+.pc-clients-header p { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+.pc-clients-note { margin: 4px 0 18px; display: flex; align-items: flex-start; gap: 9px; color: var(--muted); line-height: 1.5; font-size: 12px; }
+.pc-clients-note svg { flex: 0 0 16px; }
+.pc-clients-feedback { color: var(--muted); margin: 0 0 14px; }
+.pc-clients-feedback.is-error { color: var(--red); }
+.pc-clients-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px; }
+.pc-client { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; min-width: 0; }
+.pc-client-header { display: flex; align-items: center; gap: 10px; padding: 12px; border-bottom: 1px solid var(--border); }
+.pc-client-header h2 { font-size: 15px; flex: 1; min-width: 0; margin: 0; font-weight: 650; }
+.pc-client-icon { width: 33px; height: 33px; display: grid; place-items: center; color: var(--cyan); background: var(--surface2); border-radius: 7px; }
+.pc-client-choice { font-size: 11px; padding: 4px 7px; }
+.pc-client-mode { display: flex; align-items: flex-start; gap: 9px; padding: 12px; min-height: 74px; }
+.pc-client-mode + .pc-client-mode { border-top: 1px solid var(--border); }
+.pc-client-mode > svg { flex: 0 0 16px; color: var(--muted); }
+.pc-client-mode .btn { flex: 0 0 auto; min-height: 27px; }
+.pc-client-detail { flex: 1; min-width: 0; font-size: 12px; }
+.pc-client-detail strong { font-weight: 620; }
+.pc-client-detail strong small { display: inline-block; font-size: 10px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.pc-client-detail p { margin: 4px 0 0; font-size: 11px; color: var(--muted); line-height: 1.35; }
+.pc-client-state { display: flex; align-items: center; gap: 5px; margin-top: 4px; color: var(--muted); }
+.pc-client-state i { background: var(--muted); width: 6px; height: 6px; border-radius: 100%; flex: 0 0 6px; }
+.pc-client-state i[data-state="owned"] { background: var(--green); }
+.pc-client-state i[data-state="external"] { background: var(--amber); }
+.pc-client-preference { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 5px 8px; color: var(--muted); font-size: 11px; }
+.pc-workflow { margin-top: 30px; border-top: 1px solid var(--border); padding-top: 20px; }
+.pc-workflow-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.pc-workflow-toolbar .btn { max-width: 100%; }
+.pc-workflow-toolbar .btn span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pc-workflow-toolbar .btn svg { flex-shrink: 0; }

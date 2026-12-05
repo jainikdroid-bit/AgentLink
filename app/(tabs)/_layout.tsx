@@ -2,10 +2,11 @@ import { useTheme } from "../../src/theme/useTheme"
 import { Tabs } from "expo-router"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
+import { workflowCopy } from "../../src/i18n/workflow"
 
 export default function TabLayout() {
   const palette = useTheme()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   return (
     <Tabs
@@ -40,6 +41,13 @@ export default function TabLayout() {
         options={{
           title: t("hardware.tab"),
           tabBarIcon: ({ color, size }) => <Ionicons name="pulse-outline" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="workflow"
+        options={{
+          title: workflowCopy(i18n.language).tab,
+          tabBarIcon: ({ color, size }) => <Ionicons name="git-network-outline" size={size} color={color} />,
         }}
       />
       <Tabs.Screen

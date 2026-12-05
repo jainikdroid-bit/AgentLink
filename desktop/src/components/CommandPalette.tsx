@@ -5,6 +5,7 @@ import {
   Clock,
   FolderGit2,
   FolderOpen,
+  Layers3,
   Globe,
   MessageSquare,
   Palette,
@@ -45,7 +46,7 @@ interface CommandPaletteProps {
   onSelectProject: (directory: string) => void
   onRunSlashCommand: (commandName: string) => void
   onSelectAgent: (agentName: string) => void
-  onSelectNav: (nav: "chats" | "acp" | "workspace" | "server" | "runtime" | "automations" | "settings") => void
+  onSelectNav: (nav: "chats" | "acp" | "workspace" | "server" | "runtime" | "clients" | "automations" | "settings") => void
   onSelectTheme: (theme: ThemeId) => void
   onToggleTerminal: () => void
   onToggleSidebar: () => void
@@ -162,6 +163,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: t(lang, "navServer"),
         icon: <Server size={14} />,
         run: () => onSelectNav("server"),
+      },
+      {
+        id: "nav-clients",
+        group: t(lang, "paletteGroupNav"),
+        label: lang === "ru" ? "Клиенты на ПК" : "PC clients",
+        icon: <Layers3 size={14} />,
+        run: () => onSelectNav("clients"),
       },
       {
         id: "nav-runtime",
