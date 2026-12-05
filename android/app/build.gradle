@@ -89,6 +89,18 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 
+def isolatedQa = findProperty('agentlinkIsolatedQa') == 'true'
+def productionRelease = findProperty('agentlinkProductionRelease') == 'true'
+def releaseSigningNames = ['RELEASE_STORE_FILE', 'RELEASE_STORE_PASSWORD', 'RELEASE_KEY_ALIAS', 'RELEASE_KEY_PASSWORD']
+def missingReleaseSigning = releaseSigningNames.findAll { !System.getenv(it)?.trim() }
+if (productionRelease && (isolatedQa || !missingReleaseSigning.isEmpty())) {
+    throw new GradleException('Production AgentLink release needs all required release signing settings and cannot use the isolated QA package.')
+}
+if (productionRelease && !file(System.getenv('RELEASE_STORE_FILE')).isFile()) {
+    throw new GradleException('The configured production signing file is unavailable.')
+}
+
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 

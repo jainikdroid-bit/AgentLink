@@ -1,6 +1,6 @@
 # AgentLink artifact verification
 
-Run against the exact files intended for release, before uploading. This is a read-only check, not a build, signing, install, or publication step. It requires Node.js, Java on PATH, Android SDK Build Tools (the directory with `aapt` and `lib/apksigner.jar`), and the 7-Zip CLI. Prefer the same Build Tools revision as the Android build.
+For a production Android build, pass `-PagentlinkProductionRelease=true` to the Gradle release task. It refuses to configure without all signing inputs or when the isolated QA package is requested. Keep signing values in the authorized signing environment, not in command history. Then run the verifier against the exact files intended for release, before uploading. This is a read-only check, not a build, signing, install, or publication step. It requires Node.js, Java on PATH, Android SDK Build Tools (the directory with `aapt` and `lib/apksigner.jar`), and the 7-Zip CLI. Prefer the same Build Tools revision as the Android build.
 
 Place the artifacts and `SHA256SUMS-<version>` in one directory. The manifest uses `<64 hex SHA256>  <filename>` with bare asset names:
 
