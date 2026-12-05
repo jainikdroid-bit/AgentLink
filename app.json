@@ -2,7 +2,7 @@
   "expo": {
     "name": "AgentLink",
     "slug": "opencode-mobile",
-    "version": "0.27.6",
+    "version": "0.27.7",
     "orientation": "portrait",
     "scheme": "opencode",
     "userInterfaceStyle": "automatic",
@@ -35,7 +35,7 @@
     },
     "android": {
       "package": "cc.agentlabs.opencode",
-      "versionCode": 94,
+      "versionCode": 95,
       "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -50,7 +50,19 @@
       "expo-router",
       "./plugins/withKeyboardInsets",
       "expo-secure-store",
-      ["expo-share-intent", { "androidIntentFilters": ["text/*", "image/*", "application/json"], "androidMultiIntentFilters": ["image/*"] }],
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": [
+            "text/*",
+            "image/*",
+            "application/json"
+          ],
+          "androidMultiIntentFilters": [
+            "image/*"
+          ]
+        }
+      ],
       "expo-local-authentication",
       [
         "expo-notifications",

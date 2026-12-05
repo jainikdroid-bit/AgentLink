@@ -1,0 +1,5 @@
+v0.27.7 - AgentLink usability and reliability
+- Open the Windows MCP store directly and keep the active chat when navigating.
+- Pair by code or open phone-local models directly from the Android home screen.
+- Improve onboarding touch targets and keep connection screens clear of animated overlays.
+- Refresh the Windows runtime and Android framework dependencies.
