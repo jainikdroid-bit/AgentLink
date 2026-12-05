@@ -12,7 +12,7 @@ test("strict SFW projection strips HTML, media, downloads, arbitrary URLs and ad
     nsfwLevel: 3,
     creator: { username: "test", image: "https://example.test/a.jpg" },
     description: "<img src='http://example.test/leak'/>",
-    modelVersions: [{ baseModel: "SDXL", images: [{ url: "https://example.test/img" }], downloadUrl: "https://example.test/file" }],
+    modelVersions: [{ baseModel: "SDXL", files:[{name:"sample.gguf"},{name:"sample.safetensors",metadata:{format:"SafeTensor"}}], images: [{ url: "https://example.test/img" }], downloadUrl: "https://example.test/file" }],
     url: "https://example.test/alternate",
   })
   const inputs = [
@@ -22,7 +22,7 @@ test("strict SFW projection strips HTML, media, downloads, arbitrary URLs and ad
     item(18, "LORA", { availability: "Private" }), item("//example.test", "LORA"),
   ]
   assert.deepEqual(parseCivitaiItems({ items: inputs }, "LORA"), [
-    { id:11, type:"LORA", name:"demo name", creator:"test", baseModel:"SDXL" },
+    { id:11, type:"LORA", name:"demo name", creator:"test", baseModel:"SDXL", formats:["GGUF","SafeTensor"] },
   ])
   assert.equal(parseCivitaiItems({ items: "not-an-array" }, "all"), null)
 })

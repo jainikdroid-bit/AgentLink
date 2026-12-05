@@ -31,7 +31,14 @@ export function parseCivitaiItems(body: unknown, type: CivitaiModelFilter): Civi
     const creator = clean(record(item.creator)?.username, 60)
     const version = Array.isArray(item.modelVersions) ? record(item.modelVersions[0]) : null
     const baseModel = clean(version?.baseModel, 70)
-    models.push({ id, name, type: reportedType, creator, baseModel })
+    const formats = new Set<string>()
+    for (const rawFile of Array.isArray(version?.files) ? version.files.slice(0,24) : []) {
+      const file = record(rawFile)
+      const kind = clean(record(file?.metadata)?.format,24)
+      if (typeof file?.name === "string" && /\.gguf$/i.test(file.name)) formats.add("GGUF")
+      if (/^[A-Za-z0-9][A-Za-z0-9 _.+-]*$/.test(kind)) formats.add(kind)
+    }
+    models.push({ id, name, type: reportedType, creator, baseModel, formats:[...formats].slice(0,5) })
     seen.add(id)
     if (models.length >= displayLimit) break
   }
@@ -76,7 +83,6 @@ export function createCivitaiSearch(request: typeof fetch = fetch) {
         nsfw: "false",
         limit: String(apiLimit),
         ...(type !== "all" ? { types: type as string } : {}),
-        primaryFileOnly: "true",
         ...(query ? { query } : {}),
       }).toString()
       const response = await request(url, {

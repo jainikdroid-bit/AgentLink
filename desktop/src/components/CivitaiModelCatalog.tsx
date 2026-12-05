@@ -86,6 +86,7 @@ export function CivitaiModelCatalog({ lang, onOpenError }: { lang: Lang; onOpenE
             <div className="civitai-result-copy">
               <strong>{model.name}</strong>
               <p>{[label(model.type), model.creator, model.baseModel].filter(Boolean).join(" · ")}</p>
+              <p>{lang === "ru" ? "Формат по данным Civitai: " : "Format reported by Civitai: "}{model.formats.join(", ") || "—"}</p>
             </div>
             <button type="button" className="btn btn-ghost btn-sm" aria-label={w("Open on Civitai: ", "Открыть в Civitai: ") + model.name}
               title={"https://civitai.com/models/" + model.id} onClick={() => void open(model.id)}>

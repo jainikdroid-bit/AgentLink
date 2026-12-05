@@ -387,7 +387,7 @@ export const civitaiModelTypes = [
 ] as const
 export type CivitaiModelType = typeof civitaiModelTypes[number]
 export type CivitaiModelFilter = CivitaiModelType | "all"
-export interface CivitaiModel { id: number; name: string; type: string; creator: string; baseModel: string }
+export interface CivitaiModel { id: number; name: string; type: string; creator: string; baseModel: string; formats: string[] }
 export interface CivitaiSearchInput { query: string; type: CivitaiModelFilter }
 export type CivitaiSearchResult = { ok: true; models: CivitaiModel[] } | {
   ok: false
