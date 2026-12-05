@@ -63,6 +63,9 @@ function valueAt(catalog: unknown, key: string): string {
 for (const file of fs.readdirSync(I18N_DIR).filter((f) => f.endsWith(".json") && f !== "en.json")) {
   test(`${file} has the same keys and placeholders as en.json`, () => {
     const catalog = JSON.parse(fs.readFileSync(path.join(I18N_DIR, file), "utf8"))
+    for (const action of ["pairCode.button", "workspace.phoneModels"]) {
+      assert.notEqual(valueAt(catalog, action), valueAt(en, action), `${file}: untranslated action "${action}"`)
+    }
     const enKeys = new Set(flattenKeys(en))
     const keys = new Set(flattenKeys(catalog))
     assert.deepEqual([...enKeys].filter((k) => !keys.has(k)), [], `${file}: keys missing`)
