@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import {Alert,Linking,ScrollView,Text,TextInput,TouchableOpacity,View} from "react-native"
 import {useTranslation} from "react-i18next"
+import PhoneCivitaiCatalog from "../src/components/PhoneCivitaiCatalog"
 import {useTheme} from "../src/theme/useTheme"
 import {phoneStats,localProgress,cancelLocal,installedModel,downloadModel,removeModel,generateLocal,generatePhoneChat,type PhoneStats,type LocalProgress} from "../src/lib/native-local-models"
 import {localPreset,appendBenchmark,validBenchmark,BENCHMARK_PROMPT,type LocalBenchmark,type LocalPreset} from "../src/lib/local-benchmark"
@@ -151,6 +152,7 @@ export default function PhoneModels(){
    })}
   </View>
   <View style={box}><Text style={title}>Hugging Face · GGUF</Text><TextInput value={query} onChangeText={setQuery} editable={!busy} style={input} autoCapitalize="none"/>{btn(w("search"),search)}{repos.map(name=>btn(name,()=>browse(name)))}{repo?<Text style={text}>{repo}</Text>:null}{files.map(m=><TouchableOpacity key={m.sha256} disabled={busy} onPress={()=>{setChosen(m);setRate(null);setStatus("")}} style={{padding:10,borderWidth:1,borderRadius:8,borderColor:chosen?.sha256===m.sha256?p.cyan:p.border}}><Text style={text}>{m.file} · {(m.bytes/1024**3).toFixed(2)} GiB</Text><Text style={{color:p.muted}}>{fitLabel(m)}</Text></TouchableOpacity>)}</View>
+  <PhoneCivitaiCatalog />
   {chosen&&<View style={box}><Text style={title}>{chosen.file}</Text><Text style={{color:p.muted}}>{w("downloadBody")}</Text><Text style={text}>{fitLabel(chosen,installed)}</Text>{btn(installed?w("downloaded"):w("download"),download,installed)}{btn(w("remove"),remove)}<Text style={text}>{w("performancePreset")}</Text><View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{(["eco","balanced","quality"] as const).map(mode=>btn((mode===preset?"✓ ":"")+w("preset_"+mode),()=>applyPreset(mode),!stats))}</View><Text style={text}>{w("context")}: {context}</Text><View style={{flexDirection:"row",gap:8}}>{[1024,2048,4096].map(n=>btn(String(n),()=>setContext(n)))}</View><Text style={text}>{w("threads")}: {threads}</Text><View style={{flexDirection:"row",gap:8}}>{[1,2,4,8].map(n=>btn(String(n),()=>setThreads(n)))}</View> <Text style={{color:p.muted}}>{chat.hint}</Text>
  {turns.length>0&&btn(chat.reset,()=>Alert.alert(chat.reset,"",[{text:t("common.cancel"),style:"cancel"},{text:chat.reset,style:"destructive",onPress:clearChat}]))}
  {turns.map((turn,index)=><View key={index} style={{borderTopWidth:1,borderColor:p.border,paddingVertical:8,gap:4}}>
