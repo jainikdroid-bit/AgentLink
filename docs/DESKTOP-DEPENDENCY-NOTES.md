@@ -1,0 +1,8 @@
+# Desktop dependency compatibility
+
+AgentLink packages Electron independently of npm's production dependency graph. For desktop release review, use full `npm audit` inside `desktop`; `npm audit --omit=dev` does not inspect the Electron runtime in the installer.
+
+- Electron is pinned to [45.6.1](https://releases.electronjs.org/release/v45.6.1), a supported stable runtime when this change was verified. Installing its npm package requires Node.js 22.12 or newer. The existing x64 Windows and x64/arm64 desktop targets remain compatible with Electron's 64-bit platform support policy.
+- Packaging uses the stable v26 line of electron-builder (26.18.1). Two narrow overrides move the tar dependency used by app-builder-lib and node-gyp to 8.1.3. Tar 7 is in the affected build-tool range; remove the overrides once upstream dependencies select a patched release themselves.
+- Full desktop npm audit on 2026-12-05: 11 moderate build-tool findings, zero high or critical, down from 14 findings including 3 high. The remaining reports are in the builder's transitive glob/minimatch tree. No supported stable update was shown for that complete tree; the audit-suggested downgrade is not an appropriate release fix. Avoid untrusted archive inputs during packaging and revisit when upstream ships a compatible update.
+- Windows x64 verification covered typecheck, desktop tests, production bundles, an isolated sandboxed Electron startup with working preload IPC, normal tar create/extract calls through both consumers, and creation of the x64 NSIS installer. macOS and Linux packages were not built in this check.
