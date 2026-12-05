@@ -36,6 +36,7 @@ import {
 } from "lucide-react"
 import type { AutoApproveConfig } from "../../shared/ipc-types"
 import { t, type Lang } from "../i18n"
+import { DesktopModelPicker } from "../components/DesktopModelPicker"
 import { MarkdownView } from "../components/MarkdownView"
 import { SessionDiffPanel } from "../components/SessionDiffPanel"
 import type { AttentionSessionItem } from "../components/AttentionBar"
@@ -2172,24 +2173,11 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                   </select>
                 )}
 
-                <select
-                  className="select"
-                  value={selectedModelKey}
-                  onChange={(e) => {
-                    setSelectedModelKey(e.target.value)
+                <DesktopModelPicker lang={lang} models={models} selectedKey={selectedModelKey}
+                  onSelect={(key) => {
+                    setSelectedModelKey(key)
                     setSelectedVariant("")
-                  }}
-                  aria-label={t(lang, "modelLabel")}
-                >
-                  <option value="">
-                    {t(lang, "modelLabel")}: {t(lang, "defaultModel")}
-                  </option>
-                  {models.map((m) => (
-                    <option key={`${m.providerID}::${m.modelID}`} value={`${m.providerID}::${m.modelID}`}>
-                      {m.providerName} / {m.name}
-                    </option>
-                  ))}
-                </select>
+                  }} />
 
                 {selectedModel && selectedModel.variants.length > 0 && (
                   <select

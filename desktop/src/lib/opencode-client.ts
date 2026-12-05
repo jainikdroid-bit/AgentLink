@@ -1,3 +1,4 @@
+import { isLocalProvider } from "../../../src/lib/model-source.ts"
 import type { SseEventMessage } from "../../shared/ipc-types"
 
 export type ServerApiVersion = "v1" | "v2"
@@ -67,6 +68,7 @@ export interface MessageWithParts {
 export interface ModelItem {
   providerID: string
   providerName: string
+  providerLocal?: boolean
   modelID: string
   name: string
   variants: string[]
@@ -912,12 +914,14 @@ export async function removePty(id: string, directory?: string): Promise<void> {
   })
 }
 
+const providerEndpointUrls = (value: unknown) => Array.isArray(value) ? value.filter((url): url is string => typeof url === "string") : []
+
 export async function listModels(directory?: string): Promise<ModelItem[]> {
   const api = await detectServerApi()
   if (api === "v2") {
     const query = directory ? { "location[directory]": directory } : undefined
     const [provRes, modRes] = await Promise.all([
-      window.agentLink.api<{ data?: Array<{ id: string; name: string }> }>({
+      window.agentLink.api<{ data?: Array<{ id: string; name: string; endpointUrls?: string[] }> }>({
         target: "server",
         path: "/api/provider",
         query,
@@ -933,10 +937,11 @@ export async function listModels(directory?: string): Promise<ModelItem[]> {
       }),
     ])
     if (!modRes.ok) return []
-    const provNames = new Map((provRes.data?.data || []).map((p) => [p.id, p.name || p.id]))
+    const providers = new Map((provRes.data?.data || []).map((p) => [p.id, p]))
     return (modRes.data?.data || []).map((m) => ({
       providerID: m.providerID,
-      providerName: provNames.get(m.providerID) || m.providerID,
+      providerName: providers.get(m.providerID)?.name || m.providerID,
+      providerLocal: isLocalProvider(m.providerID, providerEndpointUrls(providers.get(m.providerID)?.endpointUrls)),
       modelID: m.id,
       name: m.name || m.id,
       variants: (m.variants || []).map((v) => v.id).filter(Boolean),
@@ -947,6 +952,7 @@ export async function listModels(directory?: string): Promise<ModelItem[]> {
     all?: Array<{
       id: string
       name: string
+      endpointUrls?: string[]
       models?: Record<string, { id: string; name: string; variants?: Record<string, unknown> }>
     }>
     connected?: string[]
@@ -964,6 +970,7 @@ export async function listModels(directory?: string): Promise<ModelItem[]> {
       items.push({
         providerID: p.id,
         providerName: p.name || p.id,
+        providerLocal: isLocalProvider(p.id, providerEndpointUrls(p.endpointUrls)),
         modelID: m.id,
         name: m.name || m.id,
         variants: m.variants ? Object.keys(m.variants) : [],

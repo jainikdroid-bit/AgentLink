@@ -1,27 +1,14 @@
 import { useTheme, useThemedStyles } from "../../theme/useTheme"
-import { useState, useCallback, useMemo, useRef } from "react"
+import { useState, useCallback, useMemo } from "react"
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import BottomSheet, { BottomSheetBackdrop, BottomSheetSectionList, BottomSheetTextInput } from "@gorhom/bottom-sheet"
 import { useTranslation } from "react-i18next"
-import { matchesSource, countBySource, type SourceFilter } from "../../lib/model-source"
+import { countBySource, type SourceFilter } from "../../lib/model-source"
 
-interface ModelItem {
-  providerID: string
-  providerName: string
-  modelID: string
-  modelName: string
-}
-
-interface Provider {
-  id: string
-  name: string
-  local?: boolean
-  models: Array<{ id: string; name: string }>
-}
-
+import { modelSections, selectedModel, type ModelItem, type ModelProvider } from "./model-picker-groups"
 interface Props {
-  providers: Provider[]
+  providers: ModelProvider[]
   selected: { providerID: string; modelID: string } | null
   isDark: boolean
   onSelect: (providerID: string, modelID: string) => void
@@ -34,50 +21,18 @@ export function ModelPicker({ providers, selected, isDark, onSelect, sheetRef }:
   const { t } = useTranslation()
   const [search, setSearch] = useState("")
   const [source, setSource] = useState<SourceFilter>("all")
-  const counts = useMemo(() => countBySource(Array.isArray(providers) ? providers : []), [providers])
+  const safeProviders = useMemo(() => Array.isArray(providers) ? providers : [], [providers])
+  const counts = useMemo(() => countBySource(safeProviders), [safeProviders])
 
-  const sections = useMemo(() => {
-    const list = Array.isArray(providers) ? providers : []
-    const q = search.toLowerCase()
-    const result = list
-      .filter((p) => matchesSource(p, source))
-      .map((p) => {
-        const models = (p.models || [])
-          .filter(
-            (m) =>
-              !q ||
-              m.id.toLowerCase().includes(q) ||
-              m.name.toLowerCase().includes(q) ||
-              p.name.toLowerCase().includes(q),
-          )
-          .map((m) => ({
-            providerID: p.id,
-            providerName: p.name || p.id,
-            modelID: m.id,
-            modelName: m.name || m.id,
-          }))
-        // Sort selected model to top within its group
-        if (selected) {
-          models.sort((a, b) => {
-            const aActive = a.providerID === selected.providerID && a.modelID === selected.modelID
-            const bActive = b.providerID === selected.providerID && b.modelID === selected.modelID
-            return aActive === bActive ? 0 : aActive ? -1 : 1
-          })
-        }
-        return { title: p.name || p.id, local: p.local === true, data: models }
-      })
-      .filter((s) => s.data.length > 0)
-    // Sort the section containing the selected model to the top
-    if (selected) {
-      result.sort((a, b) => {
-        const aHas = a.data.some((m) => m.providerID === selected.providerID && m.modelID === selected.modelID)
-        const bHas = b.data.some((m) => m.providerID === selected.providerID && m.modelID === selected.modelID)
-        return aHas === bHas ? 0 : aHas ? -1 : 1
-      })
-    }
-    return result
-  }, [providers, search, selected, source])
-
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  const sections = useMemo(() => modelSections(safeProviders, source, search, expanded), [safeProviders, source, search, expanded])
+  const activeModel = useMemo(() => selectedModel(safeProviders, selected), [safeProviders, selected])
+  const toggle = (id: string) => setExpanded(current => {
+    const next = new Set(current)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
   const handleSelect = useCallback(
     (providerID: string, modelID: string) => {
       onSelect(providerID, modelID)
@@ -105,11 +60,21 @@ export function ModelPicker({ providers, selected, isDark, onSelect, sheetRef }:
         <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />
       )}
       onChange={(idx) => {
-        if (idx === -1) setSearch("")
+        if (idx === -1) {
+          setSearch("")
+          setExpanded(new Set())
+        }
       }}
     >
       <View style={s.header}>
         <Text style={[s.title, isDark && s.textWhite]}>{t("chat.modelPicker.title")}</Text>
+        {activeModel && <View style={s.current} testID="model-current-selection" accessible accessibilityState={{ selected: true }}>
+          <Ionicons name="checkmark-circle" size={18} color={palette.cyan} />
+          <View style={s.rowText}>
+            <Text style={[s.rowName, isDark && s.textWhite]} numberOfLines={1}>{activeModel.modelName}</Text>
+            <Text style={[s.rowProvider, isDark && s.metaDark]} numberOfLines={1}>{activeModel.providerName}</Text>
+          </View>
+        </View>}
         <View style={s.sourceRow} testID="model-source-filter">
           {(["all", "local", "cloud"] as const).map((key) => (
             <TouchableOpacity
@@ -137,16 +102,21 @@ export function ModelPicker({ providers, selected, isDark, onSelect, sheetRef }:
       <BottomSheetSectionList
         sections={sections}
         keyExtractor={(item: ModelItem) => `${item.providerID}/${item.modelID}`}
-        renderSectionHeader={({ section }: { section: { title: string; local?: boolean } }) => (
-          <View style={[s.sectionHeader, isDark && s.sectionHeaderDark]}>
-            <Text style={[s.sectionTitle, isDark && s.metaDark]}>{section.title}</Text>
+        renderSectionHeader={({ section }: { section: ReturnType<typeof modelSections>[number] }) => (
+          <TouchableOpacity style={[s.sectionHeader, isDark && s.sectionHeaderDark]}
+            onPress={() => toggle(section.key)} disabled={!!search.trim()}
+            accessibilityRole="button" accessibilityState={{ expanded: section.open, disabled: !!search.trim() }}
+            testID={`model-provider-${section.key}`}>
+            <Ionicons name={section.open ? "chevron-down" : "chevron-forward"} size={16} color={palette.muted} />
+            <Text style={[s.sectionTitle, isDark && s.metaDark]} numberOfLines={1}>{section.title}</Text>
             {section.local ? (
               <View style={s.localBadge}>
                 <Ionicons name="hardware-chip-outline" size={12} color="#16a34a" />
                 <Text style={s.localBadgeText}>{t("chat.modelPicker.localBadge")}</Text>
               </View>
             ) : null}
-          </View>
+            <Text style={[s.rowProvider, isDark && s.metaDark]}>{section.count}</Text>
+          </TouchableOpacity>
         )}
         renderItem={({ item }: { item: ModelItem }) => {
           const active = selected?.providerID === item.providerID && selected?.modelID === item.modelID
@@ -189,10 +159,11 @@ const baseStyles = StyleSheet.create({
   },
   searchDark: { backgroundColor: "#1c2333", color: "#ffffff" },
   content: { paddingBottom: 40 },
+  current: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 5 },
   sectionHeader: {
     backgroundColor: "#141926",
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -213,6 +184,7 @@ const baseStyles = StyleSheet.create({
   sourceTextActive: { color: "#ffffff", fontWeight: "600" },
   sectionHeaderDark: { backgroundColor: "#0a0d14" },
   sectionTitle: {
+    flex: 1,
     fontSize: 12,
     fontWeight: "700",
     color: "#8a93a8",
