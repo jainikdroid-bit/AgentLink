@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, AppState } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
-import { useIsFocused, useNavigation } from "@react-navigation/native"
+import { useIsFocused, useNavigation } from "expo-router"
 import { useTranslation } from "react-i18next"
 import { checkForUpdate, dismissUpdate, CURRENT_VERSION, type AvailableUpdate } from "../lib/update-check"
 

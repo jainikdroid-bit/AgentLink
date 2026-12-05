@@ -60,7 +60,7 @@ export function EmptyState({ isDark, onPick }: Props) {
 }
 
 const s = StyleSheet.create({
-  wrap: { ...StyleSheet.absoluteFillObject },
+  wrap: { ...StyleSheet.absoluteFill },
   scroll: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 20 },
   content: { alignSelf: "center", width: "100%", maxWidth: 480 },
   marker: { width: 40, height: 40, borderWidth: 1, borderRadius: 10, alignItems: "center", justifyContent: "center" },

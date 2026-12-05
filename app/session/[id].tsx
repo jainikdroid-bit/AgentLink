@@ -15,11 +15,10 @@ import {
   AppState,
 } from "react-native"
 import { decodeReplyHex } from "../../src/lib/reply-link"
-import { useLocalSearchParams, Stack, useRouter, useFocusEffect, useNavigation } from "expo-router"
+import { useLocalSearchParams, Stack, useRouter, useFocusEffect, useIsFocused, useNavigation } from "expo-router"
 import { Ionicons } from "@expo/vector-icons"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTranslation } from "react-i18next"
-import { useIsFocused } from "@react-navigation/native"
 import * as ImagePicker from "expo-image-picker"
 import { useShare } from "../../src/stores/share"
 import * as ImageManipulator from "expo-image-manipulator"
@@ -1007,7 +1006,7 @@ ${text}` : text)
                     <Ionicons name="time-outline" size={14} color={palette.cyan} />
                     <Text style={s.loadEarlierText}>{t("session.loadEarlier")}</Text>
                   </TouchableOpacity>
-                ) : null
+                ) : undefined
               }
             />
             {/* Empty state rendered OUTSIDE the inverted list to avoid the
@@ -1286,7 +1285,7 @@ const baseStyles = StyleSheet.create({
   // Empty state overlay — sits on top of the (empty) inverted list, untransformed,
   // so its text/icon render upright and un-mirrored on Android.
   emptyOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: "center",
     alignItems: "center",
     paddingVertical: 64,

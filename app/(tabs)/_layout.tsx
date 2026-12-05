@@ -26,35 +26,35 @@ export default function TabLayout() {
         options={{
           title: t("nav.sessionsTab"),
           headerShown: false,
-          tabBarIcon: ({ color, size }) => <Ionicons name="chatbubbles-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name="chatbubbles-outline" size={size} color={typeof color === "string" ? color : focused ? palette.cyan : palette.muted} />,
         }}
       />
       <Tabs.Screen
         name="connections"
         options={{
           title: t("nav.connectionsTab"),
-          tabBarIcon: ({ color, size }) => <Ionicons name="server-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name="server-outline" size={size} color={typeof color === "string" ? color : focused ? palette.cyan : palette.muted} />,
         }}
       />
       <Tabs.Screen
         name="hardware"
         options={{
           title: t("hardware.tab"),
-          tabBarIcon: ({ color, size }) => <Ionicons name="pulse-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name="pulse-outline" size={size} color={typeof color === "string" ? color : focused ? palette.cyan : palette.muted} />,
         }}
       />
       <Tabs.Screen
         name="workflow"
         options={{
           title: workflowCopy(i18n.language).tab,
-          tabBarIcon: ({ color, size }) => <Ionicons name="git-network-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name="git-network-outline" size={size} color={typeof color === "string" ? color : focused ? palette.cyan : palette.muted} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: t("nav.settingsTab"),
-          tabBarIcon: ({ color, size }) => <Ionicons name="settings-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name="settings-outline" size={size} color={typeof color === "string" ? color : focused ? palette.cyan : palette.muted} />,
         }}
       />
     </Tabs>

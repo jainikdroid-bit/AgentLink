@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Animated, Easing, Modal, NativeEventEmitter, NativeModules, PixelRatio, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native"
+import { Animated, Easing, Modal, NativeEventEmitter, NativeModules, PixelRatio, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View, type ViewInstance, useWindowDimensions } from "react-native"
 import { WebView, type WebViewMessageEvent } from "react-native-webview"
 import { router } from "expo-router"
 import { useTranslation } from "react-i18next"
@@ -22,7 +22,7 @@ export function AvatarPreview({ character, opacity, height }: { character: Avata
   if (Platform.OS !== "android") return null
   return (
     <View pointerEvents="none" style={[s.preview, { opacity, height, width: Math.round(height / AVATAR_ASPECT) }]} testID={`avatar-preview-${character}`}>
-      <WebView
+      <WebView<unknown>
         key={character}
         source={AVATAR_SOURCES[character]}
         originWhitelist={["file://*"]}
@@ -65,7 +65,7 @@ export function FloatingCheri({ character = "cheri" }: { character?: AvatarChara
   }, [busy])
   const mood = avatarMood(info.status, activity, celebrating)
 
-  const web = useRef<WebView>(null)
+  const web = useRef<WebView<unknown>>(null)
   const [ready, setReady] = useState(false)
   useEffect(() => {
     if (ready) web.current?.injectJavaScript(`window.cheri && cheri.setMood(${JSON.stringify(mood)}); true;`)
@@ -82,7 +82,7 @@ export function FloatingCheri({ character = "cheri" }: { character?: AvatarChara
   }, [w, h, sw, sh, avatar.pos])
 
   const [menu, setMenu] = useState(false)
-  const box = useRef<View>(null)
+  const box = useRef<ViewInstance>(null)
   // Tell Android where she is: taps there pass through, a hold picks her up (CheriTouch.kt).
   const publishRect = useCallback(() => {
     const native = NativeModules.CheriTouch as { setRect?: (x: number, y: number, w: number, h: number, on: boolean) => void } | undefined
@@ -200,7 +200,7 @@ export function FloatingCheri({ character = "cheri" }: { character?: AvatarChara
   return (
     <>
       <Animated.View ref={box} pointerEvents="none" onLayout={publishRect} style={[s.window, { width: w, height: h, opacity: avatar.opacity, transform: pos.getTranslateTransform() }]} testID="floating-cheri">
-        <WebView
+        <WebView<unknown>
           ref={web}
           testID={`floating-character-${character}-${ready ? "ready" : "loading"}`}
           source={source}

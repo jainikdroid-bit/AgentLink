@@ -33,7 +33,7 @@ import { canInstallApps, installerAvailable, openInstallSettings } from "../../s
 import { CURRENT_VERSION, checkForUpdate, type AvailableUpdate } from "../../src/lib/update-check"
 import { MascotOf } from "../../src/components/Mascot"
 import { AvatarControls, AvatarPreview } from "../../src/components/FloatingCheri"
-import { useIsFocused } from "@react-navigation/native"
+import { useIsFocused } from "expo-router"
 import { MASCOT_KINDS, floatingCharacter } from "../../src/lib/mascot-choice"
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type LocalePreference } from "../../src/lib/i18n/locale-resolve"
 import { McpConnectors } from "../../src/components/McpConnectors"

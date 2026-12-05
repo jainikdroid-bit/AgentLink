@@ -1,0 +1,16 @@
+# Android SDK 58 migration trial
+
+This is an isolated source trial, not a release branch or signed APK. Preserve the existing SDK 54 QA branch until the new APK passes native and device acceptance.
+
+## Checked
+
+- The pinned Expo 58.1.1 dependency set resolved with a strict peer check, no `--force`, and no duplicate React Native peers. The current lock audit reports zero high or critical findings. Verify the fresh audit at shipping time.
+- Updated four router imports to use the public Expo Router exports. Completed the React Native 0.88 strict type migration for the affected view/input refs, list component props, fill styles, and WebView refs without disabling the checks.
+- TypeScript, version parity, and 634 shared tests passed. These tests are not proof that a new APK builds or updates an installed package.
+
+## Required before native or release approval
+
+1. Reconcile Expo's exact recommended React and React DOM patch, React type declarations, and TypeScript version. The current strict graph uses React/DOM/RSC 19.3.1, and `expo install --check` reports a mismatch. Do not waive it or use a forced install. See the [Expo SDK 58 guide](https://expo.dev/blog/how-to-upgrade-to-sdk-58) and [Router migration](https://docs.expo.dev/router/migrate/sdk-57-to-58/).
+2. Compare the native project to the official upgrade template without overwriting hand-maintained Gradle signing, APK variants, Kotlin modules, embedded Termux provider, tailnet AAR, llama.cpp build, or app links. Check changes to Android Gradle/JDK, SDK/NDK, and R8 defaults.
+3. Build the isolated Android variant and traverse first-run, pairing and deep links, app-resume/chat, project files, Sheets, terminal WebView, dictation and model download. Run the existing x86_64 emulator checks and confirm ARM64 real-device behavior, including the offline engine and permission controls.
+4. Use the normal release signer unless a new Android package identity is explicitly approved. Build and verify the exact production files; never publish the QA APK.

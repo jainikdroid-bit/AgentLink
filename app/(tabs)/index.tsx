@@ -1213,7 +1213,7 @@ const baseStyles = StyleSheet.create({
     opacity: 0.35,
   },
   mergeOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(7, 8, 12, 0.75)",
     alignItems: "center",
     justifyContent: "center",

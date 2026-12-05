@@ -2,7 +2,7 @@ import { useTheme, useThemedStyles } from "../src/theme/useTheme"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, StyleSheet, Alert, KeyboardAvoidingView, Platform, ActivityIndicator, Modal, Pressable } from "react-native"
 import { Stack, router, useLocalSearchParams } from "expo-router"
-import { useIsFocused } from "@react-navigation/native"
+import { useIsFocused } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
@@ -252,7 +252,7 @@ function BoundAgentChat({ params }: { params: AgentRoute }) {
           nearBottom.current = contentOffset.y + layoutMeasurement.height > contentSize.height - 120
         }}
         scrollEventThrottle={100}
-        ListFooterComponent={state.busy && lastItem?.type !== "thought" ? <ActivityIndicator style={s.busy} color={palette.cyan} /> : null}
+        ListFooterComponent={state.busy && lastItem?.type !== "thought" ? <ActivityIndicator style={s.busy} color={palette.cyan} /> : undefined}
       />
       {state.pendingPermissions.map((request) => (
         <PermissionCard key={String(request.requestId)} request={request} agent={agentName} onAnswer={(optionId) => void chat.answer(request.requestId, optionId).catch(() => undefined)} />

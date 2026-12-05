@@ -150,7 +150,7 @@ const s = StyleSheet.create({
   led: { height: 3, borderRadius: 1.5 },
   cable: { position: "absolute", backgroundColor: cyber.magenta, borderRadius: 3, opacity: 0.9, alignItems: "flex-end" },
   spark: { width: 6, height: 6, borderRadius: 3, backgroundColor: cyber.amber, margin: 1 },
-  overlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(7,8,12,0.55)", paddingHorizontal: 16 },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(7,8,12,0.55)", paddingHorizontal: 16 },
   over: { color: cyber.red, fontFamily: cyber.mono, fontSize: 15, fontWeight: "700", letterSpacing: 1 },
   quip: { color: cyber.text, fontSize: 12, textAlign: "center", marginTop: 6, marginBottom: 8 },
   hint: { color: cyber.cyan, fontFamily: cyber.mono, fontSize: 12 },

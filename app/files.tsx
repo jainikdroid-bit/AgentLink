@@ -161,7 +161,7 @@ export default function FilesScreen() {
                     <Ionicons name="arrow-up" size={20} color="#0891b2" />
                     <Text style={[s.rowName, { color: "#0891b2" }]}>{t("files.up")}</Text>
                   </TouchableOpacity>
-                ) : null
+                ) : undefined
               }
               ListEmptyComponent={<Text style={[subtle, s.empty]}>{t("files.empty")}</Text>}
               renderItem={({ item }) => (
@@ -228,7 +228,7 @@ function FileViewer({
           keyExtractor={(_, i) => String(i)}
           initialNumToRender={40}
           windowSize={10}
-          ListFooterComponent={file.clipped ? <Text style={[s.subtle, s.clipped]}>{t("files.clipped")}</Text> : null}
+          ListFooterComponent={file.clipped ? <Text style={[s.subtle, s.clipped]}>{t("files.clipped")}</Text> : undefined}
           renderItem={({ item, index }) => (
             <View style={s.codeRow}>
               <Text style={[s.lineNo, { minWidth: 10 + numbered.gutter * 8 }]}>{index + 1}</Text>

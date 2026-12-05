@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, useColorScheme, ActivityIndicator, Alert } from "react-native"
+import { View, Text, TextInput, type TextInputInstance, TouchableOpacity, ScrollView, StyleSheet, useColorScheme, ActivityIndicator, Alert } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Stack, useLocalSearchParams } from "expo-router"
 import { WebView, type WebViewMessageEvent } from "react-native-webview"
@@ -42,10 +42,10 @@ export default function TerminalScreen() {
   )
 
   const insets = useSafeAreaInsets()
-  const inputRef = useRef<TextInput>(null)
+  const inputRef = useRef<TextInputInstance>(null)
   const typed = useRef("")
   const [line, setLine] = useState("")
-  const web = useRef<WebView>(null)
+  const web = useRef<WebView<unknown>>(null)
   const socket = useRef<WebSocket | null>(null)
   const ptyId = useRef<string | null>(null)
   const pageReady = useRef(false)
@@ -220,7 +220,7 @@ export default function TerminalScreen() {
         {status === "connecting" ? <ActivityIndicator size="small" /> : null}
       </View>
 
-      <WebView
+      <WebView<unknown>
         ref={web}
         style={s.web}
         originWhitelist={["*"]}
