@@ -199,6 +199,21 @@ android {
     }
 }
 
+// Floating avatars use file:///android_asset; a fresh checkout must produce the offline scenes.
+def generateOfflineAvatars = tasks.register("generateOfflineAvatars", Exec) {
+    workingDir projectRoot
+    inputs.files(file("${projectRoot}/scripts/build-cheri3d.mjs"), file("${projectRoot}/scripts/build-companions3d.mjs"),
+        file("${projectRoot}/package-lock.json"))
+    inputs.dir(file("${projectRoot}/web/cheri3d"))
+    inputs.dir(file("${projectRoot}/web/companions3d"))
+    outputs.files(
+        file('src/main/assets/cheri3d/index.html'), file('src/main/assets/cheri3d/cheri.vrm'),
+        file('src/main/assets/cheri3d/cheri-anim.json'), file('src/main/assets/companions3d/byte.html'),
+        file('src/main/assets/companions3d/orbit.html'))
+    commandLine 'node', 'scripts/build-cheri3d.mjs'
+}
+tasks.named("preBuild").configure { dependsOn generateOfflineAvatars }
+
 dependencies {
     // on-device llama.cpp engine (libagentlink_local.so), built from app/src/main/cpp
     implementation project(':localmodel')
