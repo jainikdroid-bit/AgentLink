@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 import { useTheme } from "../theme/useTheme"
 import { generatePhoneChat } from "../lib/native-local-models"
 import type { HfFile } from "../lib/phone-models"
-import { MAX_AGENT_REQUEST, parsePhoneDecision, phoneActionCommand, phoneAgentPrompt, phoneGrantKey, type PhoneAction } from "../lib/phone-local-agent"
+import { MAX_AGENT_REQUEST, parsePhoneDecision, phoneActionCommand, phoneAgentPrompt, phoneGrantKey, validSshAlias, type PhoneAction } from "../lib/phone-local-agent"
 import { runInTermux, termuxState } from "../lib/termux"
 import { useSpeech } from "../lib/speech"
 
@@ -17,6 +17,7 @@ interface Props {
   busy: boolean
   runLocked: (fn: () => Promise<void>) => Promise<void>
 }
+const SSH_PROFILE_KEY = "agentlink-phone-ssh-profile-v1"
 
 export default function PhoneLocalAgent(props: Props) {
   return <PhoneAgentPanel key={props.model.sha256} {...props} />
@@ -30,15 +31,26 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
   const [request, setRequest] = useState("")
   const [pending, setPending] = useState<PhoneAction | null>(null)
   const [result, setResult] = useState("")
+  const [sshAlias, setSshAlias] = useState("")
+  const [sshDraft, setSshDraft] = useState("")
   const speech = useSpeech(text => setRequest(text.slice(0, MAX_AGENT_REQUEST)))
   const running = useRef(false)
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  useEffect(() => {
+    let active = true
+    void AsyncStorage.getItem(SSH_PROFILE_KEY).then(alias => {
+      if (active && alias && validSshAlias(alias)) { setSshAlias(alias); setSshDraft(alias) }
+    }).catch(() => {})
+    return () => { active = false }
+  }, [])
   const live = () => mounted.current && AppState.currentState === "active"
-  const keyFor = (tool: PhoneAction["tool"]) => phoneGrantKey(model.sha256, tool)
+  const keyFor = (tool: PhoneAction["tool"]) => phoneGrantKey(model.sha256, tool, sshAlias)
   const description = (action: PhoneAction) => action.tool === "git_status"
     ? l("Показать статус Git в ~/agentlink-workspace", "Read Git status in ~/agentlink-workspace")
-    : l("Проверить синтаксис Python, не запуская код", "Check Python syntax without running the code")
+    : action.tool === "python_check"
+      ? l("Проверить синтаксис Python, не запуская код", "Check Python syntax without running the code")
+      : l("Узнать аптайм по SSH: ", "Read uptime over SSH: ") + sshAlias
   const run = (fn: () => Promise<void>) => {
     if (busy || running.current || !live()) return
     running.current = true
@@ -54,7 +66,7 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
       return
     }
     if (!live()) return
-    const r = await runInTermux(phoneActionCommand(action), "", "15")
+    const r = await runInTermux(phoneActionCommand(action, sshAlias), "", "15")
     if (!mounted.current) return
     setResult([description(action), l("Код выхода: ", "Exit code: ") + r.exitCode,
       r.error, r.stdout.slice(0, 3000), r.stderr.slice(0, 2000)].filter(Boolean).join("\n"))
@@ -62,7 +74,7 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
   const propose = () => run(async () => {
     setPending(null)
     setResult("")
-    const out = await generatePhoneChat(model, [phoneAgentPrompt(request)], context, threads, 512)
+    const out = await generatePhoneChat(model, [phoneAgentPrompt(request, !!sshAlias)], context, threads, 512)
     if (out.cancelled || !mounted.current) return
     const decision = parsePhoneDecision(out.text)
     if (!decision) {
@@ -70,6 +82,10 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
       return
     }
     if ("answer" in decision) { setResult(decision.answer); return }
+    if (decision.action.tool === "ssh_uptime" && !sshAlias) {
+      setResult(l("Сначала выбери SSH-профиль Termux.", "Select a Termux SSH profile first."))
+      return
+    }
     if (await AsyncStorage.getItem(keyFor(decision.action.tool)).catch(() => null) === "allow" && live()) {
       await execute(decision.action)
     } else if (mounted.current) setPending(decision.action)
@@ -84,8 +100,18 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
     })
   }
   const revoke = () => run(async () => {
-    await AsyncStorage.multiRemove([keyFor("git_status"), keyFor("python_check")])
+    const marker = phoneGrantKey(model.sha256, "ssh_uptime", "marker").slice(0, -"marker".length)
+    const sshKeys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(marker))
+    await AsyncStorage.multiRemove([keyFor("git_status"), keyFor("python_check"), ...sshKeys])
     setResult(l("Постоянные разрешения этой модели отозваны.", "This model's saved permissions were revoked."))
+  })
+  const saveSshProfile = () => run(async () => {
+    const alias = sshDraft.trim()
+    if (alias && !validSshAlias(alias)) throw new Error(l("Введи только имя SSH-профиля.", "Enter only an SSH profile name."))
+    if (alias) await AsyncStorage.setItem(SSH_PROFILE_KEY, alias)
+    else await AsyncStorage.removeItem(SSH_PROFILE_KEY)
+    setSshAlias(alias)
+    setSshDraft(alias)
   })
   const button = (label: string, onPress: () => void, disabled = false) =>
     <TouchableOpacity accessibilityRole="button" disabled={busy || disabled} onPress={onPress}
@@ -94,9 +120,15 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
     </TouchableOpacity>
   return <View style={{gap:8,borderTopWidth:1,borderColor:p.border,paddingTop:12}} testID="phone-local-agent">
     <Text style={{color:p.cyan,fontWeight:"700"}}>{l("Локальный агент · эксперимент", "Phone-local agent · experimental")}</Text>
-    <Text style={{color:p.muted}}>{l("Модель работает на телефоне. Доступны статус Git и проверка синтаксиса Python через Termux. Сеть и внешние инструменты не подключены.",
-      "The model runs on this phone. Termux can read Git status and check Python syntax. Network and external tools are not connected.")}</Text>
+    <Text style={{color:p.muted}}>{l("Модель работает на телефоне. Через Termux доступны статус Git, проверка синтаксиса Python и аптайм по SSH для выбранного профиля.",
+      "The model runs on this phone. Termux can read Git status, check Python syntax, and read uptime via the chosen SSH profile.")}</Text>
     {button(l("Настроить Termux", "Set up Termux"), () => router.push("/termux-setup"))}
+    <Text style={{color:p.muted}}>{l("SSH: имя уже настроенного профиля Termux. Оставь пустым, чтобы отключить. Нужен известный ключ сервера; настройки роутера не меняются.",
+      "SSH: enter a configured Termux profile name, or leave blank to disable. The host key must already be known; router settings are not changed.")}</Text>
+    <TextInput value={sshDraft} onChangeText={setSshDraft} editable={!busy&&!pending} maxLength={63} autoCapitalize="none" autoCorrect={false}
+      accessibilityLabel={l("SSH-профиль Termux", "Termux SSH profile")}
+      placeholder="myrouter" placeholderTextColor={p.muted} style={{color:p.text,padding:8,borderWidth:1,borderColor:p.border,borderRadius:6}} />
+    {button(l("Сохранить SSH-профиль", "Save SSH profile"), saveSshProfile, !!pending || sshDraft===sshAlias)}
     <TextInput value={request} onChangeText={setRequest} editable={!busy} maxLength={MAX_AGENT_REQUEST}
       accessibilityLabel={l("Задача локальному агенту", "Phone-local agent task")}
       placeholder={l("Например: проверь синтаксис Python: print(42)", "For example: check Python syntax: print(42)")}

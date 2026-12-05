@@ -30,8 +30,10 @@ test("the workspace is fixed and compile-only passes source as escaped stdin, no
   assert.doesNotMatch(check, /sys\.stdin\.read\(\)\s*\)\s*;\s*exec/)
 })
 
-test("the prompt advertises only the two actually supported tools", () => {
+test("the prompt advertises SSH only after a profile is selected", () => {
   assert.match(phoneAgentPrompt("Check Python syntax"), /never runs it/)
+  assert.doesNotMatch(phoneAgentPrompt("Uptime?"), /ssh_uptime/)
+  assert.match(phoneAgentPrompt("Uptime?",true), /ssh_uptime/)
   assert.throws(() => phoneAgentPrompt("x".repeat(1801)))
 })
 
@@ -40,4 +42,18 @@ test("saved authorization scope depends on the exact model and exact supported t
   assert.notEqual(phoneGrantKey("a".repeat(64), "git_status"), phoneGrantKey("a".repeat(64), "python_check"))
   assert.throws(() => phoneGrantKey("publisher/name", "git_status"))
   assert.throws(() => phoneGrantKey("a".repeat(64), "shell" as never))
+  assert.notEqual(phoneGrantKey("a".repeat(64), "ssh_uptime", "router-a"),phoneGrantKey("a".repeat(64), "ssh_uptime", "router-b"))
+})
+
+test("SSH destination is user-configured and SSH performs only a strict host-key checked uptime", () => {
+  assert.deepEqual(parsePhoneDecision('{"tool":"ssh_uptime"}'), {action:{tool:"ssh_uptime"}})
+  assert.equal(parsePhoneDecision('{"tool":"ssh_uptime","host":"router"}'), null)
+  assert.equal(parsePhoneDecision('{"tool":"ssh_uptime","command":"reboot"}'), null)
+  assert.throws(() => phoneActionCommand({tool:"ssh_uptime"}))
+  for (const alias of ["-V","root@router","router; reboot","router\nother","$(echo router)"]) {
+    assert.throws(() => phoneActionCommand({tool:"ssh_uptime"}, alias))
+  }
+  const command=phoneActionCommand({tool:"ssh_uptime"},"myrouter")
+  assert.match(command,/StrictHostKeyChecking=yes/)
+  assert.match(command,/RemoteCommand=none -- 'myrouter' uptime$/)
 })
