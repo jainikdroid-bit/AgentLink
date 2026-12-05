@@ -95,12 +95,17 @@ const messageText = events => events.filter(e => e.data?.method === 'session/upd
 test('paired launcher: two clients share an ACP turn, resume by cursor, and deliver approval exactly once', { timeout: 10000 }, async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'acp-cross-client-'))
   const script = path.join(root, 'fixture.cjs')
+  const project = path.join(root, 'worktree')
+  await fs.mkdir(project)
+  await fs.writeFile(path.join(project, 'README.md'), 'Project fixture, no real data.')
+  await fs.writeFile(path.join(project, '.env'), 'omitted')
+  await fs.writeFile(path.join(root, 'not-in-project.txt'), 'omitted')
   const password = randomUUID()
   const protocolSession = 'shared-fixture-session'
   await fs.writeFile(script, agentScript)
   const acp = createAcpBridge({
     agents:[{ id:'fixture', name:'Session fixture', bin:'fixture', cmd:process.execPath, args:[script], direct:true }],
-    detect:() => true, catalogFile:path.join(root, 'sessions.json'),
+    detect:() => true, catalogFile:path.join(root, 'sessions.json'), projectRoots:() => [root],
   })
   const launcher = createLauncher({ readPassword:() => password, readState:() => ({}), acp })
   const server = http.createServer((req, res) => void launcher.handle(req, res))
@@ -111,13 +116,22 @@ test('paired launcher: two clients share an ACP turn, resume by cursor, and deli
   const unauthenticated = client(server.address().port)
   try {
     assert.equal((await unauthenticated.call('GET', '/acp/agents')).status, 401)
-    const start = await desktop.call('POST', '/acp/start', { agent:'fixture', cwd:root })
+    const start = await desktop.call('POST', '/acp/start', { agent:'fixture', cwd:project })
     assert.equal(start.status, 200)
     const id = start.body.id
     const base = '/acp/' + id
     const send = (c, data) => c.call('POST', base + '/send', data)
+    assert.equal((await unauthenticated.call('GET', base+'/project')).status, 401)
+    const scoped = await phone.call('GET', base+'/project')
+    assert.deepEqual(scoped, {status:200, body:{ok:true,cwd:await fs.realpath(project),files:['README.md'],truncated:false}})
+    assert.equal((await desktop.call('GET', base+'/project?file=README.md')).body.text, 'Project fixture, no real data.')
+    assert.equal((await desktop.call('GET', base+'/project?cwd='+encodeURIComponent(root))).status, 400)
+    assert.equal((await desktop.call('GET', base+'/project?file='+encodeURIComponent('../not-in-project.txt'))).status, 400)
+    assert.equal((await phone.call('GET', base+'/project?file=.env')).status, 403)
+    assert.equal((await phone.call('PUT', base+'/project', {file:'README.md'})).status, 405)
+    assert.equal((await send(phone, rpc('wrong-root', 'session/new', {cwd:root}))).status, 409)
     assert.equal((await send(desktop, rpc('d-init', 'initialize', { protocolVersion:1 }))).status, 200)
-    assert.equal((await send(desktop, rpc('d-session', 'session/new', { cwd:root, mcpServers:[] }))).status, 200)
+    assert.equal((await send(desktop, rpc('d-session', 'session/new', { cwd:project, mcpServers:[] }))).status, 200)
     const opened = await desktop.stream(base+'/events', e => e.data?.result?.sessionId === protocolSession)
     const sessionCursor = opened.at(-1).id
     const discovered = await phone.call('GET', '/acp/agents')

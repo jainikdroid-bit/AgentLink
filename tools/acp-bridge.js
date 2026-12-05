@@ -11,6 +11,7 @@
 //                                 sequence N on, then "live", then new messages as they come
 //   POST /acp/<id>/send <json>    one JSON-RPC message for the agent's stdin
 //   POST /acp/<id>/stop           stop the agent
+//   GET  /acp/<id>/project        preview the explicitly selected project, within local read roots
 //
 // It still runs no arbitrary commands: only agents from the table below, with fixed arguments (the third-party
 // adapters are pinned to the versions the ACP registry lists), in a folder that must already exist.
@@ -21,6 +22,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
+const { readSessionProject } = require('./acp-project-files.js')
 
 const WIN = process.platform === 'win32'
 const MAX_RUNNING = 4
@@ -397,14 +399,19 @@ function createAcpBridge(deps = {}) {
     const agent = agents.find((a) => a.id === (body && body.agent))
     if (!agent) return send(res, 400, { ok: false, error: 'unknown agent' })
     if (!installedIds().has(agent.id)) return send(res, 404, { ok: false, error: `${agent.name} is not installed on this computer` })
-    let cwd = os.homedir()
+    let cwd = os.homedir(), project = null
     if (body.cwd !== undefined && body.cwd !== null && body.cwd !== '') {
       if (typeof body.cwd !== 'string' || !path.isAbsolute(body.cwd)) return send(res, 400, { ok: false, error: 'the folder must be an absolute path' })
-      try { if (!fs.statSync(body.cwd).isDirectory()) throw new Error('not a folder') } catch { return send(res, 400, { ok: false, error: 'that folder does not exist on the computer' }) }
-      cwd = path.resolve(body.cwd)
+      try {
+        cwd = fs.realpathSync(body.cwd)
+        const info = fs.statSync(cwd)
+        if (!info.isDirectory()) throw new Error('not a folder')
+        project = { cwd, dev: info.dev, ino: info.ino }
+      } catch { return send(res, 400, { ok: false, error: 'that folder does not exist on the computer' }) }
     }
     if ([...sessions.values()].filter((s) => !s.exited).length >= MAX_RUNNING) return send(res, 429, { ok: false, error: `at most ${MAX_RUNNING} agents at once: stop one first` })
     const session = start(agent, cwd)
+    session.project = project
     send(res, 200, { ok: true, id: session.id, agent: agent.id, name: agent.name, cwd })
   }
 
@@ -432,6 +439,20 @@ function createAcpBridge(deps = {}) {
     const isRequest = message && message.jsonrpc === '2.0' && typeof message.method === 'string'
     const isResponse = message && message.jsonrpc === '2.0' && message.id !== undefined && message.id !== null && typeof message.method !== 'string' && ('result' in message || 'error' in message)
     if (!isRequest && !isResponse) return send(res, 400, { ok: false, error: 'not a JSON-RPC message' })
+    const cwdMethods = ['session/new', 'session/load', 'session/resume']
+    if (session.project && cwdMethods.includes(message.method)) {
+      let actual
+      try { actual = fs.realpathSync(message.params?.cwd) } catch {}
+      if (typeof actual !== 'string' || path.relative(session.cwd, actual) !== '') {
+        return send(res,409,{ok:false,error:'the chat must use its original project folder'})
+      }
+      if (message.method !== 'session/new') {
+        const saved = catalog.list().filter(row => row.agent === session.agent && row.sessionId === message.params?.sessionId)
+        if (saved.length && !saved.some(row => path.relative(row.cwd, actual) === '')) {
+          return send(res,409,{ok:false,error:'saved chat belongs to another project folder'})
+        }
+      }
+    }
     if(message.method==='session/load'){
       const saved=message.params?.sessionId
       if(typeof saved!=='string'||!saved||saved.length>512)return send(res,400,{ok:false,error:'invalid saved session id'})
@@ -471,11 +492,20 @@ function createAcpBridge(deps = {}) {
       if (route === '/acp/inbox' && req.method === 'GET') return send(res,200,{ok:true,events:inbox.list(),pushConfigured:push.enabled}),true
       if (route === '/acp/agents' && req.method === 'GET') return agentsRoute(res), true
       if (route === '/acp/start' && req.method === 'POST') return await startRoute(req, res), true
-      const m = /^\/acp\/([A-Za-z0-9_-]{6,32})\/(events|send|stop|queue)$/.exec(route)
+      const m = /^\/acp\/([A-Za-z0-9_-]{6,32})\/(events|send|stop|queue|project)$/.exec(route)
       if (!m) return send(res, 404, { ok: false, error: 'not found' }), true
       const session = sessions.get(m[1])
       if (!session) return send(res, 404, { ok: false, error: 'no such agent (it may have been stopped)' }), true
       if (m[2] === 'queue') return await queueRoute(req,res,session),true
+      if (m[2] === 'project' && req.method === 'GET') {
+        if (session.exited) return send(res,409,{ok:false,error:'the agent has stopped'}),true
+        if ([...url.searchParams.keys()].some(key => key !== 'file') || url.searchParams.getAll('file').length > 1) {
+          return send(res,400,{ok:false,error:'only a relative file may be selected'}),true
+        }
+        const result = await readSessionProject(session.project, url.searchParams.get('file'), deps.projectRoots?.())
+        if (session.exited) return send(res,409,{ok:false,error:'the agent has stopped'}),true
+        return send(res,200,{ok:true,...result}),true
+      }
       if (m[2] === 'events' && req.method === 'GET') return eventsRoute(req, res, session, url.searchParams), true
       if (m[2] === 'send' && req.method === 'POST') return await sendRoute(req, res, session), true
       if (m[2] === 'stop' && req.method === 'POST') { kill(session.child); return send(res, 200, { ok: true }), true }
