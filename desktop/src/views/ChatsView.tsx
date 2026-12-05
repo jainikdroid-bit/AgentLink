@@ -40,6 +40,7 @@ import { MarkdownView } from "../components/MarkdownView"
 import { SessionDiffPanel } from "../components/SessionDiffPanel"
 import type { AttentionSessionItem } from "../components/AttentionBar"
 import { buildMergePrompt } from "../lib/session-merge"
+import { preparePcModel, PcStartCancelled, pcText, isLlamaModel, getPcStartMode, type ModelSelection } from "../lib/pc-runtime"
 import {
   abortSession,
   createSession,
@@ -100,6 +101,7 @@ interface QueuedPrompt {
   id: string
   text: string
   attachments: PromptAttachment[]
+  model: ModelSelection | null
 }
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
@@ -684,8 +686,50 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
     }
   }, [])
 
+  const [preparing, setPreparing] = useState(0)
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
+  const resolvePromptModel = useCallback((sid: string): ModelSelection | null => {
+    if (selectedModel) return selectedModel
+    const info = [...messagesRef.current].reverse().find(({ info }) =>
+      info.sessionID === sid && info.providerID && info.modelID)?.info
+    const inherited = info?.providerID && info.modelID ? { providerID: info.providerID, modelID: info.modelID } : null
+    return isLlamaModel(inherited) ? inherited : null
+  }, [selectedModel])
+
+  const modelForWarmup = resolvePromptModel(activeSessionId || "")
+  const prewarmModelId = isLlamaModel(modelForWarmup) ? modelForWarmup.modelID : undefined
+  useEffect(() => {
+    if (!serverOnline || !prewarmModelId) return
+    let pending = false
+    const warm = () => {
+      if (pending || document.hidden || getPcStartMode() !== "always") return
+      pending = true
+      void preparePcModel({ providerID: "llama.cpp", modelID: prewarmModelId }, lang)
+        .catch(() => { /* An explicit send reports the actionable error without losing the draft. */ })
+        .finally(() => { pending = false })
+    }
+    warm()
+    window.addEventListener("focus", warm)
+    document.addEventListener("visibilitychange", warm)
+    return () => {
+      window.removeEventListener("focus", warm)
+      document.removeEventListener("visibilitychange", warm)
+    }
+  }, [activeSessionId, lang, prewarmModelId, serverOnline])
+
+  const restoreQueued = useCallback((sid: string, item: QueuedPrompt) => {
+    setPromptQueue((prev) => (prev[sid] || []).some((q) => q.id === item.id)
+      ? prev : { ...prev, [sid]: [item, ...(prev[sid] || [])] })
+  }, [])
+
   const dispatchPrompt = useCallback(
-    async (sid: string, text: string, promptAttachments: PromptAttachment[], dir?: string) => {
+    async (sid: string, text: string, promptAttachments: PromptAttachment[], dir?: string, queuedModel?: ModelSelection | null) => {
+      const model = queuedModel === undefined ? resolvePromptModel(sid) : queuedModel
+      if (isLlamaModel(model)) {
+        setPreparing((count) => count + 1)
+        try { await preparePcModel(model, lang) } finally { setPreparing((count) => count - 1) }
+      }
       const optimisticId = `local-${Date.now()}`
       if (activeIdRef.current === sid) {
         setMessages((prev) => [
@@ -723,7 +767,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
             command: knownCmd.name,
             arguments: (cmdMatch[2] || "").trim(),
             agent: selectedAgent || undefined,
-            model: selectedModel ? `${selectedModel.providerID}/${selectedModel.modelID}` : undefined,
+            model: model ? model.providerID + "/" + model.modelID : undefined,
             variant: selectedVariant || undefined,
             attachments: promptAttachments,
           },
@@ -732,14 +776,14 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
       } else {
         await sendSessionPrompt(sid, text, {
           directory: dir,
-          model: selectedModel ? { providerID: selectedModel.providerID, modelID: selectedModel.modelID } : undefined,
+          model: model ? { providerID: model.providerID, modelID: model.modelID } : undefined,
           variant: selectedVariant || undefined,
           agent: selectedAgent || undefined,
           attachments: promptAttachments,
         })
       }
     },
-    [commands, selectedAgent, selectedModel, selectedVariant],
+    [commands, lang, resolvePromptModel, selectedAgent, selectedVariant],
   )
 
   const dispatchRef = useRef(dispatchPrompt)
@@ -768,7 +812,9 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                 const [nextItem, ...rest] = queued
                 setPromptQueue((prev) => ({ ...prev, [sid]: rest }))
                 const sessDir = sessionsRef.current.find((s) => s.id === sid)?.directory || workspaceDir || undefined
-                void dispatchRef.current(sid, nextItem.text, nextItem.attachments, sessDir).catch((err) => {
+                void dispatchRef.current(sid, nextItem.text, nextItem.attachments, sessDir, nextItem.model).catch((err) => {
+                  restoreQueued(sid, nextItem)
+                  if (err instanceof PcStartCancelled) return
                   onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
                 })
               } else {
@@ -950,7 +996,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
       setSseConnected,
     )
     return unsub
-  }, [serverOnline, workspaceDir, loadMessagesAndPending, lang, onNotify, onSessionsSync, maybeDesktopNotify])
+  }, [serverOnline, workspaceDir, loadMessagesAndPending, lang, onNotify, onSessionsSync, maybeDesktopNotify, restoreQueued])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -1398,7 +1444,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
 
     // If active session is busy, add to visible Prompt Queue
     if (activeSessionId && busySessions[activeSessionId]) {
-      const queued: QueuedPrompt = { id: `q-${Date.now()}`, text, attachments: [...attachments] }
+      const queued: QueuedPrompt = { id: `q-${Date.now()}`, text, attachments: [...attachments], model: resolvePromptModel(activeSessionId) }
       setPromptQueue((prev) => ({ ...prev, [activeSessionId]: [...(prev[activeSessionId] || []), queued] }))
       setDraft("")
       setAttachments([])
@@ -1408,6 +1454,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
 
     setSending(true)
     const currentAttachments = [...attachments]
+    const sentDraft = draft
     try {
       let sid = activeSessionId
       if (!sid) {
@@ -1415,10 +1462,11 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
         if (!created) return
         sid = created.id
       }
-      setDraft("")
-      setAttachments([])
       await dispatchPrompt(sid, text, currentAttachments, effectiveDir)
+      setDraft((current) => current === sentDraft ? "" : current)
+      setAttachments((current) => current.filter((file) => !currentAttachments.includes(file)))
     } catch (err) {
+      if (err instanceof PcStartCancelled) return
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
     } finally {
       setSending(false)
@@ -1432,8 +1480,10 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
       [activeSessionId]: (prev[activeSessionId] || []).filter((q) => q.id !== item.id),
     }))
     try {
-      await dispatchPrompt(activeSessionId, item.text, item.attachments, effectiveDir)
+      await dispatchPrompt(activeSessionId, item.text, item.attachments, effectiveDir, item.model)
     } catch (err) {
+      restoreQueued(activeSessionId, item)
+      if (err instanceof PcStartCancelled) return
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
     }
   }
@@ -1530,7 +1580,9 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  className={`btn btn-sm ${selectMode ? "btn-primary" : "btn-ghost"}`}
+                  className={`btn btn-icon ${selectMode ? "btn-primary" : "btn-ghost"}`}
+                  aria-label={lang === "ru" ? "Выбрать сеансы" : "Select sessions"}
+                  aria-pressed={selectMode}
                   onClick={() => {
                     setSelectMode((v) => !v)
                     setSelectedIds([])
@@ -1540,10 +1592,6 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                 </button>
                 <button type="button" className="btn btn-icon btn-ghost" onClick={() => void loadAllSessions()} title={t(lang, "refresh")}>
                   <RefreshCw size={14} className={loadingSessions ? "spin" : ""} />
-                </button>
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleCreateSession()}>
-                  <Plus size={14} />
-                  {t(lang, "newSession")}
                 </button>
               </div>
             </div>
@@ -2281,7 +2329,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
                   onClick={() => void handleSend()}
                 >
                   <Send size={15} />
-                  {t(lang, "send")}
+                  {!sending || preparing === 0 ? t(lang, "send") : pcText(lang, "preparing")}
                 </button>
               )}
             </div>

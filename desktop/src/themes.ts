@@ -20,19 +20,19 @@ export interface ThemePalette {
 }
 
 const BASE = {
-  bg: "#07080c",
-  surface: "#0d1018",
-  surface2: "#141926",
-  border: "#1c2333",
-  borderGlow: "#12384a",
-  text: "#e8ecf4",
-  muted: "#8a93a8",
-  cyan: "#22d3ee",
-  cyanDim: "#0891b2",
-  magenta: "#ff3df0",
-  green: "#34f5a5",
-  amber: "#ffb800",
-  red: "#ff4d6d",
+  bg: "#191b1d",
+  surface: "#202224",
+  surface2: "#2a2d2f",
+  border: "#34383a",
+  borderGlow: "#485353",
+  text: "#f0eee9",
+  muted: "#a4a8a6",
+  cyan: "#92cfbc",
+  cyanDim: "#5c9f8d",
+  magenta: "#b7c1bc",
+  green: "#83c5a6",
+  amber: "#e5ba76",
+  red: "#e88d8e",
 }
 
 export const PALETTES: Record<ThemeId, ThemePalette> = {

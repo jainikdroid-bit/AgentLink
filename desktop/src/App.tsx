@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import {
+  Activity,
   Bot,
+  ChevronRight,
   Clock,
   Command,
   FolderGit2,
@@ -8,6 +10,7 @@ import {
   Globe,
   MessageSquare,
   PanelLeft,
+  Plus,
   Server,
   Settings,
   Terminal,
@@ -26,6 +29,7 @@ import { ChatsView } from "./views/ChatsView"
 import { AcpView } from "./views/AcpView"
 import { WorkspaceView } from "./views/WorkspaceView"
 import { ServerView } from "./views/ServerView"
+import { PcRuntimeView } from "./views/PcRuntimeView"
 import { AutomationsView } from "./views/AutomationsView"
 import { SettingsView } from "./views/SettingsView"
 import {
@@ -36,7 +40,7 @@ import {
   type SlashCommand,
 } from "./lib/opencode-client"
 
-type NavSection = "chats" | "acp" | "workspace" | "server" | "automations" | "settings"
+type NavSection = "chats" | "acp" | "workspace" | "server" | "runtime" | "automations" | "settings"
 
 const DEFAULT_CONFIG: DesktopConfig = {
   theme: "cyber",
@@ -241,80 +245,26 @@ export const App: React.FC = () => {
     { id: "chats", label: t(lang, "navChats"), icon: <MessageSquare size={17} /> },
     { id: "acp", label: t(lang, "navAcp"), icon: <Bot size={17} /> },
     { id: "workspace", label: t(lang, "navWorkspace"), icon: <FolderGit2 size={17} /> },
-    { id: "server", label: t(lang, "navServer"), icon: <Server size={17} /> },
     { id: "automations", label: t(lang, "navAutomations"), icon: <Clock size={17} /> },
+    { id: "server", label: t(lang, "navServer"), icon: <Server size={17} /> },
+    { id: "runtime", label: lang === "ru" ? "Модели и нагрузка" : "Models & hardware", icon: <Activity size={17} /> },
     { id: "settings", label: t(lang, "navSettings"), icon: <Settings size={17} /> },
   ]
 
   return (
     <div className="app-shell">
-      {/* Top Draggable Titlebar */}
       <header className="titlebar">
         <div className="titlebar-left">
-          <div className="brand-mark">
-            <Terminal size={14} />
-          </div>
-          <span className="brand-title">{t(lang, "appTitle")}</span>
+          <div className="brand-mark" aria-hidden="true"><Terminal size={14} /></div>
+          <span className="brand-title">AgentLink</span>
           <span className="brand-badge">v{config.appVersion}</span>
-          <button
-            type="button"
-            className="btn btn-icon btn-ghost"
-            style={{ width: 26, height: 26, WebkitAppRegion: "no-drag" } as React.CSSProperties}
-            onClick={() => setSidebarVisible((v) => !v)}
-            title={t(lang, "toggleSidebar")}
-          >
-            <PanelLeft size={14} />
-          </button>
         </div>
 
         <div className="titlebar-center">
-          <button
-            type="button"
-            className="dir-pill"
-            onClick={() => void handlePickWorkspace()}
-            title={config.workspaceDir || t(lang, "pickWorkingDir")}
-          >
-            <FolderOpen size={14} color="var(--cyan)" />
-            <span className="dir-pill-path">{config.workspaceDir || t(lang, "noWorkingDir")}</span>
-          </button>
-
-          <button type="button" className="status-chip" onClick={() => setPaletteOpen(true)} title="Ctrl+K">
-            <Command size={12} color="var(--cyan)" />
+          <button type="button" className="command-launcher" onClick={() => setPaletteOpen(true)} title={t(lang, "commandPaletteBtn")} aria-keyshortcuts="Control+K">
+            <Command size={14} aria-hidden="true" />
             <span>{t(lang, "commandPaletteBtn")}</span>
             <kbd className="kbd">Ctrl+K</kbd>
-          </button>
-
-          <button
-            type="button"
-            className="status-chip"
-            style={terminalOpen ? { borderColor: "var(--cyan)", color: "var(--cyan)" } : undefined}
-            onClick={() => setTerminalOpen((v) => !v)}
-            title="Ctrl+`"
-          >
-            <Terminal size={12} />
-            <span>{t(lang, "terminalBtn")}</span>
-          </button>
-
-          <button
-            type="button"
-            className="status-chip"
-            style={previewOpen ? { borderColor: "var(--cyan)", color: "var(--cyan)" } : undefined}
-            onClick={() => setPreviewOpen((v) => !v)}
-            title={t(lang, "livePreview")}
-          >
-            <Globe size={12} />
-            <span>{t(lang, "livePreview")}</span>
-          </button>
-        </div>
-
-        <div className="titlebar-status">
-          <button type="button" className="status-chip" onClick={() => setNav("server")} title={t(lang, "opencodePort")}>
-            <span className={`status-dot ${serverOnline ? "online" : "offline"}`} />
-            <span>{t(lang, "opencodeLabel")}</span>
-          </button>
-          <button type="button" className="status-chip" onClick={() => setNav("server")} title={t(lang, "launcherPort")}>
-            <span className={`status-dot ${launcherOnline ? "online" : "offline"}`} />
-            <span>{t(lang, "launcherLabel")}</span>
           </button>
         </div>
       </header>
@@ -331,27 +281,73 @@ export const App: React.FC = () => {
 
       {/* Main Layout */}
       <div className="app-body">
-        <nav className="nav-rail" aria-label="Main navigation">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`nav-item ${nav === item.id ? "active" : ""}`}
-              onClick={() => setNav(item.id)}
-              title={item.label}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
+        <nav className="nav-rail" aria-label={lang === "ru" ? "Основная навигация" : "Main navigation"}>
+          <button type="button" className="nav-primary" onClick={() => {
+            setNav("chats")
+            setNewChatTick((n) => n + 1)
+          }} title={t(lang, "newSession")} aria-label={t(lang, "newSession")}>
+            <Plus size={16} aria-hidden="true" />
+            <span>{t(lang, "newSession")}</span>
+          </button>
+          {[
+            { label: lang === "ru" ? "Работа" : "Work", items: navItems.slice(0, 4) },
+            { label: lang === "ru" ? "Система" : "System", items: navItems.slice(4) },
+          ].map((group) => (
+            <div className="nav-group" key={group.label}>
+              <span className="nav-group-label">{group.label}</span>
+              {group.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`nav-item ${nav === item.id ? "active" : ""}`}
+                  aria-current={nav === item.id ? "page" : undefined}
+                  aria-label={item.label}
+                  onClick={() => setNav(item.id)}
+                  title={item.label}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
           ))}
           <div className="nav-spacer" />
           <div className="nav-footer">
-            <span>{config.mode === "local" ? "LOCAL" : "REMOTE"}</span>
-            <span>{config.theme.toUpperCase()}</span>
+            <button type="button" className="nav-connection" onClick={() => setNav("server")} title={t(lang, "opencodePort")} aria-label={`OpenCode: ${t(lang, serverOnline ? "statusOnline" : "statusOffline")}`}>
+              <span className={`status-dot ${serverOnline ? "online" : "offline"}`} />
+              <span>OpenCode</span>
+            </button>
+            <button type="button" className="nav-connection" onClick={() => setNav("server")} title={t(lang, "launcherPort")} aria-label={`${t(lang, "launcherLabel")}: ${t(lang, launcherOnline ? "statusOnline" : "statusOffline")}`}>
+              <span className={`status-dot ${launcherOnline ? "online" : "offline"}`} />
+              <span>{t(lang, "launcherLabel")}</span>
+            </button>
           </div>
         </nav>
 
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
+        <div className="workspace-frame">
+          <div className="workspace-context">
+            <div className="workspace-breadcrumb">
+              <button type="button" className="context-icon" onClick={() => setSidebarVisible((v) => !v)} title={t(lang, "toggleSidebar")} aria-label={t(lang, "toggleSidebar")} aria-pressed={sidebarVisible}>
+                <PanelLeft size={16} />
+              </button>
+              <button type="button" className="workspace-picker" onClick={() => void handlePickWorkspace()} title={config.workspaceDir || t(lang, "pickWorkingDir")}>
+                <FolderOpen size={16} aria-hidden="true" />
+                <span>{config.workspaceDir.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || t(lang, "noWorkingDir")}</span>
+              </button>
+              <ChevronRight className="workspace-chevron" size={14} aria-hidden="true" />
+              <span className="workspace-current">{navItems.find((item) => item.id === nav)?.label}</span>
+            </div>
+            <div className="workspace-actions">
+              <button type="button" className="context-icon" onClick={() => setTerminalOpen((v) => !v)} title={t(lang, "terminalBtn")} aria-label={t(lang, "terminalBtn")} aria-pressed={terminalOpen}>
+                <Terminal size={16} />
+                <span>{t(lang, "terminalBtn")}</span>
+              </button>
+              <button type="button" className="context-icon" onClick={() => setPreviewOpen((v) => !v)} title={t(lang, "livePreview")} aria-label={t(lang, "livePreview")} aria-pressed={previewOpen}>
+                <Globe size={16} />
+                <span>{t(lang, "livePreview")}</span>
+              </button>
+            </div>
+          </div>
           <div style={{ flex: 1, display: "flex", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
             <main className="main-content">
               {nav === "chats" && (
@@ -406,6 +402,7 @@ export const App: React.FC = () => {
                   onNotify={notify}
                 />
               )}
+              {nav === "runtime" && <PcRuntimeView lang={lang} launcherOnline={launcherOnline} onNotify={notify} />}
               {nav === "automations" && (
                 <AutomationsView
                   lang={lang}

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import {
+  Activity,
   Bot,
   Clock,
   FolderGit2,
@@ -44,7 +45,7 @@ interface CommandPaletteProps {
   onSelectProject: (directory: string) => void
   onRunSlashCommand: (commandName: string) => void
   onSelectAgent: (agentName: string) => void
-  onSelectNav: (nav: "chats" | "acp" | "workspace" | "server" | "automations" | "settings") => void
+  onSelectNav: (nav: "chats" | "acp" | "workspace" | "server" | "runtime" | "automations" | "settings") => void
   onSelectTheme: (theme: ThemeId) => void
   onToggleTerminal: () => void
   onToggleSidebar: () => void
@@ -161,6 +162,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: t(lang, "navServer"),
         icon: <Server size={14} />,
         run: () => onSelectNav("server"),
+      },
+      {
+        id: "nav-runtime",
+        group: t(lang, "paletteGroupNav"),
+        label: lang === "ru" ? "Модели и нагрузка" : "Models & hardware",
+        icon: <Activity size={14} />,
+        run: () => onSelectNav("runtime"),
       },
       {
         id: "nav-automations",
