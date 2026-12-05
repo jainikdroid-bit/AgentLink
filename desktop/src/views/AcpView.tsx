@@ -15,6 +15,8 @@ import {
   Wrench,
 } from "lucide-react"
 import { t, type Lang } from "../i18n"
+import { AcpSavedPicker } from "../components/AcpSavedPicker"
+import { desktopAcpHostKey, findLiveSavedAcp, SavedAcpError, startDesktopSavedAcp, type SavedAcpSession } from "../lib/acp-saved"
 import { AcpProjectFilesAction } from "../components/AcpProjectFiles"
 import { MarkdownView } from "../components/MarkdownView"
 import { DiffViewer } from "../components/DiffViewer"
@@ -46,6 +48,7 @@ interface AcpViewProps {
   lang: Lang
   workspaceDir: string
   launcherOnline: boolean
+  onProjectContext?: (context: { sessionId: string; cwd: string; available: boolean } | null) => void
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
 }
 
@@ -143,19 +146,58 @@ const AcpThoughtCard: React.FC<{ text: string; lang: Lang }> = ({ text, lang }) 
   )
 }
 
-export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOnline, onNotify }) => {
+export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOnline, onProjectContext, onNotify }) => {
   const [agents, setAgents] = useState<AcpAgentInfo[]>([])
   const [running, setRunning] = useState<AcpRunningAgent[]>([])
   const [loading, setLoading] = useState(false)
   const [startingAgent, setStartingAgent] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [streamId, setStreamId] = useState<string | null>(null)
   const [acpState, setAcpState] = useState<AcpState>(initialAcpState)
-  const [draft, setDraft] = useState("")
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const draft = activeId ? drafts[activeId] || "" : ""
+  const setDraft = (value: string) => {
+    if (activeId) setDrafts(old => ({ ...old, [activeId]: value }))
+  }
 
+  const freshResumes = useRef(new Map<string, string>())
+  const failedResumes = useRef(new Map<string, string>())
+  const subscribedBridge = useRef<string | null>(null)
+  const mounted = useRef(false)
   const handshakeSentRef = useRef<string>("")
   const endRef = useRef<HTMLDivElement | null>(null)
 
   const activeAgent = useMemo(() => running.find((r) => r.id === activeId) ?? null, [running, activeId])
+
+  const resumeId = activeAgent?.savedSessionId || undefined
+  const projectSessionId = activeAgent?.id
+  const projectCwd = activeAgent?.cwd || ""
+  const projectAvailable = !!projectSessionId && projectSessionId === activeId && streamId === activeId && !!projectCwd &&
+    launcherOnline && !activeAgent?.exited && !acpState.exit && !acpState.streamGap && acpState.handshake !== "failed" &&
+    !(resumeId && acpState.sessionId && acpState.sessionId !== resumeId)
+  useEffect(() => {
+    onProjectContext?.(projectSessionId ? { sessionId: projectSessionId, cwd: projectCwd, available: projectAvailable } : null)
+  }, [onProjectContext, projectSessionId, projectCwd, projectAvailable])
+  useEffect(() => () => { onProjectContext?.(null) }, [onProjectContext])
+  const canPrompt = !!activeId && streamId === activeId && acpState.handshake === "done" &&
+    !acpState.streamGap && !acpState.replaying && !acpState.exit && launcherOnline
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+
+  const stopFreshResume = useCallback(async (id: string, hostKey: string) => {
+    try { if (desktopAcpHostKey(await window.agentLink.getConfig()) === hostKey) await stopAcpAgent(id) }
+    catch { /* never try an unverified host or kill anything directly */ }
+  }, [])
+
+  const failResume = useCallback((id: string, message: string) => {
+    if (failedResumes.current.has(id)) return
+    failedResumes.current.set(id, message)
+    if (subscribedBridge.current === id) setAcpState(previous => ({ ...previous, handshake: "failed", error: message }))
+    const ownedHost = freshResumes.current.get(id)
+    if (ownedHost) {
+      freshResumes.current.delete(id)
+      void stopFreshResume(id, ownedHost)
+    }
+  }, [stopFreshResume])
 
   const loadAgents = useCallback(async () => {
     if (!launcherOnline) return
@@ -166,7 +208,7 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
       setRunning(res.running)
       if (!activeId && res.running.length > 0) {
         const firstLive = res.running.find((r) => !r.exited) || res.running[0]
-        setActiveId(firstLive.id)
+        setActiveId(current => current ?? firstLive.id)
       }
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
@@ -182,10 +224,16 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
   // Subscribe to ACP SSE stream for active running agent
   useEffect(() => {
     if (!activeId || !launcherOnline) {
+      subscribedBridge.current = null
+      setStreamId(null)
       setAcpState(initialAcpState)
       return
     }
-    setAcpState(initialAcpState)
+    subscribedBridge.current = activeId
+    const savedError = failedResumes.current.get(activeId)
+    setAcpState(savedError ? { ...initialAcpState, replaying: false, handshake: "failed", error: savedError } : initialAcpState)
+    setStreamId(activeId)
+    let replaying = true
     handshakeSentRef.current = ""
 
     const unsub = window.agentLink.subscribeSse(
@@ -194,36 +242,100 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
         if (msg.type === "event") {
           const ev = parseAcpSseMessage(msg.event || "message", msg.data || "", msg.id)
           if (!ev) return
-          if (ev.kind === "out") {
+          if (ev.kind === "live") replaying = false
+          if (ev.kind === "out" && !replaying) {
             const reply = unsupportedRequestReply(ev.msg)
             if (reply) {
               void sendAcpMessage(activeId, reply).catch(() => {})
             }
           }
-          setAcpState((prev) => reduceAcp(prev, ev))
+          setAcpState((prev) => failedResumes.current.has(activeId) && ev.kind !== "exit"
+            ? prev : reduceAcp(prev, ev))
         }
       },
     )
 
-    return unsub
+    return () => {
+      if (subscribedBridge.current === activeId) subscribedBridge.current = null
+      unsub()
+    }
   }, [activeId, launcherOnline])
 
-  // Progress ACP handshake automatically once backlog replay finishes
+  // Bind handshake to this stream, so changing chats cannot use the previous reducer state.
   useEffect(() => {
-    if (!activeId || !activeAgent) return
-    const step = nextHandshakeStep(acpState, activeAgent.cwd || workspaceDir || ".")
+    if (!activeId || !activeAgent || streamId !== activeId || activeAgent.exited || !launcherOnline || failedResumes.current.has(activeId)) return
+    const err = (en: string, ru: string) => lang === "ru" ? ru : en
+    if (resumeId && acpState.handshake === "done") freshResumes.current.delete(activeId)
+    if (resumeId && acpState.handshake === "initialized" && !acpState.loadSession) {
+      failResume(activeId, err("This agent no longer supports resuming saved chats. No new chat was created.", "Агент больше не поддерживает открытие сохранённых чатов. Новый чат не создан."))
+      return
+    }
+    if (resumeId && acpState.handshake === "failed") {
+      failResume(activeId, err("The agent could not load the saved conversation. No new chat was created.", "Агент не смог открыть сохранённый чат. Новый чат не создан."))
+      return
+    }
+    const step = nextHandshakeStep(acpState, resumeId ? activeAgent.cwd : activeAgent.cwd || workspaceDir || ".", undefined, resumeId)
     if (!step) return
     const key = `${activeId}:${acpState.handshake}:${step.id}:${step.method}`
     if (handshakeSentRef.current === key) return
     handshakeSentRef.current = key
-    void sendAcpMessage(activeId, step).catch((err) => {
-      onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
+    void sendAcpMessage(activeId, step).catch((error) => {
+      if (resumeId && step.method !== "session/set_mode") {
+        failResume(activeId, err("The launcher could not reopen the saved chat. No new chat was created.", "Лаунчер не смог открыть сохранённый чат. Новый чат не создан."))
+      } else {
+        onNotify(error instanceof Error ? error.message : t(lang, "unknownError"), "error")
+      }
     })
-  }, [acpState, activeId, activeAgent, workspaceDir, lang, onNotify])
+  }, [acpState, activeId, streamId, activeAgent, resumeId, launcherOnline, workspaceDir, lang, onNotify, failResume])
+
+  useEffect(() => {
+    if (!activeId || streamId !== activeId || !resumeId || !launcherOnline || acpState.exit ||
+      acpState.handshake === "done" || acpState.handshake === "failed") return
+    const timeout = window.setTimeout(() => failResume(activeId, lang === "ru"
+      ? "Лаунчер не подтвердил открытие сохранённого чата. Новый чат не создан."
+      : "The launcher did not confirm the saved conversation. No new chat was created."), 60_000)
+    return () => window.clearTimeout(timeout)
+  }, [activeId, streamId, resumeId, launcherOnline, acpState.exit, acpState.handshake, failResume, lang])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [acpState.items.length, acpState.pendingPermissions.length])
+
+  const handleOpenSaved = async (saved: SavedAcpSession, hostKey: string) => {
+    const verifyHost = async () => {
+      const config = await window.agentLink.getConfig()
+      if (!mounted.current || desktopAcpHostKey(config) !== hostKey) throw new SavedAcpError("changed-host")
+    }
+    await verifyHost()
+    const { agents: currentAgents, running: currentRunning } = await fetchAcpAgents()
+    await verifyHost()
+    const live = findLiveSavedAcp(currentRunning, saved)
+    if (live) {
+      setAgents(currentAgents)
+      setRunning(currentRunning)
+      setActiveId(live.id)
+      return
+    }
+    try {
+      const result = await startDesktopSavedAcp(options => window.agentLink.api(options), saved)
+      try { await verifyHost() }
+      catch (error) {
+        if (!result.reused) await stopFreshResume(result.id, hostKey)
+        throw error
+      }
+      if (!result.reused) freshResumes.current.set(result.id, hostKey)
+      setAgents(currentAgents)
+      setRunning([
+        ...currentRunning.filter(proc => proc.id !== result.id),
+        { id: result.id, name: result.name, agent: saved.agent, cwd: result.cwd, startedAt: Date.now(),
+          exited: false, savedSessionId: result.savedSessionId },
+      ])
+      setActiveId(result.id)
+    } catch (error) {
+      if (error instanceof SavedAcpError && error.freshBridgeId) await stopFreshResume(error.freshBridgeId, hostKey)
+      throw error
+    }
+  }
 
   const handleStartAgent = async (agentId: string) => {
     setStartingAgent(agentId)
@@ -252,7 +364,7 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
 
   const handleSend = async () => {
     const text = draft.trim()
-    if (!text || !activeId || !acpState.sessionId || acpState.busy) return
+    if (!text || !activeId || !acpState.sessionId || acpState.busy || !canPrompt) return
     setDraft("")
     try {
       await sendAcpMessage(activeId, promptRequest(acpState.nextId, acpState.sessionId, text))
@@ -400,6 +512,7 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
               <RefreshCw size={14} className={loading ? "spin" : ""} />
             </button>
           </div>
+          <AcpSavedPicker lang={lang} launcherOnline={launcherOnline} onOpen={handleOpenSaved} />
           {workspaceDir && (
             <div className="list-card-path" title={workspaceDir}>
               {t(lang, "acpCwdHint")}: {workspaceDir}
@@ -539,6 +652,11 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
             </div>
           ) : (
             <>
+              {acpState.streamGap && (
+                <div className="prompt-card" role="alert">{lang === "ru"
+                  ? "История сеанса неполная. Останови этот процесс и снова открой исходный чат из сохранённых."
+                  : "This session history is incomplete. Stop this process and reopen the saved conversation."}</div>
+              )}
               {acpState.error && (
                 <div
                   className="prompt-card"
@@ -644,7 +762,7 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
                 <textarea
                   className="composer-textarea"
                   rows={2}
-                  disabled={acpState.handshake !== "done" || !!acpState.exit}
+                  disabled={!canPrompt}
                   placeholder={t(lang, "acpPromptPlaceholder")}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
@@ -665,7 +783,7 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
                     type="button"
                     className="btn btn-primary"
                     style={{ height: 44 }}
-                    disabled={!draft.trim() || acpState.handshake !== "done" || !!acpState.exit}
+                    disabled={!draft.trim() || !canPrompt}
                     onClick={() => void handleSend()}
                   >
                     <Send size={15} />

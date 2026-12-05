@@ -91,6 +91,7 @@ export type Handshake =
 
 export interface AcpState {
   replaying: boolean
+  streamGap?: boolean
   handshake: Handshake
   agentName: string
   agentVersion: string
@@ -194,13 +195,14 @@ function withItem(state: AcpState, make: (id: string) => AcpChatItem): AcpState 
   return { ...state, itemCounter: state.itemCounter + 1, items: [...state.items, make(id)] }
 }
 
-function appendText(state: AcpState, type: "agent" | "thought", text: string): AcpState {
-  if (!text) return state
+function appendText(state: AcpState, type: "agent" | "thought" | "user", text: string, images = 0): AcpState {
+  if (!text && !images) return state
   const last = state.items[state.items.length - 1]
   if (last && last.type === type) {
-    return { ...state, items: [...state.items.slice(0, -1), { ...last, text: last.text + text }] }
+    const added = last.type === "user" ? { ...last, text: last.text + text, images: last.images + images } : { ...last, text: last.text + text }
+    return { ...state, items: [...state.items.slice(0, -1), added] }
   }
-  return withItem(state, (id) => ({ id, type, text }))
+  return withItem(state, (id) => type === "user" ? ({ id, type, text, images }) : ({ id, type, text }))
 }
 
 function upsertTool(state: AcpState, update: Record<string, any>, isNew: boolean): AcpState {
@@ -334,6 +336,12 @@ function onResponse(state: AcpState, msg: RpcMessage): AcpState {
 
 function onUpdate(state: AcpState, update: Record<string, any>): AcpState {
   switch (update.sessionUpdate) {
+    case "user_message_chunk":
+      // For active prompts we have the user's sent message already. session/load
+      // history has no sent prompt locally and is replayed as ACP updates.
+      return Object.values(state.requests).includes("session/load")
+        ? appendText(state, "user", blockText(update.content), update.content?.type === "image" ? 1 : 0)
+        : state
     case "agent_message_chunk":
       return appendText(state, "agent", blockText(update.content))
     case "agent_thought_chunk":
@@ -416,7 +424,7 @@ export function reduceAcp(state: AcpState, event: StreamEvent): AcpState {
     case "live":
       return { ...next, replaying: false }
     case "gap":
-      return notice(next, "Event stream gap detected", "info")
+      return notice({ ...next, streamGap: true }, "Event stream gap detected", "info")
     case "exit":
       return { ...next, busy: false, pendingPermissions: [], exit: { code: event.code, stderr: event.stderr } }
     case "sent": {
@@ -460,7 +468,10 @@ export function reduceAcp(state: AcpState, event: StreamEvent): AcpState {
             "Agent run failed"
           return notice({ ...next, busy: false, error: errMsg }, errMsg, "error")
         }
-        if (msg.method === "session/update" && isObject(msg.params?.update)) return onUpdate(next, msg.params.update)
+        if (msg.method === "session/update" && isObject(msg.params?.update)) {
+          if (next.sessionId && typeof msg.params.sessionId === "string" && msg.params.sessionId !== next.sessionId) return next
+          return onUpdate(next, msg.params.update)
+        }
         return next
       }
       if (msg.id !== undefined && msg.id !== null) return onResponse(next, msg)
@@ -565,13 +576,18 @@ export function unsupportedRequestReply(msg: RpcMessage): RpcMessage | null {
   }
 }
 
-export function nextHandshakeStep(state: AcpState, cwd: string, version = "0.27.3"): RpcMessage | null {
-  if (state.replaying || state.exit) return null
+export function nextHandshakeStep(state: AcpState, cwd: string, version = "0.27.3", resumeId?: string): RpcMessage | null {
+  if (state.replaying || state.streamGap || state.exit) return null
   const id = state.nextId
   switch (state.handshake) {
     case "none":
       return initializeRequest(id, version)
     case "initialized":
+      if (resumeId !== undefined) {
+        return resumeId && state.loadSession
+          ? { jsonrpc: "2.0", id, method: "session/load", params: { sessionId: resumeId, cwd, mcpServers: [] } }
+          : null
+      }
       return newSessionRequest(id, cwd)
     case "auth-required": {
       const method = state.authMethods.find((m) => m.type !== "terminal" && m.id)

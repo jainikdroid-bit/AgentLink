@@ -169,6 +169,7 @@ export interface AcpRunningAgent {
   busy?: boolean
   pendingPermissions?: number
   sessionId?: string | null
+  savedSessionId?: string | null
 }
 
 export interface HostHardware {

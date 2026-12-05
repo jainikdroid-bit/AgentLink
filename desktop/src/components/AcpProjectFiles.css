@@ -23,3 +23,11 @@
 .acp-project-preview-path { padding: 6px 3px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; color: var(--cyan); }
 .acp-project-preview pre { white-space: pre; font: 12px/1.5 var(--font-mono); margin: 8px 3px; tab-size: 4; width: max-content; min-width: calc(100% - 6px); }
 .acp-cwd-label { font: 11px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.acp-saved-dialog { width: min(660px, calc(100vw - 32px)); }
+.acp-saved-body { overflow: auto; max-height: min(520px, calc(100dvh - 180px)); padding: 10px 14px; display: grid; gap: 7px; }
+.acp-saved-body p, .acp-saved-body small { margin: 3px 0; color: var(--muted); font-size: 12px; }
+.acp-saved-body ul { list-style: none; padding: 0; margin: 0; }
+.acp-saved-body li { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); }
+.acp-saved-body li p { overflow-wrap: anywhere; }
+.acp-saved-body li > small { max-width: 130px; }
+.acp-saved-body li button { justify-self: end; }
