@@ -1,97 +1,9 @@
-export const THEME_IDS = ["cyber", "aurora", "nebula", "ember"] as const
-export type ThemeId = (typeof THEME_IDS)[number]
-
-export interface ThemePalette {
-  id: ThemeId
-  name: string
-  bg: string
-  surface: string
-  surface2: string
-  border: string
-  borderGlow: string
-  text: string
-  muted: string
-  cyan: string
-  cyanDim: string
-  magenta: string
-  green: string
-  amber: string
-  red: string
-}
-
-const BASE = {
-  bg: "#191b1d",
-  surface: "#202224",
-  surface2: "#2a2d2f",
-  border: "#34383a",
-  borderGlow: "#485353",
-  text: "#f0eee9",
-  muted: "#a4a8a6",
-  cyan: "#92cfbc",
-  cyanDim: "#5c9f8d",
-  magenta: "#b7c1bc",
-  green: "#83c5a6",
-  amber: "#e5ba76",
-  red: "#e88d8e",
-}
+import { paletteFor, PALETTES as CONCRETE_PALETTES, resolveTheme, type ThemeId, type ThemePalette } from "../shared/theme-colors"
+export { resolveTheme, THEME_IDS, type ThemeId } from "../shared/theme-colors"
 
 export const PALETTES: Record<ThemeId, ThemePalette> = {
-  cyber: {
-    id: "cyber",
-    name: "Cyber",
-    ...BASE,
-  },
-  aurora: {
-    id: "aurora",
-    name: "Aurora",
-    ...BASE,
-    bg: "#071310",
-    surface: "#10221D",
-    surface2: "#18332B",
-    border: "#2B493E",
-    borderGlow: "#285B4B",
-    text: "#E6F6ED",
-    muted: "#A0BCAF",
-    cyan: "#75EBC2",
-    cyanDim: "#247D65",
-    magenta: "#B8E986",
-  },
-  nebula: {
-    id: "nebula",
-    name: "Nebula",
-    ...BASE,
-    bg: "#100C1D",
-    surface: "#1B142D",
-    surface2: "#291F40",
-    border: "#423455",
-    borderGlow: "#53437B",
-    text: "#F0EAFE",
-    muted: "#B7ABCF",
-    cyan: "#BEA5FF",
-    cyanDim: "#7652B5",
-    magenta: "#F4A6DC",
-  },
-  ember: {
-    id: "ember",
-    name: "Ember",
-    ...BASE,
-    bg: "#17110D",
-    surface: "#251B15",
-    surface2: "#38271C",
-    border: "#513A2A",
-    borderGlow: "#754B2C",
-    text: "#FFF0DF",
-    muted: "#C8B2A1",
-    cyan: "#FFC080",
-    cyanDim: "#985421",
-    magenta: "#F1A28D",
-  },
-}
-
-export function resolveTheme(value: unknown): ThemeId {
-  return typeof value === "string" && (THEME_IDS as readonly string[]).includes(value)
-    ? (value as ThemeId)
-    : "cyber"
+  ...CONCRETE_PALETTES,
+  get system() { return paletteFor("system", globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true) },
 }
 
 function hexToRgbTriplet(hex: string): string {
@@ -102,10 +14,16 @@ function hexToRgbTriplet(hex: string): string {
   return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`
 }
 
-export function applyTheme(themeId: ThemeId): ThemePalette {
-  const palette = PALETTES[resolveTheme(themeId)]
+let selectedTheme: ThemeId = "system"
+let systemPreference: MediaQueryList | undefined
+
+function renderTheme(themeId: ThemeId): ThemePalette {
+  const palette = paletteFor(themeId, systemPreference?.matches ?? true)
   const root = document.documentElement
   root.dataset.theme = palette.id
+  root.dataset.themePreference = themeId
+  root.style.colorScheme = palette.scheme
+  root.style.setProperty("--on-accent", palette.onAccent)
   root.style.setProperty("--bg", palette.bg)
   root.style.setProperty("--surface", palette.surface)
   root.style.setProperty("--surface2", palette.surface2)
@@ -124,4 +42,15 @@ export function applyTheme(themeId: ThemeId): ThemePalette {
   document.body.style.backgroundColor = palette.bg
   document.body.style.color = palette.text
   return palette
+}
+
+export function applyTheme(themeId: ThemeId): ThemePalette {
+  selectedTheme = resolveTheme(themeId)
+  if (!systemPreference && typeof globalThis.matchMedia === "function") {
+    systemPreference = globalThis.matchMedia("(prefers-color-scheme: dark)")
+    systemPreference.addEventListener("change", () => {
+      if (selectedTheme === "system") renderTheme(selectedTheme)
+    })
+  }
+  return renderTheme(selectedTheme)
 }

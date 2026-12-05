@@ -1,5 +1,6 @@
 import crypto from "node:crypto"
 import path from "node:path"
+import { paletteFor, resolveTheme, THEME_IDS } from "../shared/theme-colors.ts"
 import type {
   AutoApproveConfig,
   DesktopConfig,
@@ -9,7 +10,7 @@ import type {
   ThemeId,
 } from "../shared/ipc-types.ts"
 
-export const VALID_THEMES: readonly ThemeId[] = ["cyber", "aurora", "nebula", "ember"]
+export const VALID_THEMES: readonly ThemeId[] = THEME_IDS
 export const VALID_LANGUAGES: readonly LanguageId[] = ["ru", "en"]
 
 export const DEFAULT_AUTO_APPROVE: AutoApproveConfig = {
@@ -38,7 +39,7 @@ export interface StoredDesktopConfig {
 }
 
 export const DEFAULT_STORED_CONFIG: StoredDesktopConfig = {
-  theme: "cyber",
+  theme: "system",
   language: "ru",
   mode: "local",
   localConnectDir: "",
@@ -62,18 +63,7 @@ export interface TitleBarOverlayTheme {
   windowBg: string
 }
 
-export const TITLEBAR_THEME_OVERLAYS: Record<ThemeId, TitleBarOverlayTheme> = {
-  cyber: { color: "#00000000", symbolColor: "#e8ecf4", height: 40, windowBg: "#07080c" },
-  aurora: { color: "#00000000", symbolColor: "#E6F6ED", height: 40, windowBg: "#071310" },
-  nebula: { color: "#00000000", symbolColor: "#F0EAFE", height: 40, windowBg: "#100C1D" },
-  ember: { color: "#00000000", symbolColor: "#FFF0DF", height: 40, windowBg: "#17110D" },
-}
-
-export function resolveThemeId(value: unknown): ThemeId {
-  return typeof value === "string" && (VALID_THEMES as readonly string[]).includes(value)
-    ? (value as ThemeId)
-    : "cyber"
-}
+export const resolveThemeId = resolveTheme
 
 export function resolveLanguageId(value: unknown): LanguageId {
   return typeof value === "string" && (VALID_LANGUAGES as readonly string[]).includes(value)
@@ -81,8 +71,9 @@ export function resolveLanguageId(value: unknown): LanguageId {
     : "ru"
 }
 
-export function getTitleBarOverlay(theme: ThemeId): TitleBarOverlayTheme {
-  return TITLEBAR_THEME_OVERLAYS[resolveThemeId(theme)]
+export function getTitleBarOverlay(theme: ThemeId, systemDark = true): TitleBarOverlayTheme {
+  const p = paletteFor(theme, systemDark)
+  return { color: "#00000000", symbolColor: p.text, height: 40, windowBg: p.bg }
 }
 
 /**

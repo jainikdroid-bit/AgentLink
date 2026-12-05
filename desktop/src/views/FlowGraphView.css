@@ -8,7 +8,7 @@
 .flow-editor button { min-height: 32px; border: 1px solid var(--edge); border-radius: 8px; background: var(--surface); padding: 5px 9px; color: var(--fg); cursor: pointer; white-space: nowrap; }
 .flow-editor button:disabled { opacity: .46; cursor: not-allowed; }
 .flow-editor button:not(:disabled):hover, .flow-editor button:focus-visible { border-color: var(--accent); }
-.flow-editor button.flow-primary { background: var(--accent); color: #152621; font-weight: 700; }
+.flow-editor button.flow-primary { background: var(--accent); color: var(--on-accent, #152621); font-weight: 700; }
 .flow-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 250px); gap: 12px; }
 .flow-scroll { min-width: 0; overflow: auto; min-height: 260px; max-height: 540px; border: 1px solid var(--edge); border-radius: 10px; }
 .flow-stage { position: relative; background: radial-gradient(circle, var(--edge) 1px, transparent 1px) left top / 20px 20px; }
@@ -22,7 +22,7 @@
 .flow-node-type, .flow-node-badges, .flow-hint { color: var(--quiet); font-size: 11px; }
 .flow-node-status { margin-left: auto; }
 .flow-node-status.working, .flow-node-status.finished { color: var(--accent); }
-.flow-node-status.failed, .flow-editor p.flow-issue { color: #e9a47e; }
+.flow-node-status.failed, .flow-editor p.flow-issue { color: var(--red, #e9a47e); }
 .flow-link, .flow-transfer { fill: none; stroke: var(--quiet); stroke-width: 1.5px; }
 .flow-transfer { stroke: var(--accent); stroke-width: 4px; stroke-dasharray: 8 14; opacity: 0; animation: flow-transfer 1100ms ease-out; }
 @keyframes flow-transfer { from { opacity: 1; stroke-dashoffset: 40; } to { opacity: 0; stroke-dashoffset: 0; } }
@@ -65,7 +65,7 @@
 .flow-link.flow-link-sent { stroke: var(--accent); stroke-width: 2.5px; }
 .flow-editor button.flow-role-orchestrator { border-inline-start: 4px solid var(--quiet); }
 .flow-editor button.flow-state-working, .flow-editor button.flow-state-finished { border-inline-start-color: var(--accent); }
-.flow-editor button.flow-state-failed { border-inline-start-color: #e9a47e; }
+.flow-editor button.flow-state-failed { border-inline-start-color: var(--red, #e9a47e); }
 .flow-editor button.flow-node:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; z-index: 1; }
 .flow-nudge > button { justify-content:center; width: 36px; }
 .flow-sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }

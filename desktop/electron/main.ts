@@ -1,6 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
-import { app, BrowserWindow, Menu, nativeImage, shell, Tray } from "electron"
+import { app, BrowserWindow, Menu, nativeImage, nativeTheme, shell, Tray } from "electron"
 import type { ThemeId } from "../shared/ipc-types.ts"
 import { DesktopConfigStore, registerIpcHandlers } from "./ipc-handlers.ts"
 import { runLocalServerAction } from "./local-control.ts"
@@ -34,7 +34,7 @@ function resolveBuildAsset(filename: string): string {
 
 function applyTitleBarTheme(win: BrowserWindow | null, theme: ThemeId): void {
   if (!win || win.isDestroyed()) return
-  const overlay = getTitleBarOverlay(theme)
+  const overlay = getTitleBarOverlay(theme, nativeTheme.shouldUseDarkColors)
   win.setBackgroundColor(overlay.windowBg)
   if (typeof win.setTitleBarOverlay === "function") {
     try {
@@ -110,8 +110,8 @@ function createTray(): void {
 
 function createMainWindow(): void {
   const stored = configStore?.getStored()
-  const theme = stored?.theme ?? "cyber"
-  const overlay = getTitleBarOverlay(theme)
+  const theme = stored?.theme ?? "system"
+  const overlay = getTitleBarOverlay(theme, nativeTheme.shouldUseDarkColors)
   const iconPath = resolveBuildAsset("icon.ico")
   const startHidden = process.argv.includes("--hidden")
 
@@ -222,6 +222,9 @@ if (gotLock) {
     cleanupAllPty = handlers.cleanupAllPty
     stopScheduler = handlers.stopScheduler
 
+    nativeTheme.on("updated", () => {
+      if (configStore?.getStored().theme === "system") applyTitleBarTheme(mainWindow, "system")
+    })
     createTray()
     createMainWindow()
   })

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import crypto from "node:crypto"
 import { describe, it } from "node:test"
+import { paletteFor, THEME_IDS } from "../shared/theme-colors.ts"
 import {
   buildAttachmentFromBuffer,
   buildBasicAuthHeader,
@@ -99,12 +100,42 @@ describe("security: config projection never leaks passwords", () => {
     assert.ok(!("remotePasswordEncrypted" in dto))
   })
 
-  it("provides titleBarOverlay config for all four supported themes", () => {
-    for (const theme of ["cyber", "aurora", "nebula", "ember"]) {
+  it("provides titleBarOverlay config for all supported themes", () => {
+    for (const theme of THEME_IDS) {
       const overlay = getTitleBarOverlay(theme)
       assert.ok(overlay.symbolColor.startsWith("#"))
       assert.ok(overlay.windowBg.startsWith("#"))
       assert.equal(overlay.height, 40)
+    }
+  })
+})
+
+describe("workspace appearance", () => {
+  const ratio = (a, b) => {
+    const lum = hex => [1,3,5].map(i => parseInt(hex.slice(i,i+2),16) / 255)
+      .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+      .reduce((n, value, i) => n + value * [.2126,.7152,.0722][i], 0)
+    const [high, low] = [lum(a), lum(b)].sort((x,y) => y-x)
+    return (high + .05) / (low + .05)
+  }
+  it("uses system only for unset/invalid preferences, preserving every legacy selection", () => {
+    assert.equal(redactConfigForRenderer({}, "fixture").theme, "system")
+    assert.equal(redactConfigForRenderer({ theme: "invalid" }, "fixture").theme, "system")
+    for (const id of THEME_IDS) assert.equal(redactConfigForRenderer({ theme: id }, "fixture").theme, id)
+    assert.equal(paletteFor("system", true).id, "cyber")
+    assert.equal(paletteFor("system", false).id, "paper")
+    assert.equal(getTitleBarOverlay("system", false).windowBg, paletteFor("paper", false).bg)
+    assert.equal(getTitleBarOverlay("cyber", false).windowBg, paletteFor("cyber", true).bg)
+  })
+  it("keeps normal text, secondary text and primary action labels at 4.5:1 or above", () => {
+    for (const id of THEME_IDS) {
+      const p = paletteFor(id, true)
+      for (const surface of [p.bg, p.surface, p.surface2]) {
+        assert.ok(ratio(p.text, surface) >= 4.5, id + " foreground")
+        assert.ok(ratio(p.muted, surface) >= 4.5, id + " muted foreground")
+        assert.ok(ratio(p.cyan, surface) >= 4.5, id + " accent foreground")
+      }
+      assert.ok(ratio(p.onAccent, p.cyan) >= 4.5, id + " primary action")
     }
   })
 })

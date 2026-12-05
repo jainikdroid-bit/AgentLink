@@ -37,8 +37,8 @@ function buildXtermTheme(themeId: ThemeId) {
     foreground: p.text,
     cursor: p.cyan,
     cursorAccent: p.bg,
-    selectionBackground: "rgba(34, 211, 238, 0.25)",
-    black: p.surface,
+    selectionBackground: p.cyan + "40",
+    black: p.scheme === "light" ? p.text : p.surface,
     red: p.red,
     green: p.green,
     yellow: p.amber,
@@ -53,7 +53,7 @@ function buildXtermTheme(themeId: ThemeId) {
     brightBlue: p.cyan,
     brightMagenta: p.magenta,
     brightCyan: p.cyan,
-    brightWhite: "#ffffff",
+    brightWhite: p.scheme === "light" ? p.text : "#ffffff",
   }
 }
 
@@ -137,9 +137,14 @@ const XTermInstance: React.FC<{
   }, [tab.ptyId])
 
   useEffect(() => {
-    if (termRef.current) {
-      termRef.current.options.theme = buildXtermTheme(theme)
+    const refresh = () => {
+      if (termRef.current) termRef.current.options.theme = buildXtermTheme(theme)
     }
+    refresh()
+    if (theme !== "system") return
+    const media = window.matchMedia("(prefers-color-scheme: dark)")
+    media.addEventListener("change", refresh)
+    return () => media.removeEventListener("change", refresh)
   }, [theme])
 
   useEffect(() => {

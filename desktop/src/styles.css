@@ -1,19 +1,23 @@
 :root {
-  --bg: #07080c;
-  --surface: #0d1018;
-  --surface2: #141926;
-  --border: #1c2333;
-  --border-glow: #12384a;
-  --text: #e8ecf4;
-  --muted: #8a93a8;
-  --cyan: #22d3ee;
-  --cyan-rgb: 34, 211, 238;
-  --cyan-dim: #0891b2;
-  --magenta: #ff3df0;
-  --magenta-rgb: 255, 61, 240;
-  --green: #34f5a5;
-  --amber: #ffb800;
-  --red: #ff4d6d;
+  color-scheme: dark;
+  --bg: #191b1d;
+  --surface: #202224;
+  --surface2: #2a2d2f;
+  --border: #34383a;
+  --border-glow: #485353;
+  --text: #f0eee9;
+  --muted: #a4a8a6;
+  --cyan: #92cfbc;
+  --cyan-rgb: 146, 207, 188;
+  --cyan-dim: #5c9f8d;
+  --magenta: #b7c1bc;
+  --magenta-rgb: 183, 193, 188;
+  --green: #83c5a6;
+  --amber: #e5ba76;
+  --red: #e88d8e;
+  --on-accent: #14221e;
+  --panel: var(--surface);
+  --accent-color: var(--cyan);
   --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif;
   --font-mono: "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace;
   --radius-sm: 6px;
@@ -402,7 +406,7 @@ button {
 .btn-primary {
   background: linear-gradient(135deg, var(--cyan-dim), rgba(var(--cyan-rgb), 0.85));
   border-color: var(--cyan);
-  color: #061018;
+  color: var(--on-accent);
   font-weight: 600;
 }
 .btn-primary:hover:not(:disabled) {
@@ -866,12 +870,12 @@ button {
   white-space: pre;
 }
 .diff-line.add {
-  background: rgba(52, 245, 165, 0.11);
-  color: #b7ffdf;
+  background: color-mix(in srgb, var(--green) 12%, var(--bg));
+  color: var(--green);
 }
 .diff-line.del {
-  background: rgba(255, 77, 109, 0.13);
-  color: #ffc1cd;
+  background: color-mix(in srgb, var(--red) 12%, var(--bg));
+  color: var(--red);
 }
 .diff-line.hunk {
   background: rgba(var(--cyan-rgb), 0.1);
@@ -968,14 +972,14 @@ button {
 .progress-fill {
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--cyan-dim), var(--cyan));
+  background: var(--cyan);
   transition: width 0.25s ease;
 }
 .progress-fill.warn {
-  background: linear-gradient(90deg, #d97706, var(--amber));
+  background: var(--amber);
 }
 .progress-fill.danger {
-  background: linear-gradient(90deg, #e11d48, var(--red));
+  background: var(--red);
 }
 
 /* Pairing Box */
@@ -1004,7 +1008,34 @@ button {
   font-weight: 800;
   letter-spacing: 0.2em;
   color: var(--cyan);
-  text-shadow: 0 0 16px rgba(var(--cyan-rgb), 0.35);
+  text-shadow: none;
+}
+
+/* Native controls and first paint agree before the renderer loads saved preferences. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --surface2: #eceeeb;
+    --border: #ced3cf;
+    --border-glow: #798780;
+    --text: #242925;
+    --muted: #545f57;
+    --cyan: #15654e;
+    --cyan-rgb: 21, 101, 78;
+    --cyan-dim: #2b6f5c;
+    --magenta: #505b56;
+    --magenta-rgb: 80, 91, 86;
+    --green: #206943;
+    --amber: #8a500c;
+    --red: #a33240;
+    --on-accent: #ffffff;
+  }
+}
+:where(button, select, input, textarea, a):focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
 }
 
 /* Theme Selector Cards */
@@ -1012,6 +1043,10 @@ button {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
+}
+.appearance-theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 700px) {
+  .appearance-theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .theme-card {
   padding: 12px;
@@ -1022,8 +1057,11 @@ button {
   flex-direction: column;
   gap: 8px;
   text-align: left;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+.theme-card:hover { border-color: var(--border-glow); }
+.theme-card strong { font-weight: 650; }
+.theme-card-description { font-size: 11px; }
 .theme-card.active {
   border-color: var(--cyan);
   box-shadow: 0 0 0 2px rgba(var(--cyan-rgb), 0.2);
@@ -1036,7 +1074,7 @@ button {
   width: 18px;
   height: 18px;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--border);
 }
 
 /* Code Editor */
@@ -1227,7 +1265,7 @@ button {
 }
 .toast.error {
   border-color: var(--red);
-  color: #ffd5dd;
+  color: var(--red);
 }
 .toast.success {
   border-color: var(--green);
@@ -1714,7 +1752,7 @@ button {
 }
 .hljs-comment,
 .hljs-quote {
-  color: #6b7690;
+  color: var(--muted);
   font-style: italic;
 }
 .hljs-keyword,
@@ -1747,7 +1785,7 @@ button {
 .hljs-attribute,
 .hljs-name,
 .hljs-property {
-  color: #93c5fd;
+  color: var(--cyan-dim);
 }
 .hljs-deletion {
   color: var(--red);
@@ -1834,7 +1872,7 @@ button {
   min-height: 0;
   display: flex;
   justify-content: center;
-  background: #05060a;
+  background: var(--bg);
   overflow: auto;
   padding: 8px;
 }
@@ -1864,12 +1902,12 @@ button {
   border-right: none;
 }
 .diff-split-cell.add {
-  background: rgba(52, 245, 165, 0.11);
-  color: #b7ffdf;
+  background: color-mix(in srgb, var(--green) 12%, var(--bg));
+  color: var(--green);
 }
 .diff-split-cell.del {
-  background: rgba(255, 77, 109, 0.13);
-  color: #ffc1cd;
+  background: color-mix(in srgb, var(--red) 12%, var(--bg));
+  color: var(--red);
 }
 .diff-split-cell.empty {
   background: rgba(255, 255, 255, 0.015);
@@ -1953,24 +1991,7 @@ button {
 
 
 /* Studio shell: quiet chrome, clear navigation, and a single interaction accent. */
-:root {
-  color-scheme: dark;
-  --bg: #191b1d;
-  --surface: #202224;
-  --surface2: #2a2d2f;
-  --border: #34383a;
-  --border-glow: #485353;
-  --text: #f0eee9;
-  --muted: #a4a8a6;
-  --cyan: #92cfbc;
-  --cyan-rgb: 146, 207, 188;
-  --cyan-dim: #5c9f8d;
-  --magenta: #b7c1bc;
-  --magenta-rgb: 183, 193, 188;
-  --green: #83c5a6;
-  --amber: #e5ba76;
-  --red: #e88d8e;
-}
+
 
 .titlebar {
   position: relative;
@@ -2038,7 +2059,7 @@ button {
   width: 100%;
   border-radius: 7px;
   background: var(--cyan);
-  color: #14221e;
+  color: var(--on-accent);
   border: 1px solid var(--cyan);
   font-weight: 650;
   white-space: nowrap;
@@ -2139,7 +2160,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 .list-card.active { background: var(--surface2); border-color: var(--border); }
 .work-header { background: var(--bg); }
 .work-header h1, .work-header h2, .work-header h3 { letter-spacing: -.022em; }
-.btn-primary { background: var(--cyan); color: #14221e; }
+.btn-primary { background: var(--cyan); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { box-shadow: none; filter: brightness(1.09); }
 .select, .input { min-width: 0; }
 

@@ -1,4 +1,5 @@
-export type ThemeId = "cyber" | "aurora" | "nebula" | "ember"
+import type { ThemeId } from "./theme-colors.ts"
+export type { ThemeId } from "./theme-colors.ts"
 export type LanguageId = "ru" | "en"
 export type ConnectionMode = "local" | "remote"
 export type ApiTarget = "server" | "launcher"

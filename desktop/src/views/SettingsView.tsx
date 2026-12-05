@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import type { DesktopConfig, ReleaseCheckResult, SaveConfigPatch } from "../../shared/ipc-types"
 import { t, type Lang } from "../i18n"
-import { PALETTES, THEME_IDS, type ThemeId } from "../themes"
+import { PALETTES, THEME_IDS, resolveTheme, type ThemeId } from "../themes"
 import { resetApiVersionCache } from "../lib/opencode-client"
 
 interface SettingsViewProps {
@@ -100,28 +100,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, onSaveConfig
         </div>
 
         <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t(lang, "themeLabel")}</div>
-        <div className="theme-grid">
+        <div className="theme-grid appearance-theme-grid" role="group" aria-label={t(lang, "themeLabel")}>
           {THEME_IDS.map((id: ThemeId) => {
             const p = PALETTES[id]
-            const active = config.theme === id
+            const active = resolveTheme(config.theme) === id
+            const name = ({
+              system: lang === "ru" ? "Как в Windows" : "Follow system",
+              cyber: lang === "ru" ? "Графит" : "Graphite",
+              paper: lang === "ru" ? "Бумага" : "Paper",
+              aurora: p.name, nebula: p.name, ember: p.name,
+            })[id]
+            const detail = id === "system"
+              ? (lang === "ru" ? "Светлая или тёмная автоматически" : "Light or dark automatically")
+              : (p.scheme === "light" ? (lang === "ru" ? "Светлая" : "Light") : (lang === "ru" ? "Тёмная" : "Dark"))
+            const swatches = id === "system" ? [PALETTES.cyber.bg, PALETTES.cyber.cyan, PALETTES.paper.bg, PALETTES.paper.cyan] : [p.bg, p.surface2, p.cyan]
             return (
               <button
                 key={id}
                 type="button"
                 className={`theme-card ${active ? "active" : ""}`}
-                style={{ background: p.surface }}
+                style={{ background: id === "system" ? "var(--surface)" : p.surface }}
+                aria-pressed={active}
                 onClick={() => void onSaveConfig({ theme: id })}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong style={{ color: p.text }}>{p.name}</strong>
-                  {active && <CheckCircle2 size={15} color={p.cyan} />}
+                  <strong style={{ color: id === "system" ? "var(--text)" : p.text }}>{name}</strong>
+                  {active && <CheckCircle2 size={15} color={id === "system" ? "var(--cyan)" : p.cyan} aria-hidden />}
                 </div>
-                <div className="theme-swatches">
-                  <span className="theme-swatch" style={{ background: p.bg }} />
-                  <span className="theme-swatch" style={{ background: p.surface2 }} />
-                  <span className="theme-swatch" style={{ background: p.cyan }} />
-                  <span className="theme-swatch" style={{ background: p.magenta }} />
-                </div>
+                <span className="theme-card-description" style={{ color: id === "system" ? "var(--muted)" : p.muted }}>{detail}</span>
+                <span className="theme-swatches" aria-hidden="true">
+                  {swatches.map(color => <span key={color} className="theme-swatch" style={{ background: color, borderColor: p.border }} />)}
+                </span>
               </button>
             )
           })}
