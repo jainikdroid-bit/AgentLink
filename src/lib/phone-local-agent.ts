@@ -19,6 +19,50 @@ export function phoneGrantKey(contentHash: string, tool: PhoneAction["tool"], ss
   }
   return "agentlink-local-read-grant-v1:" + contentHash.toLowerCase() + ":" + tool + (tool === "ssh_uptime" ? ":" + sshAlias : "")
 }
+export type PhoneLocalAction = Extract<PhoneAction, { tool: "git_status" | "python_check" | "ssh_uptime" }>
+export type PhoneLocalTool = PhoneLocalAction["tool"]
+
+/** SSH aliases can be retargeted outside this app. Never store authority against an alias. */
+export function canRememberPhoneTool(tool: PhoneAction["tool"]): tool is "git_status" | "python_check" {
+  return tool === "git_status" || tool === "python_check"
+}
+
+interface PhoneGrantStore {
+  getItem(key: string): Promise<string | null>
+  setItem(key: string, value: string): Promise<void>
+  getAllKeys(): Promise<readonly string[]>
+  multiRemove(keys: string[]): Promise<void>
+}
+
+export async function hasPhoneToolGrant(store: Pick<PhoneGrantStore, "getItem">, contentHash: string, tool: PhoneAction["tool"]) {
+  if (!canRememberPhoneTool(tool)) return false
+  try { return await store.getItem(phoneGrantKey(contentHash, tool)) === "allow" }
+  catch { return false }
+}
+
+export async function rememberPhoneToolGrant(store: Pick<PhoneGrantStore, "setItem">, contentHash: string, tool: PhoneAction["tool"]) {
+  if (!canRememberPhoneTool(tool)) throw new Error("This tool requires approval each time")
+  await store.setItem(phoneGrantKey(contentHash, tool), "allow")
+}
+
+export async function revokePhoneToolGrants(store: Pick<PhoneGrantStore, "getAllKeys" | "multiRemove">, contentHash: string) {
+  const legacySshPrefix = phoneGrantKey(contentHash, "ssh_uptime", "marker").slice(0, -"marker".length)
+  const legacyKeys = (await store.getAllKeys()).filter(key => key.startsWith(legacySshPrefix))
+  await store.multiRemove([phoneGrantKey(contentHash, "git_status"), phoneGrantKey(contentHash, "python_check"), ...legacyKeys])
+}
+
+export async function runApprovedPhoneTool<State extends string, Result>(
+  action: PhoneLocalAction, sshAlias: string, isActive: () => boolean,
+  bridge: { status(): Promise<State>; run(command: string, cwd: string, timeout: string): Promise<Result> },
+): Promise<{ kind: "inactive" } | { kind: "not-ready"; state: State } | { kind: "result"; result: Result }> {
+  if (!isActive()) return { kind: "inactive" }
+  const command = phoneActionCommand(action, sshAlias)
+  const state = await bridge.status()
+  if (!isActive()) return { kind: "inactive" }
+  if (state !== "ready") return { kind: "not-ready", state }
+  return { kind: "result", result: await bridge.run(command, "", "15") }
+}
+
 const MAX_SOURCE = 1200
 const safeText = (value: string, limit: number) =>
   value.length <= limit && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(value)
@@ -75,7 +119,7 @@ export function phoneActionCommand(action: PhoneAction, sshAlias?: string): stri
   if (action.tool === "ssh_uptime") {
     if (!sshAlias || !validSshAlias(sshAlias)) throw new Error("No valid SSH profile selected")
     return "ssh -n -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=8" +
-      " -o ClearAllForwardings=yes -o PermitLocalCommand=no -o RemoteCommand=none -- " + shellLiteral(sshAlias) + " uptime"
+      " -o ClearAllForwardings=yes -o PermitLocalCommand=no -o ProxyCommand=none -o ProxyJump=none -o RemoteCommand=none -- " + shellLiteral(sshAlias) + " uptime"
   }
   if (action.tool !== "python_check" || !safeText(action.source, MAX_SOURCE) || !action.source.trim()) {
     throw new Error("Invalid tool proposal")

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next"
 import { useTheme } from "../theme/useTheme"
 import { generatePhoneChat } from "../lib/native-local-models"
 import type { HfFile } from "../lib/phone-models"
-import { MAX_AGENT_REQUEST, parsePhoneDecision, phoneActionCommand, phoneAgentPrompt, phoneGrantKey, validSshAlias, type PhoneAction } from "../lib/phone-local-agent"
+import { MAX_AGENT_REQUEST, canRememberPhoneTool, hasPhoneToolGrant, parsePhoneDecision, phoneAgentPrompt, rememberPhoneToolGrant, revokePhoneToolGrants, runApprovedPhoneTool, validSshAlias, type PhoneLocalAction } from "../lib/phone-local-agent"
 import { runInTermux, termuxState } from "../lib/termux"
 import { publicRepoName, readPublicGithubRepo, trustedBrowserHosts, trustedBrowserUrl, type PhoneOnlineAction } from "../lib/phone-online-connectors"
 import { useSpeech } from "../lib/speech"
@@ -21,11 +21,8 @@ interface Props {
   runLocked: (fn: () => Promise<void>) => Promise<void>
   mcpBinding?: PhoneMcpBinding | null
 }
-type LocalAction = Exclude<PhoneAction, { tool: PhoneOnlineAction["tool"] | "mcp_bound_read" }>
 type McpAction = { tool: "mcp_bound_read"; binding: PhoneMcpBinding }
-type PendingAction = LocalAction | PhoneOnlineAction | McpAction
-const isOnline = (a: PendingAction): a is PhoneOnlineAction | McpAction =>
-  a.tool === "github_public_repo" || a.tool === "open_trusted_https" || a.tool === "mcp_bound_read"
+type PendingAction = PhoneLocalAction | PhoneOnlineAction | McpAction
 
 const SSH_PROFILE_KEY = "agentlink-phone-ssh-profile-v1"
 
@@ -58,7 +55,6 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked, mcpBinding 
     return () => { active = false }
   }, [])
   const live = () => mounted.current && AppState.currentState === "active"
-  const keyFor = (tool: PhoneAction["tool"]) => phoneGrantKey(model.sha256, tool, sshAlias)
   const description = (action: PendingAction) => action.tool === "mcp_bound_read"
     ? l("Вызвать инструмент MCP: ", "Call MCP tool: ") + action.binding.tool + "\n" + action.binding.endpoint
     : action.tool === "github_public_repo"
@@ -112,13 +108,13 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked, mcpBinding 
       } finally { clearTimeout(timer); if (onlineAbort.current === controller) onlineAbort.current = null }
       return
     }
-    const state = await termuxState()
-    if (state !== "ready") {
-      if (mounted.current) setResult(l("Сначала настрой доступ к Termux.", "Set up Termux access first.") + " (" + state + ")")
+    const outcome = await runApprovedPhoneTool(action, sshAlias, live, { status: termuxState, run: runInTermux })
+    if (outcome.kind === "inactive") return
+    if (outcome.kind === "not-ready") {
+      if (mounted.current) setResult(l("Сначала настрой доступ к Termux.", "Set up Termux access first.") + " (" + outcome.state + ")")
       return
     }
-    if (!live()) return
-    const r = await runInTermux(phoneActionCommand(action, sshAlias), "", "15")
+    const r = outcome.result
     if (!mounted.current) return
     setResult([description(action), l("Код выхода: ", "Exit code: ") + r.exitCode,
       r.error, r.stdout.slice(0, 3000), r.stderr.slice(0, 2000)].filter(Boolean).join("\n"))
@@ -157,7 +153,7 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked, mcpBinding 
       setResult(l("Сначала выбери SSH-профиль Termux.", "Select a Termux SSH profile first."))
       return
     }
-    if (await AsyncStorage.getItem(keyFor(decision.action.tool)).catch(() => null) === "allow" && live()) {
+    if (await hasPhoneToolGrant(AsyncStorage, model.sha256, decision.action.tool) && live()) {
       await execute(decision.action)
     } else if (mounted.current) setPending(decision.action)
   })
@@ -166,14 +162,12 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked, mcpBinding 
     const action = pending
     run(async () => {
       setPending(null)
-      if (always && !isOnline(action)) await AsyncStorage.setItem(keyFor(action.tool), "allow")
+      if (always) await rememberPhoneToolGrant(AsyncStorage, model.sha256, action.tool)
       await execute(action)
     })
   }
   const revoke = () => run(async () => {
-    const marker = phoneGrantKey(model.sha256, "ssh_uptime", "marker").slice(0, -"marker".length)
-    const sshKeys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(marker))
-    await AsyncStorage.multiRemove([keyFor("git_status"), keyFor("python_check"), ...sshKeys])
+    await revokePhoneToolGrants(AsyncStorage, model.sha256)
     setResult(l("Постоянные разрешения этой модели отозваны.", "This model's saved permissions were revoked."))
   })
   const saveSshProfile = () => run(async () => {
@@ -194,6 +188,8 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked, mcpBinding 
     <Text style={{color:p.muted}}>{l("Модель работает на телефоне. Через Termux доступны статус Git, проверка синтаксиса Python и аптайм по SSH для выбранного профиля.",
       "The model runs on this phone. Termux can read Git status, check Python syntax, and read uptime via the chosen SSH profile.")}</Text>
     {button(l("Настроить Termux", "Set up Termux"), () => router.push("/termux-setup"))}
+    {button(l("Проверить связь с Termux", "Test Termux connection"), () =>
+      setPending({tool:"python_check", source:"print(42)"}), !!pending)}
     <Text style={{color:p.muted}}>{l("SSH: имя уже настроенного профиля Termux. Оставь пустым, чтобы отключить. Нужен известный ключ сервера; настройки роутера не меняются.",
       "SSH: enter a configured Termux profile name, or leave blank to disable. The host key must already be known; router settings are not changed.")}</Text>
     <TextInput value={sshDraft} onChangeText={setSshDraft} editable={!busy&&!pending} maxLength={63} autoCapitalize="none" autoCorrect={false}
@@ -222,7 +218,7 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked, mcpBinding 
       <Text style={{color:p.text}}>{description(pending)}</Text>
       {pending.tool === "python_check" && <Text selectable style={{color:p.text}}>{pending.source}</Text>}
       {button(l("Разрешить один раз", "Allow once"), () => approve(false))}
-      {!isOnline(pending) && button(l("Всегда разрешать этой модели для этого инструмента", "Always allow this tool for this model"), () => approve(true))}
+      {canRememberPhoneTool(pending.tool) && button(l("Всегда разрешать этой модели для этого инструмента", "Always allow this tool for this model"), () => approve(true))}
       {button(l("Отклонить", "Deny"), () => { setPending(null); setResult(l("Не выполнено.", "Not run.")) })}
     </View>}
     {button(l("Отозвать постоянные разрешения этой модели", "Revoke saved grants for this model"), revoke)}

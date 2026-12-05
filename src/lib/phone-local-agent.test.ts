@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert"
 import { test } from "node:test"
-import { parsePhoneDecision, phoneActionCommand, phoneAgentPrompt, phoneGrantKey } from "./phone-local-agent.ts"
+import { parsePhoneDecision, phoneActionCommand, phoneAgentPrompt, phoneGrantKey, hasPhoneToolGrant, rememberPhoneToolGrant, revokePhoneToolGrants, runApprovedPhoneTool } from "./phone-local-agent.ts"
 
 test("the model can propose a single typed local action or a plain answer", () => {
   assert.deepEqual(parsePhoneDecision('{"tool":"git_status"}'), { action: { tool: "git_status" } })
@@ -76,4 +76,49 @@ test("online tools never accept a model-supplied target and cannot save an alway
   }
   assert.doesNotMatch(phoneAgentPrompt("open site"),/github_public_repo|open_trusted_https/)
   assert.match(phoneAgentPrompt("open site",false,true,true),/github_public_repo.*open_trusted_https/)
+})
+
+test("only fixed local tools can persist a grant and revocation is exact to the model", async () => {
+  const sha = "a".repeat(64), other = "b".repeat(64)
+  const otherKey = phoneGrantKey(other, "git_status")
+  const legacy = phoneGrantKey(sha, "ssh_uptime", "old-target")
+  const data = new Map([[otherKey, "allow"], [legacy, "allow"]])
+  const store = {
+    getItem: async (key: string) => data.get(key) ?? null,
+    setItem: async (key: string, value: string) => { data.set(key, value) },
+    getAllKeys: async () => [...data.keys()],
+    multiRemove: async (keys: string[]) => { for (const key of keys) data.delete(key) },
+  }
+  assert.equal(await hasPhoneToolGrant(store, sha, "ssh_uptime"), false)
+  await assert.rejects(rememberPhoneToolGrant(store, sha, "ssh_uptime"), /requires approval/)
+  await assert.rejects(rememberPhoneToolGrant(store, sha, "open_trusted_https"), /requires approval/)
+  await rememberPhoneToolGrant(store, sha, "git_status")
+  assert.equal(await hasPhoneToolGrant(store, sha, "git_status"), true)
+  assert.equal(await hasPhoneToolGrant(store, sha, "python_check"), false)
+  const broken = { getItem: async () => { throw new Error("storage unavailable") } }
+  assert.equal(await hasPhoneToolGrant(broken, sha, "git_status"), false)
+  await revokePhoneToolGrants(store, sha)
+  assert.equal(await hasPhoneToolGrant(store, sha, "git_status"), false)
+  assert.equal(data.has(legacy), false)
+  assert.equal(await hasPhoneToolGrant(store, other, "git_status"), true)
+})
+
+test("approved Termux actions call one bridge only while foreground and ready", async () => {
+  const action = { tool: "python_check", source: "print(42)" } as const
+  const calls: unknown[][] = []
+  let active = true
+  const run = async (...args: unknown[]) => { calls.push(args); return "syntax ok" }
+  const interrupted = await runApprovedPhoneTool(action, "", () => active, {
+    status: async () => { active = false; return "ready" }, run,
+  })
+  assert.deepEqual(interrupted, { kind: "inactive" })
+  active = true
+  assert.deepEqual(await runApprovedPhoneTool(action, "", () => active, {
+    status: async () => "no-permission", run,
+  }), { kind: "not-ready", state: "no-permission" })
+  assert.equal(calls.length, 0)
+  assert.deepEqual(await runApprovedPhoneTool(action, "", () => active, {
+    status: async () => "ready", run,
+  }), { kind: "result", result: "syntax ok" })
+  assert.deepEqual(calls, [[phoneActionCommand(action), "", "15"]])
 })
