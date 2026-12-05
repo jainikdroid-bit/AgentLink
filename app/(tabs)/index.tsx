@@ -1311,7 +1311,9 @@ const baseStyles = StyleSheet.create({
     color: "#07080c",
   },
   setupGuideLink: {
-    marginTop: 16,
+    minHeight: 48,
+    marginTop: 2,
+    justifyContent: "center",
   },
   setupGuideLinkText: {
     fontSize: 14,
