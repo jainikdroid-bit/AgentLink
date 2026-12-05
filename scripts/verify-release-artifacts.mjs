@@ -76,7 +76,7 @@ function exec(binary, args, label) {
   return result.stdout
 }
 
-function productionApk(file, opts) {
+export function productionApk(file, opts) {
   const tools = opts['android-build-tools']
   const aapt = join(tools, process.platform === 'win32' ? 'aapt.exe' : 'aapt')
   const apksigner = join(tools, 'lib', 'apksigner.jar')
