@@ -108,7 +108,7 @@ export default function AgentsScreen() {
         <>
           <Text style={s.section}>{t("acp.running")}</Text>
           {running.map((r) => (
-            <TouchableOpacity key={r.id} disabled={loading||!target} style={s.card} onPress={() => router.push({ pathname: "/agent-chat", params: { agent: r.agent, name: r.name, cwd: r.cwd, id: r.id, connectionId: activeConnection?.id || "" } })} testID="acp-running">
+            <TouchableOpacity key={r.id} disabled={loading||!target} style={s.card} onPress={() => router.push({ pathname: "/agent-chat", params: { agent: r.agent, name: r.name, cwd: r.cwd, id: r.id, ...(r.savedSessionId ? { resumeId: r.savedSessionId } : {}), connectionId: activeConnection?.id || "" } })} testID="acp-running">
               <Ionicons name="pulse-outline" size={20} color={palette.green} />
               <View style={s.cardText}>
                 <Text style={s.cardTitle}>{r.name}</Text>

@@ -390,7 +390,7 @@ function createAcpBridge(deps = {}) {
     send(res, 200, {
       ok: true,
       agents: agents.map((a) => ({ id: a.id, name: a.name, installed: installed.has(a.id) })),
-      running: [...sessions.values()].map((s) => ({ id: s.id, agent: s.agent, name: s.name, cwd: s.cwd, startedAt: s.startedAt, exited: !!s.exited, busy: s.prompts.size > 0, pendingPermissions: s.permissions.size, lastActivity: s.lastActivity, sessionId: s.protocolSessionId })),
+      running: [...sessions.values()].map((s) => ({ id: s.id, agent: s.agent, name: s.name, cwd: s.cwd, startedAt: s.startedAt, exited: !!s.exited, busy: s.prompts.size > 0, pendingPermissions: s.permissions.size, lastActivity: s.lastActivity, sessionId: s.protocolSessionId, ...(s.requestedSaved ? { savedSessionId: s.requestedSaved } : {}) })),
     })
   }
 

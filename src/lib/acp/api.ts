@@ -33,6 +33,7 @@ export interface RunningAgent {
   pendingPermissions?: number
   lastActivity?: number
   sessionId?: string | null
+  savedSessionId?: string
 }
 
 /** `status` 0 means the computer did not answer. */
