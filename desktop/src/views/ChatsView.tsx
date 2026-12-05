@@ -88,6 +88,8 @@ interface ChatsViewProps {
   terminalLinesRef: React.RefObject<string[]>
   focusSessionRequest?: { sessionId: string; seq: number } | null
   newChatTrigger?: number
+  consumeNewChat: (sequence: number) => boolean
+  onOpenConnection?: () => void
   agentSelectRequest?: { agent: string; seq: number } | null
   commandRunRequest?: { command: string; seq: number } | null
   insertPromptRequest?: { text: string; seq: number } | null
@@ -455,6 +457,8 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   terminalLinesRef,
   focusSessionRequest,
   newChatTrigger,
+  consumeNewChat,
+  onOpenConnection,
   agentSelectRequest,
   commandRunRequest,
   insertPromptRequest,
@@ -660,8 +664,8 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   }, [focusSessionRequest])
 
   useEffect(() => {
-    if (newChatTrigger && newChatTrigger > 0) void handleCreateSession()
-  }, [newChatTrigger])
+    if (newChatTrigger && serverOnline && consumeNewChat(newChatTrigger)) void handleCreateSession()
+  }, [newChatTrigger, serverOnline, consumeNewChat])
 
   useEffect(() => {
     if (agentSelectRequest?.agent) setSelectedAgent(agentSelectRequest.agent)
@@ -1082,6 +1086,7 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
   }, [sessions, search, lang])
 
   const handleCreateSession = async (dirOverride?: string, title?: string) => {
+    if (!serverOnline) return null
     try {
       const created = await createSession(title, dirOverride || workspaceDir || undefined)
       setSessions((prev) => {
@@ -1900,11 +1905,17 @@ export const ChatsView: React.FC<ChatsViewProps> = ({
           {!activeSessionId ? (
             <div className="empty-state">
               <MessageSquare size={36} opacity={0.35} />
-              <div>{t(lang, "selectSessionHint")}</div>
-              <button type="button" className="btn btn-primary" onClick={() => void handleCreateSession()}>
-                <Plus size={15} />
-                {t(lang, "newSession")}
-              </button>
+              {serverOnline ? <>
+                <div>{t(lang, "selectSessionHint")}</div>
+                <button type="button" className="btn btn-primary" onClick={() => void handleCreateSession()}>
+                  <Plus size={15} aria-hidden="true" />{t(lang, "newSession")}
+                </button>
+              </> : onOpenConnection ? <>
+                <div>{lang === "ru" ? "OpenCode не отвечает" : "OpenCode isn’t responding"}</div>
+                <button type="button" className="btn btn-primary" onClick={onOpenConnection}>
+                  {lang === "ru" ? "Проверить подключение" : "Check connection"}
+                </button>
+              </> : <div>{lang === "ru" ? "Проверка подключения к OpenCode…" : "Checking the OpenCode connection…"}</div>}
             </div>
           ) : loadingMessages && messages.length === 0 ? (
             <div className="empty-state">

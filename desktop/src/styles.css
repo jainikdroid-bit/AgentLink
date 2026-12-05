@@ -2232,3 +2232,11 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 .pc-workflow-toolbar .btn { max-width: 100%; }
 .pc-workflow-toolbar .btn span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pc-workflow-toolbar .btn svg { flex-shrink: 0; }
+
+.mcp-native-dialog { position: fixed; box-sizing: border-box; padding: 0; color: var(--text); }
+.mcp-native-dialog::backdrop { background: rgb(3 5 10 / 65%); }
+.mcp-native-content { padding: 14px; }
+.nav-primary:disabled { opacity: .63; cursor: default; }
+.pc-runtime-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.pc-runtime-toolbar > .card-title-left { margin-right: 1px; }
+.pc-runtime-toolbar > .btn { margin-left: auto; }

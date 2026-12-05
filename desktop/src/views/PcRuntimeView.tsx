@@ -138,7 +138,7 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
   return (
     <section className="scroll-area" style={{ minHeight: 0, overflowY: "auto", padding: 18 }} aria-label={w("title")}>
       <div style={{ display: "grid", gap: 14, maxWidth: 1080, margin: "0 auto" }}>
-        <header className="view-toolbar">
+        <header className="view-toolbar pc-runtime-toolbar">
           <div className="card-title-left"><Activity size={19} /><strong>{w("title")}</strong></div>
           <small style={{ color: "var(--muted)" }}>{w("subtitle")}</small>
           <button type="button" className="btn btn-sm" onClick={() => {
@@ -147,6 +147,37 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
             catalog?.scrollIntoView({ block: "start" })
           }}>{lang === "ru" ? "Каталог офлайн-моделей" : "Offline model catalog"}</button>
         </header>
+        <div className="card" style={{ display: "grid", gap: 14 }}>
+          <div className="card-title">
+            <span className="card-title-left"><Cpu size={16} />{lang === "ru" ? "Ресурсы компьютера" : "Host resources"}</span>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!launcherOnline || refreshing}
+              title={lang === "ru" ? "Обновить показатели нагрузки и состояние сервера" : "Refresh the hardware sample and runtime status"}
+              onClick={() => void refreshHardware.current()}>
+              <RefreshCw size={14} aria-hidden />{lang === "ru" ? "Обновить" : "Refresh"}
+            </button>
+          </div>
+          {sampleTime && <small style={{ color: "var(--muted)" }}>
+            {lang === "ru" ? "Последний замер: " : "Last sample: "}{sampleTime}
+          </small>}
+          {hardware ? <>
+            <Metric lang={lang} title={w("cpu")} caption={hardware.cpu?.model} value={hardware.cpu?.percent} />
+            <Metric lang={lang} title={lang === "ru" ? "RAM · занято" : "RAM · used"} caption={ram?.caption} value={ram?.level} />
+            <Metric lang={lang} title={lang === "ru" ? "Диск · занято" : "Disk · used"} caption={disk?.caption} value={disk?.level} />
+          </> : <small style={{ color: "var(--muted)" }}>{w(launcherOnline ? "loadUnavailable" : "hostOffline")}</small>}
+        </div>
+        <div className="card" style={{ display: "grid", gap: 12 }}>
+          <div className="card-title"><span className="card-title-left"><MemoryStick size={16} />{w("gpu")}</span></div>
+          {hardware?.gpu?.length ? hardware.gpu.map((gpu, index) => {
+            const vram = isNumber(gpu.memoryUsedMiB) && isNumber(gpu.memoryTotalMiB)
+              ? integer(lang, gpu.memoryUsedMiB) + " / " + integer(lang, gpu.memoryTotalMiB) + " MiB VRAM" : ""
+            const temp = isNumber(gpu.temperatureC) ? integer(lang, gpu.temperatureC) + " °C" : ""
+            return <Metric key={gpu.name + "-" + index} lang={lang} title={gpu.name} caption={[vram, temp].filter(Boolean).join(" · ")} value={gpu.percent} />
+          }) : <small style={{ color: "var(--muted)" }}>
+            {hardware && launcherOnline
+              ? (lang === "ru" ? "Лаунчер не передал данные GPU. Это не означает, что видеокарты нет." : "The launcher did not report GPU metrics. A GPU may still be present.")
+              : w("unavailable")}
+          </small>}
+        </div>
         <div className="card" style={{ display: "grid", gap: 14 }}>
           <div className="card-title"><span className="card-title-left"><Monitor size={16} />{w("runtimeStatus")}</span>
             <span className={"badge " + (server?.available ? "badge-green" : "")}>
@@ -186,37 +217,6 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
               ? w("idleActive") + ": " + (effective === null ? w("idleKeep") : String(effective) + (lang === "ru" ? " мин" : " min"))
               : w("idleUnknown")}</small>}
           </form>
-        </div>
-        <div className="card" style={{ display: "grid", gap: 14 }}>
-          <div className="card-title">
-            <span className="card-title-left"><Cpu size={16} />{lang === "ru" ? "Ресурсы компьютера" : "Host resources"}</span>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={!launcherOnline || refreshing}
-              title={lang === "ru" ? "Обновить показатели нагрузки и состояние сервера" : "Refresh the hardware sample and runtime status"}
-              onClick={() => void refreshHardware.current()}>
-              <RefreshCw size={14} aria-hidden />{lang === "ru" ? "Обновить" : "Refresh"}
-            </button>
-          </div>
-          {sampleTime && <small style={{ color: "var(--muted)" }}>
-            {lang === "ru" ? "Последний замер: " : "Last sample: "}{sampleTime}
-          </small>}
-          {hardware ? <>
-            <Metric lang={lang} title={w("cpu")} caption={hardware.cpu?.model} value={hardware.cpu?.percent} />
-            <Metric lang={lang} title={lang === "ru" ? "RAM · занято" : "RAM · used"} caption={ram?.caption} value={ram?.level} />
-            <Metric lang={lang} title={lang === "ru" ? "Диск · занято" : "Disk · used"} caption={disk?.caption} value={disk?.level} />
-          </> : <small style={{ color: "var(--muted)" }}>{w(launcherOnline ? "loadUnavailable" : "hostOffline")}</small>}
-        </div>
-        <div className="card" style={{ display: "grid", gap: 12 }}>
-          <div className="card-title"><span className="card-title-left"><MemoryStick size={16} />{w("gpu")}</span></div>
-          {hardware?.gpu?.length ? hardware.gpu.map((gpu, index) => {
-            const vram = isNumber(gpu.memoryUsedMiB) && isNumber(gpu.memoryTotalMiB)
-              ? integer(lang, gpu.memoryUsedMiB) + " / " + integer(lang, gpu.memoryTotalMiB) + " MiB VRAM" : ""
-            const temp = isNumber(gpu.temperatureC) ? integer(lang, gpu.temperatureC) + " °C" : ""
-            return <Metric key={gpu.name + "-" + index} lang={lang} title={gpu.name} caption={[vram, temp].filter(Boolean).join(" · ")} value={gpu.percent} />
-          }) : <small style={{ color: "var(--muted)" }}>
-            {hardware && launcherOnline
-              ? (lang === "ru" ? "Лаунчер не передал данные GPU. Это не означает, что видеокарты нет." : "The launcher did not report GPU metrics. A GPU may still be present.")
-              : w("unavailable")}
-          </small>}
         </div>
         <OfflineModelCatalog lang={lang} hardware={hardware} onOpenError={() => onNotify(lang === "ru" ? "Не удалось открыть ссылку" : "Could not open link", "error")} />
       </div>

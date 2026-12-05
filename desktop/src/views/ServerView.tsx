@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react"
+import React, { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import {
   Activity,
   Copy,
@@ -23,7 +23,7 @@ import {
   type HostHardware,
   type LocalLlmStatus,
 } from "../lib/opencode-client"
-import { McpPanel } from "../components/McpPanel"
+const McpPanel = lazy(() => import("../components/McpPanel").then(module => ({ default: module.McpPanel })))
 
 interface ServerViewProps {
   lang: Lang
@@ -461,7 +461,9 @@ export const ServerView: React.FC<ServerViewProps> = ({ lang, workspaceDir, prob
       </div>
 
       {/* MCP Connectors Manager */}
-      <McpPanel lang={lang} directory={workspaceDir || undefined} onNotify={onNotify} />
+      <Suspense fallback={<p role="status">{lang === "ru" ? "Открываю инструменты MCP…" : "Opening MCP tools…"}</p>}>
+        <McpPanel lang={lang} directory={workspaceDir || undefined} onNotify={onNotify} />
+      </Suspense>
 
       {/* Local LLM Manager */}
       <div className="card">

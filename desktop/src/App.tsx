@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react"
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import {
   Activity,
   Bot,
@@ -12,6 +12,8 @@ import {
   MessageSquare,
   PanelLeft,
   Plus,
+  Plug,
+  Unplug,
   Server,
   Settings,
   Terminal,
@@ -23,7 +25,6 @@ import { t, type Lang } from "./i18n"
 import { ToastStack, type ToastItem } from "./components/Toast"
 import { TerminalDrawer } from "./components/TerminalDrawer"
 import { CommandPalette } from "./components/CommandPalette"
-import { McpPanel } from "./components/McpPanel"
 import { AttentionBar, type AttentionSessionItem } from "./components/AttentionBar"
 import { ToolsDock, dockShortcuts, type DockProject, type ToolDockTab } from "./components/ToolsDock"
 import { ChatsView } from "./views/ChatsView"
@@ -42,6 +43,8 @@ import {
   type SessionInfo,
   type SlashCommand,
 } from "./lib/opencode-client"
+
+const McpPanel = lazy(() => import("./components/McpPanel").then(module => ({ default: module.McpPanel })))
 
 type NavSection = "chats" | "acp" | "workspace" | "server" | "runtime" | "clients" | "automations" | "settings"
 
@@ -82,6 +85,14 @@ export const App: React.FC = () => {
   const toolsToggle = useRef<HTMLButtonElement>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [mcpModalOpen, setMcpModalOpen] = useState(false)
+  const mcpDialog = useRef<HTMLDialogElement>(null)
+  const mcpEntry = useRef<HTMLButtonElement>(null)
+  const mcpClose = useRef<HTMLButtonElement>(null)
+  const mcpReturnFocus = useRef<HTMLElement | null>(null)
+  const [configReady, setConfigReady] = useState(false)
+  const [checkedConnection, setCheckedConnection] = useState("")
+  const latestConnection = useRef("")
+  const newChatConsumed = useRef(0)
 
   // Cross-view sync for CommandPalette, AttentionBar, @terminal & notifications
   const [sessions, setSessions] = useState<SessionInfo[]>([])
@@ -99,6 +110,25 @@ export const App: React.FC = () => {
   const seqRef = useRef(1)
 
   const lang: Lang = config.language === "en" ? "en" : "ru"
+  const connectionKey = JSON.stringify([config.mode, config.localConnectDir, config.remoteServerUrl, config.remoteLauncherUrl, config.remoteLauncherPort])
+  latestConnection.current = connectionKey
+  const openMcp = useCallback(() => {
+    mcpReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setMcpModalOpen(true)
+  }, [])
+  const closeMcp = useCallback(() => {
+    mcpDialog.current?.close()
+    setMcpModalOpen(false)
+    const previous = mcpReturnFocus.current
+    if (previous?.isConnected) previous.focus()
+    else mcpEntry.current?.focus()
+  }, [])
+  useEffect(() => {
+    if (mcpModalOpen && mcpDialog.current && !mcpDialog.current.open) {
+      mcpDialog.current.showModal()
+      mcpClose.current?.focus()
+    }
+  }, [mcpModalOpen])
 
   const notify = useCallback((text: string, tone: "info" | "success" | "error" = "info") => {
     const id = toastIdRef.current++
@@ -120,7 +150,7 @@ export const App: React.FC = () => {
       document.documentElement.lang = loaded.language
     } catch {
       applyTheme("system")
-    }
+    } finally { setConfigReady(true) }
   }, [])
 
   const saveConfig = useCallback(async (patch: SaveConfigPatch) => {
@@ -142,27 +172,32 @@ export const App: React.FC = () => {
   )
 
   const refreshProbe = useCallback(async () => {
-    if (config.mode === "local") {
-      try {
-        const res = await window.agentLink.localServer.probe()
-        setProbe(res)
-      } catch {
-        // ignore probe error
-      }
-      return
-    }
+    if (!configReady) return
+    const stillCurrent = () => latestConnection.current === connectionKey
     try {
-      const [srv, lnch] = await Promise.all([
-        window.agentLink.api({ target: "server", path: "/global/health", timeoutMs: 4000 }).catch(() => ({ ok: false })),
-        window.agentLink.api({ target: "launcher", path: "/status", timeoutMs: 4000 }).catch(() => ({ ok: false })),
-      ])
-      setRemoteServerOnline(Boolean(srv.ok))
-      setRemoteLauncherOnline(Boolean(lnch.ok))
+      if (config.mode === "local") {
+        const res = await window.agentLink.localServer.probe()
+        if (stillCurrent()) setProbe(res)
+      } else {
+        const [srv, lnch] = await Promise.all([
+          window.agentLink.api({ target: "server", path: "/global/health", timeoutMs: 4000 }).catch(() => ({ ok: false })),
+          window.agentLink.api({ target: "launcher", path: "/status", timeoutMs: 4000 }).catch(() => ({ ok: false })),
+        ])
+        if (stillCurrent()) {
+          setRemoteServerOnline(Boolean(srv.ok))
+          setRemoteLauncherOnline(Boolean(lnch.ok))
+        }
+      }
     } catch {
-      setRemoteServerOnline(false)
-      setRemoteLauncherOnline(false)
+      if (stillCurrent()) {
+        setProbe(null)
+        setRemoteServerOnline(false)
+        setRemoteLauncherOnline(false)
+      }
+    } finally {
+      if (stillCurrent()) setCheckedConnection(connectionKey)
     }
-  }, [config.mode])
+  }, [configReady, config.mode, connectionKey])
 
   useEffect(() => {
     void loadConfig()
@@ -174,8 +209,25 @@ export const App: React.FC = () => {
     return () => clearInterval(timer)
   }, [refreshProbe])
 
-  const serverOnline = config.mode === "local" ? Boolean(probe?.serverHealthy) : remoteServerOnline
-  const launcherOnline = config.mode === "local" ? Boolean(probe?.launcherHealthy) : remoteLauncherOnline
+  const connectionChecked = configReady && checkedConnection === connectionKey
+  const serverOnline = connectionChecked && (config.mode === "local" ? Boolean(probe?.serverHealthy) : remoteServerOnline)
+  const launcherOnline = connectionChecked && (config.mode === "local" ? Boolean(probe?.launcherHealthy) : remoteLauncherOnline)
+  const openConnection = useCallback(() => setNav(config.mode === "local" ? "server" : "settings"), [config.mode])
+  const requestNewChat = useCallback(() => {
+    if (!connectionChecked) return
+    if (!serverOnline) { openConnection(); return }
+    setNav("chats")
+    setNewChatTick(n => n + 1)
+  }, [connectionChecked, serverOnline, openConnection])
+  const consumeNewChat = useCallback((sequence: number) => {
+    if (sequence <= newChatConsumed.current) return false
+    newChatConsumed.current = sequence
+    return true
+  }, [])
+  const newChatLabel = !connectionChecked
+    ? (lang === "ru" ? "Проверка OpenCode" : "Checking OpenCode")
+    : serverOnline ? t(lang, "newSession") : (lang === "ru" ? "Подключить OpenCode" : "Connect OpenCode")
+  const mcpLabel = lang === "ru" ? "Инструменты MCP" : "MCP tools"
   const remoteHost = (() => { try { return new URL(config.remoteLauncherUrl || config.remoteServerUrl).host } catch { return "" } })()
 
   useEffect(() => {
@@ -216,8 +268,7 @@ export const App: React.FC = () => {
         setTerminalOpen((v) => !v)
       } else if (key === "n") {
         e.preventDefault()
-        setNav("chats")
-        setNewChatTick((n) => n + 1)
+        requestNewChat()
       } else if (key === "b") {
         e.preventDefault()
         setSidebarVisible((v) => !v)
@@ -225,7 +276,7 @@ export const App: React.FC = () => {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [])
+  }, [requestNewChat])
 
   const handleSelectWorkspace = useCallback(
     async (dir: string) => {
@@ -290,12 +341,9 @@ export const App: React.FC = () => {
       {/* Main Layout */}
       <div className="app-body">
         <nav className="nav-rail" aria-label={lang === "ru" ? "Основная навигация" : "Main navigation"}>
-          <button type="button" className="nav-primary" onClick={() => {
-            setNav("chats")
-            setNewChatTick((n) => n + 1)
-          }} title={t(lang, "newSession")} aria-label={t(lang, "newSession")}>
-            <Plus size={16} aria-hidden="true" />
-            <span>{t(lang, "newSession")}</span>
+          <button type="button" className="nav-primary" onClick={requestNewChat} disabled={!connectionChecked} title={newChatLabel} aria-label={newChatLabel}>
+            {serverOnline ? <Plus size={16} aria-hidden="true" /> : <Unplug size={16} aria-hidden="true" />}
+            <span>{newChatLabel}</span>
           </button>
           {[
             { label: lang === "ru" ? "Работа" : "Work", items: navItems.slice(0, 4) },
@@ -350,6 +398,11 @@ export const App: React.FC = () => {
                 <Terminal size={16} />
                 <span>{t(lang, "terminalBtn")}</span>
               </button>
+              <button ref={mcpEntry} type="button" className="context-icon" onClick={openMcp} title={mcpLabel}
+                aria-label={mcpLabel} aria-haspopup="dialog">
+                <Plug size={16} aria-hidden="true" />
+                <span>MCP</span>
+              </button>
               <button ref={toolsToggle} type="button" className="context-icon" onClick={() => setToolsOpen(v => !v)} title={dockShortcuts.label[lang]}
                 aria-label={dockShortcuts.label[lang]} aria-expanded={toolsOpen} aria-controls={toolsOpen ? "workspace-tools-panel" : undefined}>
                 <PanelRight size={16} aria-hidden />
@@ -372,6 +425,8 @@ export const App: React.FC = () => {
                   terminalLinesRef={terminalLinesRef}
                   focusSessionRequest={focusSessionReq}
                   newChatTrigger={newChatTick}
+                  consumeNewChat={consumeNewChat}
+                  onOpenConnection={connectionChecked ? openConnection : undefined}
                   agentSelectRequest={agentSelectReq}
                   commandRunRequest={commandRunReq}
                   insertPromptRequest={insertPromptReq}
@@ -447,7 +502,7 @@ export const App: React.FC = () => {
               project={nav === "acp" ? acpProject : null} workspace={config.workspaceDir}
               onOpenWorkspaces={() => setNav("workspace")} onConnections={() => setNav("server")}
               onClients={() => setNav("clients")} onHardware={() => setNav("runtime")}
-              onConnectors={() => setMcpModalOpen(true)} onNotify={notify} />}
+              onConnectors={openMcp} onNotify={notify} />}
           </div>
 
           {/* Built-in Resizable xterm.js Terminal Drawer */}
@@ -473,10 +528,7 @@ export const App: React.FC = () => {
         commands={commands}
         agents={agents}
         onClose={() => setPaletteOpen(false)}
-        onNewChat={() => {
-          setNav("chats")
-          setNewChatTick((n) => n + 1)
-        }}
+        onNewChat={requestNewChat}
         onSelectSession={(sid) => {
           setNav("chats")
           setFocusSessionReq({ sessionId: sid, seq: seqRef.current++ })
@@ -500,22 +552,25 @@ export const App: React.FC = () => {
           setSidebarVisible(true)
           setGlobalSearchTick((n) => n + 1)
         }}
-        onOpenMcpModal={() => setMcpModalOpen(true)}
+        onOpenMcpModal={openMcp}
       />
 
-      {/* MCP Servers Modal (invoked from Command Palette) */}
       {mcpModalOpen && (
-        <div className="modal-backdrop" onClick={() => setMcpModalOpen(false)}>
-          <div className="modal-card mcp-store-modal" role="dialog" aria-modal="true" aria-label={t(lang, "mcpTitle")} onClick={(e) => e.stopPropagation()}
-            onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); setMcpModalOpen(false) } }}>
+        <dialog ref={mcpDialog} className="modal-card mcp-store-modal mcp-native-dialog" aria-label={t(lang, "mcpTitle")}
+          onCancel={e => { e.preventDefault(); closeMcp() }}
+          onClick={e => { if (e.target === e.currentTarget) closeMcp() }}
+          onKeyDown={e => { if (e.ctrlKey || e.metaKey) e.stopPropagation() }}>
+          <div className="mcp-native-content">
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-              <button type="button" className="btn btn-icon btn-ghost" aria-label={t(lang, "close")} autoFocus onClick={() => setMcpModalOpen(false)}>
+              <button ref={mcpClose} type="button" className="btn btn-icon btn-ghost" aria-label={t(lang, "close")} onClick={closeMcp}>
                 <X size={15} />
               </button>
             </div>
-            <McpPanel lang={lang} directory={config.workspaceDir || undefined} onNotify={notify} />
+            <Suspense fallback={<p role="status">{lang === "ru" ? "Открываю инструменты MCP…" : "Opening MCP tools…"}</p>}>
+              <McpPanel lang={lang} directory={config.workspaceDir || undefined} onNotify={notify} />
+            </Suspense>
           </div>
-        </div>
+        </dialog>
       )}
 
       <ToastStack toasts={toasts} />
