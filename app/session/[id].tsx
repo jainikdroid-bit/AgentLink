@@ -57,6 +57,7 @@ import { EmptyState } from "../../src/components/chat/EmptyState"
 import { messagePartsToSelectableText } from "../../src/lib/message-text"
 import { ensurePcModel, getLocalModels } from "../../src/lib/launcher-api"
 import { isManagedPcModel, preparePcModel, type PcModelStartupMode } from "../../src/lib/pc-model-startup"
+import { chatColors, getChatColors } from "../../src/components/chat/chat-palette"
 
 // --- Builtin slash commands ---
 const BUILTIN_COMMANDS: SlashCommand[] = [
@@ -90,6 +91,7 @@ export default function SessionScreen() {
   const router = useRouter()
   const colorScheme = useColorScheme()
   const isDark = colorScheme === "dark"
+  const chatColor = getChatColors(isDark)
   const insets = useSafeAreaInsets()
   const { t } = useTranslation()
 
@@ -833,6 +835,11 @@ ${text}` : text)
   useEffect(() => {
     navigation.setOptions({
       title: currentSession?.title || t("session.titleFallback"),
+      headerStyle: { backgroundColor: chatColor.canvas },
+      headerTintColor: chatColor.ink,
+      headerTitleStyle: { fontWeight: "700" },
+      headerTitleAlign: "left",
+      headerShadowVisible: false,
       headerRight: () => (
         <View style={s.headerRight}>
           <TouchableOpacity
@@ -846,7 +853,7 @@ ${text}` : text)
             <Ionicons
               name={compactChatMode ? "contract" : "contract-outline"}
               size={20}
-              color={compactChatMode ? palette.cyan : isDark ? palette.muted : palette.muted}
+              color={compactChatMode ? chatColor.accent : chatColor.muted}
             />
           </TouchableOpacity>
           <TouchableOpacity
@@ -856,7 +863,7 @@ ${text}` : text)
             accessibilityLabel={t("files.title")}
             testID="header-files"
           >
-            <Ionicons name="folder-open-outline" size={20} color={isDark ? palette.muted : palette.muted} />
+            <Ionicons name="folder-open-outline" size={20} color={chatColor.muted} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push({ pathname: "/terminal", params: { directory: currentSession?.directory ?? "" } })}
@@ -865,19 +872,19 @@ ${text}` : text)
             accessibilityLabel={t("terminal.title")}
             testID="header-terminal"
           >
-            <Ionicons name="terminal-outline" size={20} color={isDark ? palette.muted : palette.muted} />
+            <Ionicons name="terminal-outline" size={20} color={chatColor.muted} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setShowInfo((v) => !v)} style={s.headerButton} accessibilityRole="button">
             <Ionicons
               name={showInfo ? "stats-chart" : "stats-chart-outline"}
               size={20}
-              color={showInfo ? palette.cyan : isDark ? palette.muted : palette.muted}
+              color={showInfo ? chatColor.accent : chatColor.muted}
             />
           </TouchableOpacity>
         </View>
       ),
     })
-  }, [navigation, currentSession?.title, currentSession?.directory, showInfo, compactChatMode, setCompactChatMode, isDark, t, router])
+  }, [navigation, currentSession?.title, currentSession?.directory, showInfo, compactChatMode, setCompactChatMode, chatColor, t, router])
 
   return (
     <>
@@ -987,7 +994,7 @@ ${text}` : text)
               ListFooterComponent={
                 loadingMore ? (
                   <View style={s.loadingMore}>
-                    <ActivityIndicator size="small" color={isDark ? palette.muted : palette.muted} />
+                    <ActivityIndicator size="small" color={chatColor.muted} />
                     <Text style={[s.loadingMoreText, isDark && s.metaDark]}>{t("session.loadingOlder")}</Text>
                   </View>
                 ) : hasMore ? (
@@ -1054,13 +1061,14 @@ ${text}` : text)
         {/* Agent/model toolbar */}
         <View style={[s.toolbar, isDark && s.toolbarDark]}>
           <TouchableOpacity
-            style={[s.agentChip, { borderColor: agentColor }]}
+            style={[s.agentChip, isDark && s.toolbarChipDark]}
             onPress={() => cycleAgent()}
             onLongPress={() => cycleAgent(-1)}
+            accessibilityRole="button"
           >
             <View style={[s.agentDot, { backgroundColor: agentColor }]} />
-            <Text style={[s.agentLabel, isDark && s.textWhite]}>{agent || "build"}</Text>
-            <Ionicons name="swap-horizontal-outline" size={12} color={isDark ? palette.muted : palette.muted} />
+            <Text style={[s.agentLabel, isDark && s.textWhite]} numberOfLines={1}>{agent || "build"}</Text>
+            <Ionicons name="swap-horizontal-outline" size={12} color={chatColor.muted} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -1070,19 +1078,20 @@ ${text}` : text)
             accessibilityLabel={t("chat.modelPicker.title") + " · " + modelLabel}
             testID="model-chip"
           >
-            <Ionicons name="hardware-chip-outline" size={14} color={isDark ? palette.muted : palette.muted} />
+            <Ionicons name="hardware-chip-outline" size={15} color={chatColor.accent} />
             <Text style={[s.modelLabel, isDark && s.metaDark]} numberOfLines={1}>
               {modelLabel}
             </Text>
+            <Ionicons name="chevron-down" size={12} color={chatColor.muted} />
           </TouchableOpacity>
 
           {currentModelVariants && Object.keys(currentModelVariants).length > 0 && (
             <TouchableOpacity
-              style={[s.variantChip, isDark && s.variantChipDark, variant && s.variantChipActive]}
+              style={[s.variantChip, isDark && s.variantChipDark, variant && { borderColor: chatColor.accent }]}
               onPress={() => variantSheetRef.current?.expand()}
               testID="variant-chip"
             >
-              <Ionicons name="flash-outline" size={14} color={variant ? palette.cyan : isDark ? palette.muted : palette.muted} />
+              <Ionicons name="flash-outline" size={14} color={variant ? palette.cyan : chatColor.muted} />
               <Text style={[s.variantLabel, isDark && s.metaDark, variant && s.variantLabelActive]} numberOfLines={1}>
                 {variant ? variant.charAt(0).toUpperCase() + variant.slice(1) : t("session.toolbar.auto")}
               </Text>
@@ -1107,17 +1116,7 @@ ${text}` : text)
         <View
           style={[s.inputContainer, isDark && s.inputContainerDark, { paddingBottom: Math.max(12, insets.bottom) }]}
         >
-          <View style={s.inputRow}>
-            {/* Attach button */}
-            <TouchableOpacity style={s.attachBtn} onPress={pickFromLibrary} onLongPress={pickFromCamera}>
-              <Ionicons name="add-circle-outline" size={26} color={isDark ? palette.muted : palette.muted} />
-            </TouchableOpacity>
-
-            {/* Clipboard paste button */}
-            <TouchableOpacity style={s.attachBtn} onPress={pasteFromClipboard}>
-              <Ionicons name="clipboard-outline" size={22} color={isDark ? palette.muted : palette.muted} />
-            </TouchableOpacity>
-
+          <View style={[s.inputFrame, isDark && s.inputFrameDark]}>
             <TextInput
               style={[s.input, isDark && s.inputDark, speech.listening && s.inputListening]}
               placeholder={
@@ -1127,7 +1126,7 @@ ${text}` : text)
                     ? t("session.input.placeholderFollowUp")
                     : t("session.input.placeholderDefault")
               }
-              placeholderTextColor={speech.listening ? "#ff4d6d" : isDark ? palette.muted : palette.muted}
+              placeholderTextColor={speech.listening ? chatColor.danger : chatColor.muted}
               value={speech.listening ? speech.transcript : input}
               onChangeText={
                 speech.listening
@@ -1162,35 +1161,50 @@ ${text}` : text)
               maxLength={10000}
               testID="chat-message-input"
             />
-            {/* Stop button: only when busy and no input */}
-            {isSending && !input.trim() && attachments.length === 0 && !speech.listening && (
-              <TouchableOpacity style={s.stopBtn} onPress={abortSession}>
-                <Ionicons name="stop" size={20} color="#ffffff" />
-              </TouchableOpacity>
-            )}
-            {/* Mic button: when no input, not sending, and not listening */}
-            {!isSending && !input.trim() && attachments.length === 0 && !speech.listening && voice.phase === "off" && (
-              <>
-                <TouchableOpacity style={s.micBtn} onPress={() => void speech.start()}>
-                  <Ionicons name="mic" size={22} color={isDark ? palette.muted : palette.muted} />
+            <View style={s.inputRow}>
+              <View style={s.inputActions}>
+                {/* Attach button */}
+                <TouchableOpacity style={s.attachBtn} accessibilityRole="button" onPress={pickFromLibrary} onLongPress={pickFromCamera}>
+                  <Ionicons name="add" size={22} color={chatColor.muted} />
                 </TouchableOpacity>
-                <TouchableOpacity style={s.micBtn} onPress={() => dispatchVoice({ type: "start" })} testID="voice-start">
-                  <Ionicons name="headset" size={22} color={palette.cyan} />
+
+                {/* Clipboard paste button */}
+                <TouchableOpacity style={s.attachBtn} accessibilityRole="button" onPress={pasteFromClipboard}>
+                  <Ionicons name="clipboard-outline" size={18} color={chatColor.muted} />
                 </TouchableOpacity>
-              </>
-            )}
-            {/* Listening indicator: tap to stop */}
-            {speech.listening && (
-              <TouchableOpacity style={s.micBtnActive} onPress={speech.stop}>
-                <Ionicons name="mic" size={22} color="#ffffff" />
-              </TouchableOpacity>
-            )}
-            {/* Send button: when there's input */}
-            {!speech.listening && (input.trim() || attachments.length > 0) && (
-              <TouchableOpacity style={s.sendBtn} onPress={() => void handleSend()} testID="chat-send-button">
-                <Ionicons name="send" size={20} color="#ffffff" />
-              </TouchableOpacity>
-            )}
+              </View>
+              <View style={s.inputActions}>
+                {/* Stop button: only when busy and no input */}
+                {isSending && !input.trim() && attachments.length === 0 && !speech.listening && (
+                  <TouchableOpacity style={[s.stopBtn, isDark && s.stopBtnDark]} accessibilityRole="button" onPress={abortSession}>
+                    <Ionicons name="stop" size={18} color={chatColor.danger} />
+                  </TouchableOpacity>
+                )}
+                {/* Mic button: when no input, not sending, and not listening */}
+                {!isSending && !input.trim() && attachments.length === 0 && !speech.listening && voice.phase === "off" && (
+                  <>
+                    <TouchableOpacity style={s.micBtn} accessibilityRole="button" onPress={() => void speech.start()}>
+                      <Ionicons name="mic-outline" size={19} color={chatColor.muted} />
+                    </TouchableOpacity>
+                    <TouchableOpacity style={s.micBtn} accessibilityRole="button" onPress={() => dispatchVoice({ type: "start" })} testID="voice-start">
+                      <Ionicons name="headset-outline" size={19} color={chatColor.accent} />
+                    </TouchableOpacity>
+                  </>
+                )}
+                {/* Listening indicator: tap to stop */}
+                {speech.listening && (
+                  <TouchableOpacity style={[s.micBtnActive, isDark && s.stopBtnDark]} accessibilityRole="button" onPress={speech.stop}>
+                    <Ionicons name="mic" size={19} color={chatColor.danger} />
+                  </TouchableOpacity>
+                )}
+                {/* Send button: when there's input */}
+                {!speech.listening && (input.trim() || attachments.length > 0) && (
+                  <TouchableOpacity style={[s.sendBtn, isDark && s.sendBtnDark]} accessibilityRole="button" onPress={() => void handleSend()} testID="chat-send-button">
+                    <Ionicons name="arrow-up" size={22} color={chatColor.accentInk} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -1217,13 +1231,13 @@ ${text}` : text)
 }
 
 const baseStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#ffffff" },
-  containerDark: { backgroundColor: "#07080c" },
+  container: { flex: 1, backgroundColor: chatColors.light.canvas },
+  containerDark: { backgroundColor: chatColors.dark.canvas },
   loading: { flex: 1, justifyContent: "center", alignItems: "center" },
   listWrap: { flex: 1, position: "relative" },
 
   // Messages
-  messageList: { padding: 16, paddingBottom: 8 },
+  messageList: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, width: "100%", maxWidth: 760, alignSelf: "center" },
 
   // Scroll button
   scrollBtn: {
@@ -1282,132 +1296,44 @@ const baseStyles = StyleSheet.create({
   empty: { flex: 1, justifyContent: "center", alignItems: "center", paddingVertical: 64 },
   emptyText: { fontSize: 16, color: "#8a93a8", marginTop: 12 },
   emptyHint: { fontSize: 13, color: "#bbbbbb", marginTop: 4 },
-  metaDark: { color: "#8a93a8" },
-  textWhite: { color: "#ffffff" },
+  metaDark: { color: chatColors.dark.muted },
+  textWhite: { color: chatColors.dark.ink },
 
-  // Toolbar
-  toolbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: "#1c2333",
-    backgroundColor: "#ffffff",
-  },
-  toolbarDark: { borderTopColor: "#0d1018", backgroundColor: "#07080c" },
-  agentChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  agentDot: { width: 8, height: 8, borderRadius: 4 },
-  agentLabel: { fontSize: 12, fontWeight: "600", color: "#07080c" },
-  modelChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#141926",
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    flex: 1,
-    minWidth: 0,
-  },
-  modelChipDark: { backgroundColor: "#0d1018" },
-  modelLabel: { fontSize: 12, color: "#8a93a8", flexShrink: 1 },
+  // One model control strip and one text composer, without nested chip borders.
+  toolbar: { width: "100%", maxWidth: 760, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 2, backgroundColor: chatColors.light.canvas },
+  toolbarDark: { backgroundColor: chatColors.dark.canvas },
+  toolbarChipDark: { backgroundColor: chatColors.dark.surface, borderColor: chatColors.dark.edge },
+  agentChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "31%", borderWidth: 1, borderColor: chatColors.light.edge, backgroundColor: chatColors.light.surface, borderRadius: 9, paddingHorizontal: 8, minHeight: 40 },
+  agentDot: { width: 7, height: 7, borderRadius: 4 },
+  agentLabel: { fontSize: 12, fontWeight: "600", color: chatColors.light.ink, flexShrink: 1 },
+  modelChip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: chatColors.light.surface, borderColor: chatColors.light.edge, borderWidth: 1, borderRadius: 9, paddingHorizontal: 8, minHeight: 40, flex: 1, minWidth: 0 },
+  modelChipDark: { backgroundColor: chatColors.dark.surface, borderColor: chatColors.dark.edge },
+  modelLabel: { fontSize: 12, color: chatColors.light.ink, flex: 1, fontWeight: "600" },
+  variantChip: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "29%", backgroundColor: chatColors.light.surface, borderColor: chatColors.light.edge, borderWidth: 1, borderRadius: 9, paddingHorizontal: 8, minHeight: 40 },
+  variantChipDark: { backgroundColor: chatColors.dark.surface, borderColor: chatColors.dark.edge },
+  variantLabel: { fontSize: 12, color: chatColors.light.muted, flexShrink: 1 },
+  variantLabelActive: { fontWeight: "700" },
 
-  // Variant (reasoning effort) chip
-  variantChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#141926",
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  variantChipDark: { backgroundColor: "#0d1018" },
-  variantChipActive: { backgroundColor: "#141926" },
-  variantLabel: { fontSize: 12, color: "#8a93a8" },
-  variantLabelActive: { color: "#22d3ee" },
-
-  // Input
-  inputContainer: {
-    padding: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#1c2333",
-    backgroundColor: "#ffffff",
-  },
-  inputContainerDark: { borderTopColor: "#0d1018", backgroundColor: "#07080c" },
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-  },
-  attachBtn: {
-    width: 32,
-    height: 44,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  input: {
-    flex: 1,
-    backgroundColor: "#141926",
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 16,
-    minHeight: 48,
-    maxHeight: 160,
-    color: "#07080c",
-  },
-  inputDark: { backgroundColor: "#0d1018", color: "#ffffff" },
-  inputListening: { borderWidth: 1, borderColor: "#ff4d6d" },
-  sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#0891b2",
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 8,
-  },
-  sendBtnDisabled: { backgroundColor: "#cccccc" },
-  voiceBar: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 12, marginBottom: 6, padding: 8, borderRadius: 10, borderWidth: 1, borderColor: "#22d3ee", backgroundColor: "#0d1018" },
-  voiceText: { flex: 1, color: "#e8ecf4", fontSize: 14 },
-  voiceStop: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#7f1d1d", borderRadius: 8, paddingHorizontal: 12, height: 36 },
-  voiceStopText: { color: "#ffffff", fontWeight: "600", fontSize: 13 },
-  micBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 8,
-  },
-  micBtnActive: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#ff4d6d",
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 8,
-  },
-  stopBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#ff4d6d",
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 8,
-  },
+  inputContainer: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 12, paddingTop: 6, backgroundColor: chatColors.light.canvas },
+  inputContainerDark: { backgroundColor: chatColors.dark.canvas },
+  inputFrame: { backgroundColor: chatColors.light.surface, borderWidth: 1, borderColor: chatColors.light.edge, borderRadius: 14, paddingHorizontal: 6, paddingBottom: 3 },
+  inputFrameDark: { backgroundColor: chatColors.dark.surface, borderColor: chatColors.dark.edge },
+  inputRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
+  inputActions: { flexDirection: "row", alignItems: "center", gap: 2 },
+  attachBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  input: { paddingHorizontal: 8, paddingTop: 10, paddingBottom: 3, fontSize: 16, lineHeight: 22, minHeight: 39, maxHeight: 120, textAlignVertical: "top", color: chatColors.light.ink },
+  inputDark: { color: chatColors.dark.ink },
+  inputListening: { fontStyle: "italic" },
+  sendBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: chatColors.light.accent, justifyContent: "center", alignItems: "center" },
+  sendBtnDark: { backgroundColor: chatColors.dark.accent },
+  voiceBar: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 12, marginBottom: 6, padding: 8, borderRadius: 10, borderWidth: 1, borderColor: chatColors.dark.edge, backgroundColor: chatColors.dark.surface },
+  voiceText: { flex: 1, color: chatColors.dark.ink, fontSize: 14 },
+  voiceStop: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: chatColors.dark.dangerSurface, borderRadius: 8, paddingHorizontal: 12, height: 44 },
+  voiceStopText: { color: chatColors.dark.danger, fontWeight: "600", fontSize: 13 },
+  micBtn: { width: 44, height: 44, justifyContent: "center", alignItems: "center" },
+  micBtnActive: { width: 44, height: 44, borderRadius: 12, backgroundColor: chatColors.light.dangerSurface, justifyContent: "center", alignItems: "center" },
+  stopBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: chatColors.light.dangerSurface, justifyContent: "center", alignItems: "center" },
+  stopBtnDark: { backgroundColor: chatColors.dark.dangerSurface },
 
   // Header
   headerRight: { flexDirection: "row", alignItems: "center", gap: 2 },

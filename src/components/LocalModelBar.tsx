@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, AppState, StyleSheet, Text, TouchableOpacity,
 import { useFocusEffect } from "expo-router"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
-import { cyber } from "../theme/cyber"
+import { useWorkspaceTheme } from "../theme/workspace"
 import { useConnections } from "../stores/connections"
 import { getLocalModels, setLocalModel, type LauncherTarget } from "../lib/launcher-api"
 import { modelLabel, waitForLocalModelState, type LocalModel } from "../lib/local-model"
@@ -16,6 +16,7 @@ const REFRESH_MS = 15_000
  */
 export function LocalModelBar() {
   const { t } = useTranslation()
+  const palette = useWorkspaceTheme()
   const activeConnection = useConnections((state) => state.activeConnection)
   const serverUrl = activeConnection?.url
   const launcherPort = activeConnection?.launcherPort
@@ -98,29 +99,32 @@ export function LocalModelBar() {
 
   if (!activeConnection) return null
   return (
-    <View style={s.wrap} testID="local-model-bar">
-      <Text style={s.heading}>{t("localModel.title")}</Text>
-      {models === undefined ? <ActivityIndicator color={cyber.cyan} /> : null}
-      {models?.length ? null : models === undefined ? null : <Text style={s.hint}>{t("localModel.unavailable")}</Text>}
+    <View style={[s.wrap, { borderColor: palette.border, backgroundColor: palette.surface }]} testID="local-model-bar">
+      <View style={s.headingRow}>
+        <Ionicons name="hardware-chip-outline" size={18} color={palette.cyan} />
+        <Text accessibilityRole="header" style={[s.heading, { color: palette.text }]}>{t("localModel.title")}</Text>
+        {models === undefined ? <ActivityIndicator size="small" color={palette.cyan} /> : null}
+      </View>
+      {models?.length ? null : models === undefined ? null : <Text style={[s.hint, { color: palette.muted }]}>{t("localModel.unavailable")}</Text>}
       {models?.map((m) => {
         const action = busy?.id === m.id ? busy.action : null
         const state = action === "unload" ? "unloading" : action === "load" ? "loading" : m.state
         const loaded = state === "loaded"
         const working = state === "loading" || state === "unloading"
         return (
-          <View key={m.id} style={s.row}>
-            <Ionicons name="hardware-chip-outline" size={16} color={loaded ? cyber.green : cyber.muted} />
+          <View key={m.id} style={[s.row, { borderTopColor: palette.border }]}>
+            <View style={[s.dot, { backgroundColor: loaded ? palette.green : palette.muted }]} />
             <View style={s.text}>
-              <Text style={s.name} numberOfLines={1}>
+              <Text style={[s.name, { color: palette.text }]} numberOfLines={1}>
                 {modelLabel(m.id)}
               </Text>
-              <Text accessibilityLiveRegion="polite" style={[s.state, loaded && { color: cyber.green }]}>{t(`localModel.state.${state}`)}</Text>
+              <Text accessibilityLiveRegion="polite" style={[s.state, { color: loaded ? palette.green : palette.muted }]}>{t(`localModel.state.${state}`)}</Text>
             </View>
             {working ? (
-              <ActivityIndicator size="small" color={cyber.cyan} />
+              <ActivityIndicator size="small" color={palette.cyan} />
             ) : (
-              <TouchableOpacity style={[s.button, loaded && s.unload, busy && s.disabled]} disabled={!!busy} onPress={() => void toggle(m)} testID={`local-model-${loaded ? "unload" : "load"}`}>
-                <Text style={[s.buttonText, loaded && { color: cyber.amber }]}>{t(loaded ? "localModel.unload" : "localModel.load")}</Text>
+              <TouchableOpacity style={[s.button, { borderColor: palette.border, backgroundColor: palette.surface2 }, busy && s.disabled]} accessibilityRole="button" disabled={!!busy} onPress={() => void toggle(m)} testID={`local-model-${loaded ? "unload" : "load"}`}>
+                <Text style={[s.buttonText, { color: loaded ? palette.amber : palette.cyan }]}>{t(loaded ? "localModel.unload" : "localModel.load")}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -131,15 +135,16 @@ export function LocalModelBar() {
 }
 
 const s = StyleSheet.create({
-  wrap: { marginHorizontal: 16, marginTop: 8, borderRadius: 10, borderWidth: 1, borderColor: cyber.border, backgroundColor: cyber.surface },
-  heading: { color: cyber.text, fontWeight: "600", paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
-  hint: { color: cyber.muted, fontSize: 12, paddingHorizontal: 12, paddingBottom: 8 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  wrap: { marginHorizontal: 20, marginTop: 12, borderRadius: 12, borderWidth: 1, overflow: "hidden" },
+  headingRow: { flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 13, minHeight: 44 },
+  heading: { flex: 1, fontSize: 13, fontWeight: "700" },
+  hint: { fontSize: 12, paddingHorizontal: 13, paddingBottom: 10 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 13, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
+  dot: { width: 7, height: 7, borderRadius: 4 },
   text: { flex: 1 },
-  name: { color: cyber.text, fontSize: 14, fontWeight: "600" },
-  state: { color: cyber.muted, fontSize: 12 },
-  button: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: cyber.cyan },
-  unload: { borderColor: cyber.amber },
+  name: { fontSize: 14, fontWeight: "600" },
+  state: { fontSize: 12, marginTop: 2 },
+  button: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 8, borderWidth: 1 },
   disabled: { opacity: 0.5 },
-  buttonText: { color: cyber.cyan, fontSize: 13, fontWeight: "600" },
+  buttonText: { fontSize: 12, fontWeight: "700" },
 })

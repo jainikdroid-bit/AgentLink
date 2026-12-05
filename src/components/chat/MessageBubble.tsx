@@ -16,6 +16,7 @@ import { deviceLocaleTags } from "../../lib/i18n/config"
 import { resolveSpeechLang } from "../../lib/speech-lang"
 import { useSettings } from "../../stores/settings"
 import { ActionsGroup } from "./ActionsGroup"
+import { chatColors, getChatColors } from "./chat-palette"
 
 const SCREEN_WIDTH = Dimensions.get("window").width
 
@@ -43,6 +44,7 @@ export const MessageBubble = memo(
   function MessageBubble({ message, parts, isDark, onSelectText, onEdit }: Props) {
   const palette = useTheme()
   const s = useThemedStyles(baseStyles)
+    const chatColor = getChatColors(isDark)
     const { t } = useTranslation()
     const isUser = message.role === "user"
     const locale = useSettings((st) => st.locale)
@@ -98,13 +100,13 @@ export const MessageBubble = memo(
         {/* Role indicator */}
         <View style={s.header}>
           <Ionicons
-            name={isUser ? "person" : "sparkles"}
+            name={isUser ? "person-outline" : "terminal-outline"}
             size={14}
-            color={isUser ? (isDark ? "#ffffff" : palette.bg) : palette.cyan}
+            color={isUser ? chatColor.muted : chatColor.accent}
           />
           <Text style={[s.role, isUser && s.roleUser, isDark && s.textWhite]}>{isUser ? "You" : "Assistant"}</Text>
-          {message.model && <Text style={[s.modelTag, isDark && s.modelTagDark]}>{message.model.modelID}</Text>}
-          {!isUser && message.modelID && <Text style={[s.modelTag, isDark && s.modelTagDark]}>{message.modelID}</Text>}
+          {message.model && <Text style={[s.modelTag, isDark && s.modelTagDark]} numberOfLines={1}>{message.model.modelID}</Text>}
+          {!isUser && message.modelID && <Text style={[s.modelTag, isDark && s.modelTagDark]} numberOfLines={1}>{message.modelID}</Text>}
           {/* Message actions are taps in a right-aligned group at the end of the
               header row — "Select text" sits immediately left of "Edit". Nothing
               here is a bubble-wide gesture: a long-press on the bubble competed
@@ -278,16 +280,16 @@ export const MessageBubble = memo(
 )
 
 const baseStyles = StyleSheet.create({
-  bubble: { marginBottom: 16, padding: 12, borderRadius: 12, maxWidth: "100%" },
-  user: { backgroundColor: "#141926", marginLeft: 32 },
-  userDark: { backgroundColor: "#0d1018" },
-  assistant: { backgroundColor: "#141926" },
-  assistantDark: { backgroundColor: "#0c1a26" },
+  bubble: { marginBottom: 22, maxWidth: "100%" },
+  user: { padding: 12, alignSelf: "flex-end", minWidth: "65%", maxWidth: "92%", borderRadius: 14, backgroundColor: chatColors.light.raised },
+  userDark: { backgroundColor: chatColors.dark.raised },
+  assistant: { paddingHorizontal: 2, paddingBottom: 2, backgroundColor: "transparent" },
+  assistantDark: { backgroundColor: "transparent" },
 
-  header: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
-  role: { fontSize: 13, fontWeight: "600", color: "#8a93a8" },
-  roleUser: { color: "#07080c" },
-  textWhite: { color: "#ffffff" },
+  header: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 2, marginBottom: 5 },
+  role: { fontSize: 13, fontWeight: "700", color: chatColors.light.ink },
+  roleUser: { color: chatColors.light.ink },
+  textWhite: { color: chatColors.dark.ink },
 
   actions: {
     // Pushes the group to the right edge of the header row; the chips inside it
@@ -300,29 +302,21 @@ const baseStyles = StyleSheet.create({
   },
   selectChip: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#1c2333",
+    minHeight: 34,
+    justifyContent: "center",
+    borderRadius: 7,
+    borderColor: "transparent",
     flexShrink: 0,
   },
-  selectChipDark: { borderColor: "#404040" },
-  selectChipText: { fontSize: 11, color: "#525252" },
-  selectChipTextDark: { color: "#d4d4d4" },
+  selectChipDark: { borderColor: "transparent" },
+  selectChipText: { fontSize: 11, color: chatColors.light.accent, fontWeight: "600" },
+  selectChipTextDark: { color: chatColors.dark.accent },
 
-  modelTag: {
-    fontSize: 11,
-    color: "#8a93a8",
-    backgroundColor: "#e5e5e5",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  modelTagDark: { backgroundColor: "#1c2333", color: "#8a93a8" },
+  modelTag: { fontSize: 11, color: chatColors.light.muted, flexShrink: 1, maxWidth: "50%" },
+  modelTagDark: { color: chatColors.dark.muted },
 
-  messageText: { fontSize: 15, lineHeight: 22, color: "#07080c" },
-  markdownWrap: { marginHorizontal: -4 },
+  messageText: { fontSize: 16, lineHeight: 24, color: chatColors.light.ink },
+  markdownWrap: { minWidth: 0 },
   compactBar: {
     flexDirection: "row",
     alignItems: "center",

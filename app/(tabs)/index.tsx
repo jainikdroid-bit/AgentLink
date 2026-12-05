@@ -1,4 +1,7 @@
-import { useTheme, useThemedStyles } from "../../src/theme/useTheme"
+import { useThemedStyles } from "../../src/theme/useTheme"
+import { useWorkspaceTheme } from "../../src/theme/workspace"
+import { SafeAreaView } from "react-native-safe-area-context"
+import { WorkspaceDeck, WorkspaceHeading } from "../../src/components/chat/WorkspaceDeck"
 import { useCallback, useMemo, useState, useRef, useEffect, useReducer } from "react"
 import {
   View,
@@ -32,14 +35,12 @@ import { groupByDirectory } from "../../src/lib/session-grouping"
 import { UpdateBanner } from "../../src/components/UpdateBanner"
 import { nameOf } from "../../src/lib/path-utils"
 import { SETUP_GUIDE_URL } from "../../src/lib/links"
-import { Mascot } from "../../src/components/Mascot"
 import { RunnerGame } from "../../src/components/RunnerGame"
 import { filterSessions, splitPinned, togglePin, parsePinned, PINNED_KEY } from "../../src/lib/session-filter"
 import { EMPTY_SELECTION, selectionReducer, pruneSelection } from "../../src/lib/session-selection"
 import { buildMergePrompt } from "../../src/lib/session-merge"
 import { encodeReplyHex } from "../../src/lib/reply-link"
 import { StartServerBar } from "../../src/components/StartServerBar"
-import { ConnectionStatusChip } from "../../src/components/ConnectionStatus"
 import { LocalModelBar } from "../../src/components/LocalModelBar"
 import { canStartFromPhone } from "../../src/lib/launcher"
 import AsyncStorage from "@react-native-async-storage/async-storage"
@@ -59,7 +60,6 @@ function formatTime(timestamp: number, t: (key: string, opts?: Record<string, un
 
 function SessionItem({
   session,
-  isDark,
   pinned,
   selecting,
   selected,
@@ -68,13 +68,12 @@ function SessionItem({
 }: {
   session: Session
   pinned: boolean
-  isDark: boolean
   selecting: boolean
   selected: boolean
   onToggleSelect: () => void
   onEnterSelect: () => void
 }) {
-  const palette = useTheme()
+  const palette = useWorkspaceTheme()
   const styles = useThemedStyles(baseStyles)
   const { t } = useTranslation()
 
@@ -95,16 +94,20 @@ function SessionItem({
   }
 
   // Extract short directory name from session
-  const shortDir = session.directory ? session.directory.split("/").filter(Boolean).pop() : null
+  const shortDir = session.directory ? nameOf(session.directory) : null
 
   return (
     <TouchableOpacity
-      style={[styles.sessionItem, isDark && styles.sessionItemDark, selected && styles.sessionItemSelected]}
+      style={[styles.sessionItem, { borderBottomColor: palette.border }, selected && { backgroundColor: palette.surface2 }]}
       onPress={onPress}
       onLongPress={onLongPress}
       testID={`session-item-${session.id}`}
+      accessibilityRole={selecting ? "checkbox" : "button"}
       accessibilityState={selecting ? { checked: selected } : undefined}
     >
+      {!selecting && <View style={[styles.sessionIcon, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Ionicons name="chatbox-ellipses-outline" size={18} color={palette.muted} />
+      </View>}
       {selecting ? (
         <Ionicons
           name={selected ? "checkbox" : "square-outline"}
@@ -117,12 +120,12 @@ function SessionItem({
       <View style={styles.sessionContent}>
         <View style={styles.sessionHeader}>
           {pinned ? <Ionicons name="pin" size={13} color={palette.cyan} style={{ marginRight: 6 }} /> : null}
-          <Text style={[styles.sessionTitle, isDark && styles.textDark]} numberOfLines={1}>
+          <Text style={[styles.sessionTitle, { color: palette.text }]} numberOfLines={1}>
             {session.title || t("sessionsList.untitledSession")}
           </Text>
         </View>
         <View style={styles.sessionMetaRow}>
-          <Text style={[styles.sessionMeta, isDark && styles.metaDark]}>
+          <Text style={[styles.sessionMeta, { color: palette.muted }]}>
             {formatTime(session.time.updated, t)}
             {/* summary is always present but files defaults to 0 until the
                 server populates it — only show the count when it's meaningful,
@@ -131,14 +134,14 @@ function SessionItem({
               ` · ${t("sessionsList.filesCount", { count: session.summary.files })}`}
           </Text>
           {shortDir && (
-            <View style={styles.sessionDirBadge}>
-              <Ionicons name="folder-outline" size={12} color={isDark ? palette.muted : palette.muted} />
-              <Text style={[styles.sessionDirText, isDark && styles.metaDark]}>{shortDir}</Text>
+            <View style={[styles.sessionDirBadge, { backgroundColor: palette.surface2 }]}>
+              <Ionicons name="folder-outline" size={12} color={palette.muted} />
+              <Text style={[styles.sessionDirText, { color: palette.muted }]} numberOfLines={1}>{shortDir}</Text>
             </View>
           )}
         </View>
       </View>
-      {selecting ? null : <Ionicons name="chevron-forward" size={20} color={isDark ? palette.muted : palette.muted} />}
+      {selecting ? null : <Ionicons name="chevron-forward" size={16} color={palette.muted} />}
     </TouchableOpacity>
   )
 }
@@ -153,30 +156,30 @@ type ListRow =
 
 function GroupHeader({
   row,
-  isDark,
   onToggle,
 }: {
   row: { directory: string; shortName: string; count: number; collapsed: boolean }
-  isDark: boolean
   onToggle: () => void
 }) {
-  const palette = useTheme()
+  const palette = useWorkspaceTheme()
   const styles = useThemedStyles(baseStyles)
   return (
     <TouchableOpacity
-      style={[styles.groupHeader, isDark && styles.groupHeaderDark]}
+      style={styles.groupHeader}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: !row.collapsed }}
       onPress={onToggle}
       activeOpacity={0.7}
     >
-      <Ionicons name="folder-outline" size={16} color={isDark ? palette.cyan : palette.cyanDim} />
-      <Text style={[styles.groupHeaderText, isDark && styles.textDark]} numberOfLines={1}>
+      <Ionicons name="folder-outline" size={16} color={palette.cyan} />
+      <Text style={[styles.groupHeaderText, { color: palette.text }]} numberOfLines={1}>
         {row.shortName}
       </Text>
-      <Text style={[styles.groupHeaderCount, isDark && styles.metaDark]}>{row.count}</Text>
+      <Text style={[styles.groupHeaderCount, { color: palette.muted, backgroundColor: palette.surface2 }]}>{row.count}</Text>
       <Ionicons
         name={row.collapsed ? "chevron-forward" : "chevron-down"}
         size={16}
-        color={isDark ? palette.muted : palette.muted}
+        color={palette.muted}
       />
     </TouchableOpacity>
   )
@@ -189,12 +192,11 @@ function getShortPath(
   if (!project) return ""
   if (project.name) return project.name
   if (!project.path?.absolute) return ""
-  const parts = project.path.absolute.split("/").filter(Boolean)
-  return parts[parts.length - 1] || project.path.absolute
+  return nameOf(project.path.absolute)
 }
 
 export default function SessionsScreen() {
-  const palette = useTheme()
+  const palette = useWorkspaceTheme()
   const styles = useThemedStyles(baseStyles)
   const colorScheme = useColorScheme()
   const isDark = colorScheme === "dark"
@@ -569,59 +571,67 @@ export default function SessionsScreen() {
 
   if (!activeConnection) {
     return (
-      <View style={[styles.emptyContainer, isDark && styles.containerDark]}>
-        <UpdateBanner isDark={isDark} />
-        {playOffline ? (
-          <View style={{ width: "100%", paddingHorizontal: 16 }}>
-            <RunnerGame />
+      <SafeAreaView edges={["top"]} style={[styles.container, { backgroundColor: palette.bg }]}>
+        <ScrollView contentContainerStyle={styles.onboardingScroll}>
+          <WorkspaceHeading />
+          <UpdateBanner isDark={isDark} />
+          <View style={[styles.onboardingCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            {playOffline ? (
+              <View style={{ width: "100%", paddingHorizontal: 16 }}>
+                <RunnerGame />
+              </View>
+            ) : (
+              <View style={[styles.onboardingIcon, { backgroundColor: palette.surface2 }]}>
+                <Ionicons name="desktop-outline" size={27} color={palette.cyan} />
+              </View>
+            )}
+            <Text accessibilityRole="header" style={[styles.onboardingTitle, { color: palette.text }]}>{t("sessionsList.empty.noConnectionTitle")}</Text>
+            <Text style={[styles.onboardingDescription, { color: palette.muted }]}>
+              {t("sessionsList.empty.noConnectionSubtitle")}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={[styles.onboardingPrimary, { backgroundColor: palette.cyan }]}
+              onPress={() => router.push("/scan")}
+              testID="scan-qr-button"
+            >
+              <Ionicons name="qr-code-outline" size={20} color={palette.bg} />
+              <Text style={[styles.onboardingButtonText, { color: palette.bg }]}>{t("scan.button")}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.setupGuideLink}
+              onPress={() => router.push("/connection/add")}
+              testID="add-connection-button"
+            >
+              <Text style={[styles.setupGuideLinkText, { color: palette.cyan }]}>{t("sessionsList.empty.addConnectionButton")}</Text>
+            </TouchableOpacity>
           </View>
-        ) : (
-          <TouchableOpacity onPress={() => setPlayOffline(true)} activeOpacity={0.8} testID="offline-mascot">
-            <Mascot state="offline" size={120} />
-          </TouchableOpacity>
-        )}
-        <Text style={[styles.emptyTitle, isDark && styles.textDark]}>{t("sessionsList.empty.noConnectionTitle")}</Text>
-        <Text style={[styles.emptySubtitle, isDark && styles.metaDark]}>
-          {t("sessionsList.empty.noConnectionSubtitle")}
-        </Text>
-        <TouchableOpacity
-          style={[styles.addButton, isDark && styles.addButtonDark, { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 10 }]}
-          onPress={() => router.push("/scan")}
-          testID="scan-qr-button"
-        >
-          <Ionicons name="qr-code-outline" size={20} color={palette.bg} />
-          <Text style={[styles.addButtonText, isDark && styles.addButtonTextDark]}>{t("scan.button")}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.setupGuideLink}
-          onPress={() => router.push("/connection/add")}
-          testID="add-connection-button"
-        >
-          <Text style={styles.setupGuideLinkText}>{t("sessionsList.empty.addConnectionButton")}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setPlayOffline((v) => !v)} style={styles.setupGuideLink} testID="play-offline-game">
-          <Text style={styles.setupGuideLinkText}>{playOffline ? t("game.hide") : t("game.play")}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.setupGuideLink}
-          onPress={() => router.push("/guide")}
-          testID="setup-guide-link"
-        >
-          <Text style={styles.setupGuideLinkText}>{t("sessionsList.empty.setupGuideLink")}</Text>
-        </TouchableOpacity>
-        {/* No-server activation path (retention): a fully offline scripted
-            demo, isolated from real connect/session state — see app/demo.tsx. */}
-        <TouchableOpacity
-          style={[styles.tryDemoButton, isDark && styles.tryDemoButtonDark]}
-          onPress={() => router.push("/demo")}
-          testID="try-demo-button"
-        >
-          <Ionicons name="play-circle-outline" size={16} color={isDark ? palette.cyan : palette.cyanDim} />
-          <Text style={[styles.tryDemoButtonText, isDark && styles.tryDemoButtonTextDark]}>
-            {t("sessionsList.empty.tryDemoButton")}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <View style={styles.onboardingLinks}>
+            <TouchableOpacity onPress={() => setPlayOffline((v) => !v)} style={styles.setupGuideLink} testID="play-offline-game">
+              <Text style={[styles.setupGuideLinkText, { color: palette.cyan }]}>{playOffline ? t("game.hide") : t("game.play")}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.setupGuideLink}
+              onPress={() => router.push("/guide")}
+              testID="setup-guide-link"
+            >
+              <Text style={[styles.setupGuideLinkText, { color: palette.cyan }]}>{t("sessionsList.empty.setupGuideLink")}</Text>
+            </TouchableOpacity>
+            {/* No-server activation path (retention): a fully offline scripted
+                demo, isolated from real connect/session state — see app/demo.tsx. */}
+            <TouchableOpacity
+              style={[styles.tryDemoButton, isDark && styles.tryDemoButtonDark]}
+              onPress={() => router.push("/demo")}
+              testID="try-demo-button"
+            >
+              <Ionicons name="play-circle-outline" size={16} color={isDark ? palette.cyan : palette.cyanDim} />
+              <Text style={[styles.tryDemoButtonText, isDark && styles.tryDemoButtonTextDark]}>
+                {t("sessionsList.empty.tryDemoButton")}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
     )
   }
 
@@ -631,7 +641,7 @@ export default function SessionsScreen() {
   // resolves (issue #76).
   if (authError) {
     return (
-      <View style={[styles.emptyContainer, isDark && styles.containerDark]}>
+      <SafeAreaView edges={["top"]} style={[styles.emptyContainer, { backgroundColor: palette.bg }]}>
         <Ionicons name="lock-closed-outline" size={64} color={isDark ? "#444444" : "#cccccc"} />
         <Text style={[styles.emptyTitle, isDark && styles.textDark]}>{t("sessionsList.empty.authFailedTitle")}</Text>
         <Text style={[styles.emptySubtitle, isDark && styles.metaDark]}>
@@ -660,69 +670,16 @@ export default function SessionsScreen() {
             <Text style={[styles.addButtonText, isDark && styles.addButtonTextDark]}>{t("common.retry")}</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </SafeAreaView>
     )
   }
 
-  const shortPath = getShortPath(currentProject)
+  const shortPath = getShortPath(currentProject) || (activeConnection.directory ? nameOf(activeConnection.directory) : "")
 
   return (
-    <View style={[styles.container, isDark && styles.containerDark]}>
-      {/* Connection indicator — tap to switch project */}
-      <TouchableOpacity
-        style={[styles.connectionBar, isDark && styles.connectionBarDark]}
-        onPress={() => dirSheetRef.current?.expand()}
-        onLongPress={() => router.push("/(tabs)/connections")}
-        activeOpacity={0.7}
-        testID="connection-status-bar"
-      >
-        <View style={styles.connectionInfo}>
-          <ConnectionStatusChip />
-          <Text style={[styles.connectionName, isDark && styles.textDark]} numberOfLines={1}>
-            {activeConnection.name}
-          </Text>
-          {shortPath && (
-            <>
-              <Ionicons name="folder" size={14} color={isDark ? palette.muted : palette.muted} />
-              <Text style={[styles.projectPath, isDark && styles.metaDark]} numberOfLines={1}>
-                {shortPath}
-              </Text>
-            </>
-          )}
-        </View>
-        <Ionicons name="swap-horizontal-outline" size={16} color={isDark ? palette.muted : palette.muted} />
-      </TouchableOpacity>
-
-      {/* Other coding agents on the computer (Claude Code, Codex, Gemini CLI, ...) through the launcher */}
-      {canStartFromPhone(activeConnection) ? (
-        <TouchableOpacity style={styles.agentsRow} onPress={() => router.push("/agents")} activeOpacity={0.7} testID="open-agents">
-          <Ionicons name="sparkles-outline" size={16} color={palette.cyan} />
-          <Text style={styles.agentsText} numberOfLines={1}>{t("acp.entry")}</Text>
-          <Ionicons name="chevron-forward" size={16} color={palette.muted} />
-        </TouchableOpacity>
-      ) : null}
-
-      {error && (
-        <View style={styles.errorBar}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      {error && canStartFromPhone(activeConnection) ? (
-        <StartServerBar
-          target={{ serverUrl: activeConnection.url, launcherPort: activeConnection.launcherPort as number, auth: clientBase?.auth, tunnel: !!activeConnection.tunnelTopic }}
-          onStarted={() => {
-            reconnect()
-            onRefresh()
-          }}
-        />
-      ) : null}
-
-      <UpdateBanner isDark={isDark} />
-      <LocalModelBar />
-
+    <SafeAreaView edges={["top"]} style={[styles.container, { backgroundColor: palette.bg }]}>
       {selection.active ? (
-        <View style={[styles.selectionBar, isDark && { borderBottomColor: palette.border, backgroundColor: palette.surface }]} testID="selection-bar">
+        <View style={[styles.selectionBar, { borderBottomColor: palette.border, backgroundColor: palette.surface }]} testID="selection-bar">
           <TouchableOpacity style={styles.selectionBtn} onPress={() => dispatchSelection({ type: "clear" })} accessibilityLabel={t("common.cancel")}>
             <Ionicons name="close" size={20} color={palette.cyan} />
           </TouchableOpacity>
@@ -762,41 +719,69 @@ export default function SessionsScreen() {
         keyExtractor={(row) => (row.type === "header" ? `dir:${row.directory}` : row.type === "pinned-header" ? "pinned" : row.session.id)}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          sessions.length > 4 || query ? (
-            <View style={[styles.searchBox, isDark && styles.searchBoxDark]}>
-              <Ionicons name="search" size={16} color={palette.muted} />
-              <TextInput
-                style={[styles.searchInput, isDark && styles.textDark]}
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t("sessionsList.search")}
-                placeholderTextColor={palette.muted}
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="search"
-                testID="session-search"
-              />
-              {query ? (
-                <TouchableOpacity onPress={() => setQuery("")} hitSlop={10}>
-                  <Ionicons name="close-circle" size={16} color={palette.muted} />
-                </TouchableOpacity>
-              ) : null}
+          <>
+            <WorkspaceHeading />
+            {!selection.active && (
+              <>
+                <WorkspaceDeck host={activeConnection.name} project={shortPath} canManage={canStartFromPhone(activeConnection)}
+                  busy={isCreating} onPickProject={() => dirSheetRef.current?.expand()}
+                  onCreate={onFabPress} onCreateOptions={onFabLongPress}
+                  onAgents={() => router.push("/agents")} onConnections={() => router.push("/(tabs)/connections")} />
+                {error && (
+                  <View style={styles.errorBar}>
+                    <Text style={styles.errorText}>{error}</Text>
+                  </View>
+                )}
+
+                {error && canStartFromPhone(activeConnection) ? (
+                  <StartServerBar
+                    target={{ serverUrl: activeConnection.url, launcherPort: activeConnection.launcherPort as number, auth: clientBase?.auth, tunnel: !!activeConnection.tunnelTopic }}
+                    onStarted={() => {
+                      reconnect()
+                      onRefresh()
+                    }}
+                  />
+                ) : null}
+                <UpdateBanner isDark={isDark} />
+                <LocalModelBar />
+              </>
+            )}
+            {(sessions.length > 0 || query) ? (
+              <View style={[styles.searchBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+                <Ionicons name="search" size={16} color={palette.muted} />
+                <TextInput
+                  style={[styles.searchInput, { color: palette.text }]}
+                  accessibilityLabel={t("sessionsList.search")}
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder={t("sessionsList.search")}
+                  placeholderTextColor={palette.muted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  testID="session-search"
+                />
+                {query ? (
+                  <TouchableOpacity onPress={() => setQuery("")} hitSlop={10}>
+                    <Ionicons name="close-circle" size={16} color={palette.muted} />
+                  </TouchableOpacity>
+                ) : null}
             </View>
-          ) : null
+            ) : null}
+          </>
         }
         renderItem={({ item: row }) =>
           row.type === "pinned-header" ? (
             <View style={styles.pinnedHeader}>
               <Ionicons name="pin" size={14} color={palette.cyan} />
-              <Text style={[styles.groupHeaderText, isDark && styles.textDark]}>{t("sessionsList.pinned")}</Text>
-              <Text style={[styles.groupHeaderCount, isDark && styles.metaDark]}>{row.count}</Text>
+              <Text style={[styles.groupHeaderText, { color: palette.text }]}>{t("sessionsList.pinned")}</Text>
+              <Text style={[styles.groupHeaderCount, { color: palette.muted, backgroundColor: palette.surface2 }]}>{row.count}</Text>
             </View>
           ) : row.type === "header" ? (
-            <GroupHeader row={row} isDark={isDark} onToggle={() => toggleGroup(row.directory)} />
+            <GroupHeader row={row} onToggle={() => toggleGroup(row.directory)} />
           ) : (
             <SessionItem
               session={row.session}
-              isDark={isDark}
               pinned={pinnedIds.includes(row.session.id)}
               selecting={selection.active}
               selected={selection.ids.includes(row.session.id)}
@@ -806,32 +791,21 @@ export default function SessionsScreen() {
           )
         }
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={isDark ? "#ffffff" : palette.bg} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.cyan} colors={[palette.cyan]} progressBackgroundColor={palette.surface} />
         }
         ListEmptyComponent={
           isLoading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={isDark ? "#ffffff" : palette.bg} />
+              <ActivityIndicator size="large" color={palette.cyan} />
             </View>
           ) : (
             <View style={styles.emptyList}>
-              <Text style={[styles.emptyListText, isDark && styles.metaDark]}>{t(query ? "sessionsList.noMatches" : "sessionsList.empty.noSessions")}</Text>
+              <Text style={[styles.emptyListText, { color: palette.muted }]}>{t(query ? "sessionsList.noMatches" : "sessionsList.empty.noSessions")}</Text>
             </View>
           )
         }
-        contentContainerStyle={sessions.length === 0 ? styles.emptyContent : undefined}
+        contentContainerStyle={styles.listContent}
       />
-
-      {/* FAB to create new session */}
-      <TouchableOpacity
-        style={[styles.fab, isDark && styles.fabDark]}
-        onPress={onFabPress}
-        onLongPress={onFabLongPress}
-        delayLongPress={500}
-        testID="new-session-fab"
-      >
-        <Ionicons name="add" size={28} color={isDark ? palette.bg : "#ffffff"} />
-      </TouchableOpacity>
 
       {/* New Session Info Modal */}
       <Modal visible={showNewSession} animationType="slide" transparent>
@@ -886,7 +860,7 @@ export default function SessionsScreen() {
                         <Ionicons
                           name="folder-outline"
                           size={18}
-                          color={isCurrent ? palette.cyan : isDark ? palette.muted : palette.muted}
+                          color={isCurrent ? palette.cyan : palette.muted}
                         />
                         <View style={styles.projectRowContent}>
                           <Text
@@ -927,7 +901,7 @@ export default function SessionsScreen() {
                           onPress={() => onCreateInDirectory(p.path?.absolute)}
                           disabled={isCreating}
                         >
-                          <Ionicons name="code-slash-outline" size={18} color={isDark ? palette.muted : palette.muted} />
+                          <Ionicons name="code-slash-outline" size={18} color={palette.muted} />
                           <View style={styles.projectRowContent}>
                             <Text style={[styles.projectRowName, isDark && styles.textDark]} numberOfLines={1}>
                               {short}
@@ -962,7 +936,7 @@ export default function SessionsScreen() {
                     {t("sessionsList.newSessionModal.browseFoldersHint")}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={isDark ? palette.muted : palette.muted} />
+                <Ionicons name="chevron-forward" size={16} color={palette.muted} />
               </TouchableOpacity>
 
               {/* Manual path input fallback */}
@@ -972,7 +946,7 @@ export default function SessionsScreen() {
               <TextInput
                 style={[styles.modalInput, isDark && styles.modalInputDark]}
                 placeholder={serverHome ? `${serverHome}/...` : "/path/to/project"}
-                placeholderTextColor={isDark ? palette.muted : palette.muted}
+                placeholderTextColor={palette.muted}
                 value={customDir}
                 onChangeText={(text) => {
                   // Expand ~ to server home directory
@@ -1115,7 +1089,7 @@ export default function SessionsScreen() {
         onSelect={onBrowserSelect}
         onDismiss={onBrowserDismiss}
       />
-    </View>
+    </SafeAreaView>
   )
 }
 
@@ -1124,98 +1098,48 @@ const baseStyles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#ffffff",
   },
-  containerDark: {
-    backgroundColor: "#07080c",
-  },
-  connectionBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#1c2333",
-  },
-  connectionBarDark: {
-    borderBottomColor: "#0d1018",
-  },
-  agentsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#1c2333",
-  },
-  agentsText: {
-    flex: 1,
-    fontSize: 13,
-    color: "#22d3ee",
-  },
-  connectionInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  connectionDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  connectionName: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#07080c",
-  },
-  connectionUrl: {
-    fontSize: 12,
-    color: "#8a93a8",
-  },
-  projectPath: {
-    fontSize: 13,
-    color: "#8a93a8",
-    flex: 1,
-  },
+  onboardingScroll: { paddingBottom: 24 },
+  onboardingCard: { marginHorizontal: 20, borderWidth: 1, borderRadius: 16, padding: 18 },
+  onboardingIcon: { width: 52, height: 52, borderRadius: 12, justifyContent: "center", alignItems: "center", marginBottom: 18 },
+  onboardingTitle: { fontSize: 24, fontWeight: "700", letterSpacing: -0.5 },
+  onboardingDescription: { marginTop: 7, fontSize: 15, lineHeight: 22 },
+  onboardingPrimary: { flexDirection: "row", gap: 8, minHeight: 48, borderRadius: 10, justifyContent: "center", alignItems: "center", padding: 10, marginTop: 18 },
+  onboardingButtonText: { flexShrink: 1, fontSize: 15, fontWeight: "700" },
+  onboardingLinks: { alignItems: "flex-start", marginHorizontal: 20 },
   errorBar: {
-    backgroundColor: "#2a0f16",
+    marginHorizontal: 20,
+    marginTop: 10,
+    borderRadius: 10,
+    backgroundColor: "#422F31",
     padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#fecaca",
   },
   errorText: {
-    color: "#dc2626",
+    color: "#F2A5A4",
     fontSize: 14,
   },
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginHorizontal: 12,
-    marginTop: 8,
-    marginBottom: 4,
+    marginHorizontal: 20,
+    marginTop: 15,
+    marginBottom: 8,
     paddingHorizontal: 12,
-    height: 40,
-    borderRadius: 8,
+    minHeight: 46,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },
-  searchBoxDark: { borderColor: "#1d2433", backgroundColor: "#0d1017" },
   searchInput: { flex: 1, fontSize: 14, color: "#07080c", paddingVertical: 0 },
-  pinnedHeader: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  pinnedHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 20, paddingHorizontal: 4, paddingVertical: 10 },
   groupHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: "#141926",
-    borderBottomWidth: 1,
-    borderBottomColor: "#1c2333",
-  },
-  groupHeaderDark: {
-    backgroundColor: "#0d1018",
-    borderBottomColor: "#0d1018",
+    marginHorizontal: 20,
+    paddingHorizontal: 4,
+    paddingVertical: 9,
+    minHeight: 44,
   },
   groupHeaderText: {
     flex: 1,
@@ -1223,23 +1147,12 @@ const baseStyles = StyleSheet.create({
     fontWeight: "600",
     color: "#07080c",
   },
-  groupHeaderCount: {
-    fontSize: 12,
-    color: "#8a93a8",
-  },
+  groupHeaderCount: { fontSize: 11, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, overflow: "hidden" },
   sessionItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#1c2333",
+    flexDirection: "row", alignItems: "center", marginHorizontal: 20, paddingVertical: 10, paddingHorizontal: 4,
+    minHeight: 66, borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  sessionItemDark: {
-    borderBottomColor: "#0d1018",
-  },
-  sessionItemSelected: {
-    backgroundColor: "rgba(34, 211, 238, 0.12)",
-  },
+  sessionIcon: { height: 36, width: 36, borderWidth: 1, borderRadius: 9, alignItems: "center", justifyContent: "center", marginRight: 10 },
   selectionBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -1295,9 +1208,9 @@ const baseStyles = StyleSheet.create({
   },
   sessionTitle: {
     fontSize: 16,
-    fontWeight: "500",
-    color: "#07080c",
-    marginBottom: 4,
+    flex: 1,
+    fontWeight: "600",
+    marginBottom: 1,
   },
   textDark: {
     color: "#ffffff",
@@ -1309,18 +1222,19 @@ const baseStyles = StyleSheet.create({
   sessionMetaRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 7,
   },
   sessionDirBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#141926",
+    maxWidth: "55%",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
   sessionDirText: {
+    flexShrink: 1,
     fontSize: 11,
     color: "#8a93a8",
   },
@@ -1413,28 +1327,7 @@ const baseStyles = StyleSheet.create({
     fontSize: 16,
     color: "#8a93a8",
   },
-  emptyContent: {
-    flex: 1,
-  },
-  fab: {
-    position: "absolute",
-    right: 16,
-    bottom: 16,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#07080c",
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  fabDark: {
-    backgroundColor: "#22d3ee",
-  },
+  listContent: { flexGrow: 1, paddingBottom: 28 },
   // Modal styles
   modalOverlay: {
     flex: 1,

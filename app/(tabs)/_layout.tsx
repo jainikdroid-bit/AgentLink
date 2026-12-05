@@ -24,6 +24,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: t("nav.sessionsTab"),
+          headerShown: false,
           tabBarIcon: ({ color, size }) => <Ionicons name="chatbubbles-outline" size={size} color={color} />,
         }}
       />
