@@ -8,7 +8,7 @@ This is an isolated source trial, not a release branch or signed APK. Preserve t
 - Updated four router imports to use the public Expo Router exports. Completed the React Native 0.88 strict type migration for the affected view/input refs, list component props, fill styles, and WebView refs without disabling the checks.
 - TypeScript, version parity, and 634 shared tests passed. These tests are not proof that a new APK builds or updates an installed package.
 
-- The first native configure attempt reached Expo and then failed because the Android Gradle plugin requires Gradle 9.4.1. The trial pins the verified 9.4.1 distribution SHA from [Gradle](https://gradle.org/release-checksums/); SDK Build Tools 37.0.0 are available on the test PC. Native variant acceptance remains open.
+- The first native configure attempt reached Expo and then failed because the Android Gradle plugin requires Gradle 9.4.1. The trial pins the verified 9.4.1 distribution SHA from [Gradle](https://gradle.org/release-checksums/); SDK Build Tools 37.0.0 are available on the test PC. With the AGP 9 compatibility properties from the [Expo native template](https://github.com/expo/expo/blob/main/templates/expo-template-bare-minimum/android/gradle.properties) and the optimized default Proguard configuration, the isolated app Gradle task graph configures successfully. APK compilation and runtime acceptance remain open.
 
 ## Required before native or release approval
 
