@@ -8,6 +8,8 @@ This is an isolated source trial, not a release branch or signed APK. Preserve t
 - Updated four router imports to use the public Expo Router exports. Completed the React Native 0.88 strict type migration for the affected view/input refs, list component props, fill styles, and WebView refs without disabling the checks.
 - TypeScript, version parity, and 634 shared tests passed. These tests are not proof that a new APK builds or updates an installed package.
 
+- The first native configure attempt reached Expo and then failed because the Android Gradle plugin requires Gradle 9.4.1. The trial pins the verified 9.4.1 distribution SHA from [Gradle](https://gradle.org/release-checksums/); SDK Build Tools 37.0.0 are available on the test PC. Native variant acceptance remains open.
+
 ## Required before native or release approval
 
 1. Reconcile Expo's exact recommended React and React DOM patch, React type declarations, and TypeScript version. The current strict graph uses React/DOM/RSC 19.3.1, and `expo install --check` reports a mismatch. Do not waive it or use a forced install. See the [Expo SDK 58 guide](https://expo.dev/blog/how-to-upgrade-to-sdk-58) and [Router migration](https://docs.expo.dev/router/migrate/sdk-57-to-58/).
