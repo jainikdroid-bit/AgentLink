@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react"
-import { Activity, Cpu, MemoryStick, Monitor } from "lucide-react"
+import { Activity, Cpu, MemoryStick, Monitor, RefreshCw } from "lucide-react"
 import { OfflineModelCatalog } from "../components/OfflineModelCatalog"
 import type { Lang } from "../i18n"
 import {
@@ -42,12 +42,15 @@ function Metric({ lang, title, caption, value }: { lang: Lang; title: string; ca
 function diskStats(lang: Lang, total: number, available: number) {
   if (!isNumber(total) || total <= 0 || !isNumber(available)) return { caption: null, level: null }
   const format = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 })
-  const val = Math.min(total, Math.max(0, total - available))
+  const free = Math.max(0, Math.min(total, available))
+  const used = total - free
   const unit = lang === "ru" ? " ГиБ" : " GiB"
-  return { caption: format.format(val / 1073741824) + " / " + format.format(total / 1073741824) + unit, level: 100 * val / total }
+  return { caption: format.format(free / 1073741824) + " / " + format.format(total / 1073741824) + unit + (lang === "ru" ? " свободно" : " free"), level: 100 * used / total }
 }
 
 export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshHardware = useRef<() => Promise<void>>(async () => {})
   const [hardware, setHardware] = useState<PcHardware | null>(null)
   const [server, setServer] = useState<PcModelStatus | null>(null)
   const [startMode, setStartMode] = useState(getPcStartMode)
@@ -60,6 +63,8 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
 
   useEffect(() => {
     if (!launcherOnline) {
+      refreshHardware.current = async () => {}
+      setRefreshing(false)
       setHardware(null)
       setServer(null)
       return
@@ -69,16 +74,25 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
     const refresh = async () => {
       if (busy || document.hidden) return
       busy = true
+      setRefreshing(true)
       const version = requestId.current
       const [metrics, state] = await Promise.allSettled([readPcHardware(), readPcModelStatus()])
       busy = false
       if (disposed) return
+      setRefreshing(false)
       setHardware(metrics.status === "fulfilled" ? metrics.value : null)
       if (version === requestId.current) setServer(state.status === "fulfilled" ? state.value : null)
     }
+    refreshHardware.current = refresh
     void refresh()
+    const onVisible = () => { if (!document.hidden) void refresh() }
+    document.addEventListener("visibilitychange", onVisible)
     const timer = window.setInterval(() => void refresh(), 3500)
-    return () => { disposed = true; window.clearInterval(timer) }
+    return () => {
+      disposed = true
+      document.removeEventListener("visibilitychange", onVisible)
+      window.clearInterval(timer)
+    }
   }, [launcherOnline])
 
   useEffect(() => {
@@ -108,6 +122,8 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
 
   const ram = hardware?.memory ? diskStats(lang, hardware.memory.totalBytes, hardware.memory.availableBytes) : null
   const disk = hardware?.storage ? diskStats(lang, hardware.storage.totalBytes, hardware.storage.availableBytes) : null
+  const sampleTime = isNumber(hardware?.at) && hardware.at > 0 && hardware.at <= 8.64e15
+    ? new Intl.DateTimeFormat(lang, { timeStyle: "medium" }).format(hardware.at) : null
   const effective = server?.activeIdleMinutes
   const stateLabel = (state: string) => {
     switch (state) {
@@ -172,11 +188,21 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
           </form>
         </div>
         <div className="card" style={{ display: "grid", gap: 14 }}>
-          <div className="card-title"><span className="card-title-left"><Cpu size={16} />{w("cpu")}</span></div>
+          <div className="card-title">
+            <span className="card-title-left"><Cpu size={16} />{lang === "ru" ? "Ресурсы компьютера" : "Host resources"}</span>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!launcherOnline || refreshing}
+              title={lang === "ru" ? "Обновить показатели нагрузки и состояние сервера" : "Refresh the hardware sample and runtime status"}
+              onClick={() => void refreshHardware.current()}>
+              <RefreshCw size={14} aria-hidden />{lang === "ru" ? "Обновить" : "Refresh"}
+            </button>
+          </div>
+          {sampleTime && <small style={{ color: "var(--muted)" }}>
+            {lang === "ru" ? "Последний замер: " : "Last sample: "}{sampleTime}
+          </small>}
           {hardware ? <>
             <Metric lang={lang} title={w("cpu")} caption={hardware.cpu?.model} value={hardware.cpu?.percent} />
-            <Metric lang={lang} title={w("memory")} caption={ram?.caption} value={ram?.level} />
-            <Metric lang={lang} title={w("storage")} caption={disk?.caption} value={disk?.level} />
+            <Metric lang={lang} title={lang === "ru" ? "RAM · занято" : "RAM · used"} caption={ram?.caption} value={ram?.level} />
+            <Metric lang={lang} title={lang === "ru" ? "Диск · занято" : "Disk · used"} caption={disk?.caption} value={disk?.level} />
           </> : <small style={{ color: "var(--muted)" }}>{w(launcherOnline ? "loadUnavailable" : "hostOffline")}</small>}
         </div>
         <div className="card" style={{ display: "grid", gap: 12 }}>
@@ -186,7 +212,11 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
               ? integer(lang, gpu.memoryUsedMiB) + " / " + integer(lang, gpu.memoryTotalMiB) + " MiB VRAM" : ""
             const temp = isNumber(gpu.temperatureC) ? integer(lang, gpu.temperatureC) + " °C" : ""
             return <Metric key={gpu.name + "-" + index} lang={lang} title={gpu.name} caption={[vram, temp].filter(Boolean).join(" · ")} value={gpu.percent} />
-          }) : <small style={{ color: "var(--muted)" }}>{w("unavailable")}</small>}
+          }) : <small style={{ color: "var(--muted)" }}>
+            {hardware && launcherOnline
+              ? (lang === "ru" ? "Лаунчер не передал данные GPU. Это не означает, что видеокарты нет." : "The launcher did not report GPU metrics. A GPU may still be present.")
+              : w("unavailable")}
+          </small>}
         </div>
         <OfflineModelCatalog lang={lang} hardware={hardware} onOpenError={() => onNotify(lang === "ru" ? "Не удалось открыть ссылку" : "Could not open link", "error")} />
       </div>
