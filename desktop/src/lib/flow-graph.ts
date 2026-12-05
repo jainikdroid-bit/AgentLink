@@ -84,15 +84,19 @@ export function runMark(events: readonly FlowEvent[]) {
   const runId = events.at(-1)?.runId
   const nodes = new Map<string, 'working' | 'finished' | 'failed'>()
   let transfer: { edgeId: string; key: string } | undefined
+  const edges = new Map<string, string>()
   events.forEach((event, index) => {
     if (event.runId !== runId) return
-    if (event.kind === 'edge-transfer' && event.edgeId) transfer = { edgeId: event.edgeId, key: runId + ':' + index }
+    if (event.kind === 'edge-transfer' && event.edgeId) {
+      transfer = { edgeId: event.edgeId, key: runId + ':' + index }
+      edges.set(transfer.edgeId, transfer.key)
+    }
     if (!event.nodeId) return
     if (event.kind === 'node-start') nodes.set(event.nodeId, 'working')
     if (event.kind === 'node-end') nodes.set(event.nodeId, 'finished')
     if (event.kind === 'node-error') nodes.set(event.nodeId, 'failed')
   })
-  return { nodes, transfer }
+  return { runId, nodes, edges, transfer }
 }
 
 
@@ -103,4 +107,21 @@ export function connectorCompatibility(connector: FlowConnector, node: FlowNode,
   if (!node.profile) return 'unverified'
   const result = verify?.(connector, { id: node.id, profile: node.profile, target: node.target })
   return result === 'compatible' || result === 'unsupported' ? result : 'unverified'
+}
+
+export function edgePath(a: Pick<FlowNode, 'x' | 'y'>, b: Pick<FlowNode, 'x' | 'y'>) {
+  const horizontal = Math.abs(b.x - a.x) / stage.nodeWidth >= Math.abs(b.y - a.y) / stage.nodeHeight
+  const gap = 6
+  if (horizontal) {
+    const dir = b.x >= a.x ? 1 : -1
+    const x1 = a.x + (dir === 1 ? stage.nodeWidth : 0), x2 = b.x + (dir < 0 ? stage.nodeWidth : 0) - dir * gap
+    const y1 = a.y + stage.nodeHeight / 2, y2 = b.y + stage.nodeHeight / 2
+    const bend = Math.max(12, Math.abs(x2 - x1) / 2)
+    return `M${x1} ${y1} C${x1 + dir * bend} ${y1} ${x2 - dir * bend} ${y2} ${x2} ${y2}`
+  }
+  const dir = b.y >= a.y ? 1 : -1
+  const y1 = a.y + (dir === 1 ? stage.nodeHeight : 0), y2 = b.y + (dir < 0 ? stage.nodeHeight : 0) - dir * gap
+  const x1 = a.x + stage.nodeWidth / 2, x2 = b.x + stage.nodeWidth / 2
+  const bend = Math.max(12, Math.abs(y2 - y1) / 2)
+  return `M${x1} ${y1} C${x1} ${y1 + dir * bend} ${x2} ${y2 - dir * bend} ${x2} ${y2}`
 }

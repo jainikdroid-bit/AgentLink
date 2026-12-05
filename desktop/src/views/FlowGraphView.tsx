@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { ArrowDownRight, ArrowUpRight, Boxes, CirclePlus, Laptop, Play, Server, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
+import { ArrowDown, ArrowDownRight, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Boxes, CirclePlus, Laptop, Play, Server, Trash2 } from 'lucide-react'
 import {
-  capabilities, connectorKinds, connectorLabel, connectorCompatibility, emptyGraph, linkIssue, loadGraph, nodeName, position, roles, runMark, saveGraph, sanitizeGraph, stage, targets,
+  capabilities, connectorKinds, connectorLabel, connectorCompatibility, edgePath, emptyGraph, linkIssue, loadGraph, nodeName, position, roles, runMark, saveGraph, sanitizeGraph, stage, targets,
   type FlowConnector, type FlowEvent, type FlowGraph, type FlowNode, type VerifyConnector,
 } from '../lib/flow-graph'
 import './FlowGraphView.css'
@@ -62,6 +62,17 @@ export default function FlowGraphView({ run, agents = [], events = unset, verify
   useEffect(() => { try { setPersisted(saveGraph(localStorage, graph)) } catch { setPersisted(false) } }, [graph])
   const active = graph.nodes.find(n => n.id === selected)
   const mark = runMark(events)
+  const ids = useId()
+  const keyboardHelp = ids + '-keyboard'
+  const arrowId = ids + '-arrow'
+  const transferred = t('Handoff sent', 'Передача отправлена')
+  const last = events.at(-1)
+  const movement = [
+    { icon: ArrowLeft, key: 'ArrowLeft', x: -12, y: 0, label: t('Move left', 'Сдвинуть влево') },
+    { icon: ArrowRight, key: 'ArrowRight', x: 12, y: 0, label: t('Move right', 'Сдвинуть вправо') },
+    { icon: ArrowUp, key: 'ArrowUp', x: 0, y: -12, label: t('Move up', 'Сдвинуть вверх') },
+    { icon: ArrowDown, key: 'ArrowDown', x: 0, y: 12, label: t('Move down', 'Сдвинуть вниз') },
+  ]
   const executable = graph.nodes.length > 0 && graph.nodes.every(n => n.target === "local" && agents.some(a => a.id === execution[n.id]?.agentId) && execution[n.id]?.prompt.trim())
   const unsupportedTools = graph.nodes.some(n => n.capabilities.some(c => c !== 'model'))
   const requested = graph.nodes.some(n => n.connectorIds.length > 0)
@@ -254,31 +265,40 @@ export default function FlowGraphView({ run, agents = [], events = unset, verify
           {attached.map(n => <span key={n.id}>{n.name}{n.profile && ' · ' + n.profile} <small>{requestedStatus(c, n)}</small></span>)}{!attached.length && <small>{notConfigured}</small>}</div>
       })}
     </div>}
+    <div className="flow-legend">
+      <span>{t('Arrow: planned handoff', 'Стрелка: запланированная передача')}</span>
+      <span className="flow-legend-sent">{t('Highlighted line: handoff sent in the last run', 'Выделенная линия: передача отправлена в последнем запуске')}</span>
+      <span id={keyboardHelp}>{t('Tab to an agent, Enter to select, Shift + arrow to move.', 'Tab — перейти к агенту, Enter — выбрать, Shift + стрелка — переместить.')}</span>
+    </div>
+    <div className="flow-sr-only" role="status" aria-atomic="true">
+      {last?.nodeId && mark.nodes.has(last.nodeId) ? `${names.get(last.nodeId) ?? ''}: ${labels[mark.nodes.get(last.nodeId)!]}` : last?.edgeId && mark.edges.has(last.edgeId) ? transferred : ''}
+    </div>
     <div className="flow-layout">
-      <div className="flow-scroll" aria-label={t('Scrollable canvas', 'Область схемы')}>
+      <div className="flow-scroll" role="region" aria-label={t('Scrollable canvas', 'Область схемы')}>
         <div className="flow-stage" style={{ width: stage.width, height: stage.height }}>
           {!graph.nodes.length && <div className="flow-empty"><Boxes size={27} aria-hidden /><strong>{t('No agents yet', 'Агентов пока нет')}</strong><span>{t('Add an agent to start the flow.', 'Добавь первого агента, чтобы собрать схему.')}</span></div>}
           <svg width={stage.width} height={stage.height} aria-hidden>
-            <defs><marker id="flow-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6" fill="none" stroke="currentColor" /></marker></defs>
+            <defs><marker id={arrowId} markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6" fill="none" stroke="context-stroke" /></marker></defs>
             {graph.edges.map(e => {
               const a = graph.nodes.find(n => n.id === e.from), b = graph.nodes.find(n => n.id === e.to)
               if (!a || !b) return null
-              const dir = b.x >= a.x ? 1 : -1
-              const x1 = a.x + (dir === 1 ? stage.nodeWidth : 0), x2 = b.x + (dir === -1 ? stage.nodeWidth : 0)
-              const y1 = a.y + stage.nodeHeight / 2, y2 = b.y + stage.nodeHeight / 2
-              const inset = Math.max(34, Math.abs(x2 - x1) / 2)
-              const path = `M${x1} ${y1} C${x1 + dir * inset} ${y1} ${x2 - dir * inset} ${y2} ${x2} ${y2}`
+              const path = edgePath(a, b)
+              const key = mark.edges.get(e.id)
+              const emphasize = selected === e.from || selected === e.to
               return <g key={e.id}>
-                <path d={path} className="flow-link" markerEnd="url(#flow-arrow)" />
-                {mark.transfer?.edgeId === e.id && <path key={mark.transfer.key} d={path} className="flow-transfer" />}
+                <path d={path} className={'flow-link' + (key ? ' flow-link-sent' : '') + (emphasize ? ' flow-link-selected' : '')} markerEnd={`url(#${arrowId})`} />
+                {key && <path key={key} d={path} className="flow-transfer" />}
               </g>
             })}
           </svg>
           {graph.nodes.map(n => {
             const status = mark.nodes.get(n.id)
-            return <button type="button" key={n.id} className={'flow-node' + (selected === n.id ? ' flow-selected' : '')}
+            const roleText = labels[n.role]
+            const heading = [n.name, n.profile, roleText, labels[n.target], status && labels[status]].filter(Boolean).join(', ')
+            return <button type="button" key={n.id} className={'flow-node flow-role-' + n.role + (selected === n.id ? ' flow-selected' : '') + (status ? ' flow-state-' + status : '')}
               style={{ left: n.x, top: n.y, width: stage.nodeWidth, height: stage.nodeHeight }}
-              aria-pressed={selected === n.id}
+              aria-label={heading} aria-describedby={keyboardHelp}
+              aria-pressed={selected === n.id} aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown"
               onClick={() => select(n.id)}
               onDragOver={event => {
                 if (!running && event.dataTransfer.types.includes(connectorDrag)) {
@@ -297,10 +317,10 @@ export default function FlowGraphView({ run, agents = [], events = unset, verify
               onPointerUp={clearPointer} onLostPointerCapture={clearPointer} onPointerCancel={clearPointer}
               onKeyDown={e => {
                 if (running || !e.shiftKey) return
-                const delta = ({ ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] } as Record<string, number[]>)[e.key]
-                if (delta) { e.preventDefault(); update(n.id, position(n.x + delta[0], n.y + delta[1])) }
+                const delta = movement.find(move => move.key === e.key)
+                if (delta) { e.preventDefault(); update(n.id, position(n.x + delta.x, n.y + delta.y)) }
               }}>
-              <span className="flow-node-type">{n.target === 'local' ? <Laptop size={13} /> : <Server size={13} />}{labels[n.role]}</span>
+              <span className="flow-node-type">{n.target === 'local' ? <Laptop size={13} /> : <Server size={13} />}{roleText}</span>
               <strong title={n.name + (n.profile ? ' · ' + n.profile : '')}>{n.name}</strong>
               <span className="flow-node-type">{labels[n.target]}{status && <span className={'flow-node-status ' + status}>{labels[status]}</span>}</span>
               {(n.capabilities.length > 0 || n.connectorIds.length > 0) && <span className="flow-node-badges" title={[...n.capabilities.map(c => labels[c]), ...graph.connectors.filter(c => n.connectorIds.includes(c.id)).map(c => connectorType(c.kind) + ': ' + c.label + ' (' + requestedStatus(c, n) + ')')].join(', ')}>{[...n.capabilities.map(c => labels[c]), ...graph.connectors.filter(c => n.connectorIds.includes(c.id)).map(c => connectorType(c.kind) + ': ' + c.label)].join(' · ')}</span>}
@@ -327,6 +347,9 @@ export default function FlowGraphView({ run, agents = [], events = unset, verify
               <label>{t('Task for this run', 'Задача для этого запуска')}<textarea rows={3} maxLength={4000} value={execution[active.id]?.prompt ?? ''} disabled={active.target !== 'local'} onChange={e => setExecution(all => ({ ...all, [active.id]: { agentId: all[active.id]?.agentId ?? '', prompt: e.target.value } }))} /></label>
               <span className="flow-hint">{t('Execution inputs are not saved. Local agents run with current desktop account permissions.', 'Данные запуска не сохраняются. Локальные агенты работают с правами текущего пользователя ПК.')}</span>
             </>}
+            <div className="flow-nudge" role="group" aria-label={t('Move selected agent', 'Переместить выбранного агента')}>
+              {movement.map(({ icon: Icon, key, x, y, label }) => <button key={key} type="button" aria-label={label} title={label} onClick={() => update(active.id, position(active.x + x, active.y + y))}><Icon size={15} aria-hidden /></button>)}
+            </div>
             <span className="flow-hint">{t('Capability labels do not grant access.', 'Метки инструментов не выдают доступ.')}</span>
             <div className="flow-capabilities">{capabilities.map(c => <label key={c}><input type="checkbox" checked={active.capabilities.includes(c)} onChange={e => update(active.id, { capabilities: e.target.checked ? [...active.capabilities, c] : active.capabilities.filter(v => v !== c) })} />{labels[c]}</label>)}</div>
             <button type="button" onClick={() => {
@@ -342,7 +365,7 @@ export default function FlowGraphView({ run, agents = [], events = unset, verify
             <label>{t('To', 'Кому')}<select value={to} onChange={e => { setTo(e.target.value); setIssue('') }}><option value="">…</option>{graph.nodes.map(n => <option key={n.id} value={n.id}>{n.name}</option>)}</select></label>
           </div>
           <button type="button" disabled={!from || !to || graph.edges.length >= 120} onClick={addLink}><ArrowDownRight size={15} />{t('Add link', 'Добавить связь')}</button>
-          <ul>{graph.edges.map(e => <li key={e.id}><ArrowUpRight size={14} aria-hidden /><span>{names.get(e.from)} → {names.get(e.to)}</span>
+          <ul>{graph.edges.map(e => <li key={e.id}><ArrowUpRight size={14} aria-hidden /><span>{names.get(e.from)} → {names.get(e.to)}{mark.edges.has(e.id) && <small className="flow-handoff-sent">{transferred}</small>}</span>
             <button type="button" aria-label={t('Remove link', 'Удалить связь') + ': ' + names.get(e.from) + ' → ' + names.get(e.to)} onClick={() => setGraph(g => ({ ...g, edges: g.edges.filter(a => a.id !== e.id) }))}><Trash2 size={14} /></button></li>)}</ul>
         </fieldset>
         <fieldset disabled={running}>

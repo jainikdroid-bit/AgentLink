@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { connectorCompatibility, linkIssue, loadGraph, runMark, sanitizeGraph, saveGraph, storageKey } from '../src/lib/flow-graph.ts'
+import { connectorCompatibility, edgePath, linkIssue, loadGraph, runMark, sanitizeGraph, saveGraph, storageKey } from '../src/lib/flow-graph.ts'
 const n = (id, fields = {}) => ({ id, name: id, profile: '', role: 'worker', target: 'local', capabilities: [], connectorIds: [], x: 20, y: 30, ...fields })
 const e = (from, to) => ({ id: from + to, from, to })
 const graph = { nodes: ['a','b','c','d'].map(id => n(id)), edges: [e('a','b'), e('b','c')], connectors: [] }
@@ -47,4 +47,21 @@ test('connector compatibility is bound to the explicit profile and never assumed
   const verify = (connector, profile) => connector.id === 'my-ssh' && profile.id === 'a' && profile.profile === 'approved' ? 'compatible' : 'unsupported'
   assert.equal(connectorCompatibility(c, n('a', { profile:'approved' }), verify), 'compatible')
   assert.equal(connectorCompatibility(c, n('b', { profile:'approved' }), verify), 'unsupported')
+})
+
+test('all observed handoffs stay marked and previous runs do not contaminate the latest run', () => {
+  const marked = runMark([
+    { runId:'previous', kind:'edge-transfer', edgeId:'cd' },
+    { runId:'latest', kind:'edge-transfer', edgeId:'ab' },
+    { runId:'latest', kind:'edge-transfer', edgeId:'bc' },
+    { runId:'latest', kind:'node-end', nodeId:'c' },
+  ])
+  assert.deepEqual([...marked.edges], [['ab','latest:1'], ['bc','latest:2']])
+  assert.equal(marked.runId, 'latest')
+  assert.equal(runMark([{ runId:'latest', kind:'node-end', nodeId:'a' }]).edges.size, 0)
+})
+
+test('handoff paths use vertical ports in columns and horizontal ports in rows', () => {
+  assert.match(edgePath({ x:24, y:24 }, { x:24, y:160 }), /^M108 110 C108 .* 108 154$/)
+  assert.match(edgePath({ x:24, y:24 }, { x:230, y:24 }), /^M192 67 C.* 224 67$/)
 })
