@@ -2,6 +2,7 @@ import { useTheme, useThemedStyles } from "../src/theme/useTheme"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, StyleSheet, Alert, KeyboardAvoidingView, Platform, ActivityIndicator, Modal, Pressable } from "react-native"
 import { Stack, router, useLocalSearchParams } from "expo-router"
+import { useIsFocused } from "@react-navigation/native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
@@ -19,34 +20,54 @@ import { PermissionCard } from "../src/components/acp/PermissionCard"
 import { ActionsGroup } from "../src/components/chat/ActionsGroup"
 import { groupConsecutive, type Grouped } from "../src/lib/tool-summary"
 import { useSettings } from "../src/stores/settings"
+import ProjectFilesPane, { projectFilesCopy } from "../src/components/acp/ProjectFilesPane"
+
+type AgentRoute = { agent: string; name?: string; cwd?: string; id?: string; connectionId?: string; resumeId?: string; draft?: string }
 
 // A chat with another coding agent on the computer (Claude Code, Codex, Gemini CLI, ...) over the Agent Client
 // Protocol. Everything shown here is rebuilt from the agent's event stream, so closing the screen leaves the
 // agent running and reopening it from the agents list picks the chat up again.
 export default function AgentChatScreen() {
+  const params = useLocalSearchParams<AgentRoute>()
+  // Expo Router can reuse the screen when route params change. Do not retain a
+  // bridge handle, project preview, or event cursor from the previous chat.
+  return <BoundAgentChat key={JSON.stringify([params.connectionId, params.agent, params.id, params.resumeId, params.cwd])} params={params}/>
+}
+
+function BoundAgentChat({ params }: { params: AgentRoute }) {
   const palette = useTheme()
   const isDark = true
   const s = useThemedStyles(baseStyles)
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const projectCopy = projectFilesCopy(i18n.resolvedLanguage ?? i18n.language)
+  const focused = useIsFocused()
   const insets = useSafeAreaInsets()
-  const params = useLocalSearchParams<{ agent: string; name?: string; cwd?: string; id?: string; connectionId?: string; resumeId?: string; draft?: string }>()
-  const { activeConnection, clientBase } = useConnections()
-  const originalConnectionId = useRef(params.connectionId || activeConnection?.id || "")
-  const activeTarget = useMemo(
-    () =>
-      activeConnection?.launcherPort
-        ? { serverUrl: activeConnection.url, launcherPort: activeConnection.launcherPort, auth: clientBase?.auth, tunnel: !!activeConnection.tunnelTopic }
-        : null,
-    [activeConnection, clientBase],
-  )
-  const [explicitTarget, setExplicitTarget] = useState<AcpTarget | null>(null)
-  useEffect(() => { let cancelled = false; if (params.connectionId) void getConnectionTarget(params.connectionId).then(target => { if (!cancelled) setExplicitTarget(target) }).catch(() => undefined); return () => { cancelled = true } }, [params.connectionId])
-  const target = params.connectionId ? explicitTarget : activeTarget
-  const chat = useAcpChat(target, { agent: String(params.agent), cwd: params.cwd || undefined, existingId: params.id || undefined, resumeId: params.resumeId || undefined })
+  const activeId = useConnections(s => s.activeConnection?.id)
+  const originalConnectionId = useRef(params.connectionId || activeId || "")
+  if (!originalConnectionId.current && activeId) originalConnectionId.current = activeId
+  const originalId = originalConnectionId.current
+  const saved = useConnections(s => s.connections.find(c => c.id === originalId))
+  const hostKey = saved?.launcherPort ? JSON.stringify([originalId, saved.url, saved.launcherPort, saved.username, saved.tunnelTopic]) : ""
+  const [resolved, setResolved] = useState<{ key: string; target: AcpTarget } | null>(null)
+  const bound = useRef<{ key: string; target: AcpTarget } | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    if (hostKey && !bound.current) void getConnectionTarget(originalId).then(target => {
+      if (!cancelled && target) setResolved({ key: hostKey, target })
+    }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [originalId, hostKey, saved])
+  if (!bound.current && resolved && resolved.key === hostKey) bound.current = resolved
+  const originalTarget = bound.current?.target ?? null
+  // An endpoint change or removed pairing invalidates the pane. Never retarget
+  // a live bridge ID at the current global selection or a newly edited address.
+  const projectTarget = bound.current?.key === hostKey ? originalTarget : null
+  const chat = useAcpChat(originalTarget, { agent: String(params.agent), cwd: params.cwd || undefined, existingId: params.id || undefined, resumeId: params.resumeId || undefined })
   const { state } = chat
   // The name from the list ("Claude Code") reads better than what some adapters report (their package name).
   const agentName = params.name || state.agentName || String(params.agent)
   const [modelMenu, setModelMenu] = useState(false)
+  const [projectOpen, setProjectOpen] = useState(false)
   const [text, setText] = useState(params.draft || "")
   const [sending, setSending] = useState(false)
   const [queue,setQueue]=useState<AgentQueue|null>(null)
@@ -79,6 +100,10 @@ export default function AgentChatScreen() {
   }, [state.items, state.pendingPermissions.length])
 
   const ready = state.handshake === "done" && !!state.sessionId && !state.exit && !chat.fatal && chat.link === "live"
+  const projectBridgeId = projectTarget && ready ? chat.agentId : null
+  useEffect(() => {
+    if (!focused || !projectBridgeId) setProjectOpen(false)
+  }, [focused, projectBridgeId])
   const hint = loginHint(state)
   const lastItem = state.items.at(-1)
 
@@ -155,13 +180,21 @@ export default function AgentChatScreen() {
         options={{
           title: agentName,
           headerRight: () => (
-            <View style={{flexDirection:"row",gap:16}}><TouchableOpacity onPress={transfer} accessibilityLabel={t("workspace.handoffFrom")}><Ionicons name="swap-horizontal-outline" size={22} color={palette.cyan}/></TouchableOpacity>
+            <View style={{flexDirection:"row",alignItems:"center",gap:12}}>
+              <TouchableOpacity onPress={() => setProjectOpen(true)} disabled={!projectBridgeId}
+                accessibilityRole="button" accessibilityState={{ disabled: !projectBridgeId }} accessibilityLabel={projectCopy.title}
+                style={s.projectButton} testID="acp-project-files-open">
+                <Ionicons name="folder-open-outline" size={22} color={projectBridgeId ? palette.cyan : palette.muted}/>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={transfer} accessibilityLabel={t("workspace.handoffFrom")}><Ionicons name="swap-horizontal-outline" size={22} color={palette.cyan}/></TouchableOpacity>
             <TouchableOpacity onPress={confirmStop} hitSlop={12} testID="acp-stop-agent">
               <Ionicons name="power-outline" size={22} color={palette.red} />
             </TouchableOpacity></View>
           ),
         }}
       />
+      {focused && projectOpen && projectTarget && projectBridgeId &&
+        <ProjectFilesPane key={projectBridgeId} target={projectTarget} bridgeId={projectBridgeId} close={() => setProjectOpen(false)}/>}
       {state.usage&&<Text style={{color:palette.muted,paddingHorizontal:12,fontSize:12}}>{t("workspace.contextUsed")}: {state.usage.used} / {state.usage.size} · {t("workspace.quotaUnknown")}</Text>}
       {statusLine ? (
         <View style={[s.status, statusLine.tone === "error" && s.statusError]}>
@@ -261,6 +294,7 @@ function noticeText(item: Extract<ChatItem, { type: "notice" }>, t: (key: string
 
 const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: cyber.bg },
+  projectButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   status: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: cyber.surface, borderBottomWidth: 1, borderBottomColor: cyber.border },
   statusError: { backgroundColor: "#2a0f16" },
   statusTextWrap: { flex: 1, gap: 4 },
