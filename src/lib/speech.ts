@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react"
+import { Platform } from "react-native"
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition"
 import { deviceLocaleTags } from "./i18n/config"
 import { resolveSpeechLang } from "./speech-lang"
@@ -69,6 +70,14 @@ export function useSpeech(onResult: (text: string) => void, onSilence?: () => vo
   })
 
   const start = useCallback(async (options?: { once?: boolean; onDevice?: boolean }) => {
+    const lang = resolveSpeechLang(locale, deviceLocaleTags())
+    // The pinned Expo Android library falls back to the system recognizer below API 33.
+    // Do not open the mic when its offline implementation cannot be selected.
+    if (options?.onDevice && (Platform.OS !== "android" || Number(Platform.Version) < 33 ||
+        !ExpoSpeechRecognitionModule.supportsOnDeviceRecognition())) {
+      setError(lang.startsWith("ru") ? "На устройстве недоступна офлайн-диктовка." : "Offline dictation is unavailable on this device.")
+      return
+    }
     const result = await ExpoSpeechRecognitionModule.requestPermissionsAsync()
     if (!result.granted) {
       setError("Microphone permission denied")
@@ -76,7 +85,7 @@ export function useSpeech(onResult: (text: string) => void, onSilence?: () => vo
     }
     started.current = true
     ExpoSpeechRecognitionModule.start({
-      lang: resolveSpeechLang(locale, deviceLocaleTags()),
+      lang,
       interimResults: true,
       continuous: !options?.once,
       requiresOnDeviceRecognition: options?.onDevice === true,
