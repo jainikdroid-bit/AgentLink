@@ -506,9 +506,10 @@ export const App: React.FC = () => {
       {/* MCP Servers Modal (invoked from Command Palette) */}
       {mcpModalOpen && (
         <div className="modal-backdrop" onClick={() => setMcpModalOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card mcp-store-modal" role="dialog" aria-modal="true" aria-label={t(lang, "mcpTitle")} onClick={(e) => e.stopPropagation()}
+            onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); setMcpModalOpen(false) } }}>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-              <button type="button" className="btn btn-icon btn-ghost" onClick={() => setMcpModalOpen(false)}>
+              <button type="button" className="btn btn-icon btn-ghost" aria-label={t(lang, "close")} autoFocus onClick={() => setMcpModalOpen(false)}>
                 <X size={15} />
               </button>
             </div>

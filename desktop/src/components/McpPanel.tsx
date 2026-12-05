@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useState } from "react"
 import { Loader2, Plug, Power, RefreshCw, Unplug } from "lucide-react"
 import { t, type Lang } from "../i18n"
 import { connectMcp, disconnectMcp, listMcp, type McpServerRow } from "../lib/opencode-client"
+import { McpImportView } from "./McpImportView"
+import { McpStoreView } from "./McpStoreView"
+import "./McpStore.css"
 
 interface McpPanelProps {
   lang: Lang
@@ -10,6 +13,8 @@ interface McpPanelProps {
 }
 
 export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify }) => {
+  const w = (en: string, ru: string) => lang === "ru" ? ru : en
+  const [tab, setTab] = useState<"store" | "connected" | "import">("store")
   const [rows, setRows] = useState<McpServerRow[]>([])
   const [loading, setLoading] = useState(false)
   const [busyName, setBusyName] = useState<string | null>(null)
@@ -27,8 +32,8 @@ export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify })
   }, [directory, lang, onNotify])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (tab === "connected") void load()
+  }, [load, tab])
 
   const handleToggle = async (row: McpServerRow) => {
     setBusyName(row.name)
@@ -71,12 +76,18 @@ export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify })
           {t(lang, "mcpTitle")}
           <span className="badge">{rows.length}</span>
         </span>
-        <button type="button" className="btn btn-icon btn-ghost" onClick={() => void load()} title={t(lang, "refresh")}>
+        {tab === "connected" && <button type="button" className="btn btn-icon btn-ghost" onClick={() => void load()} title={t(lang, "refresh")}>
           <RefreshCw size={13} className={loading ? "spin" : ""} />
-        </button>
+        </button>}
       </div>
-
-      {rows.length === 0 ? (
+      <nav className="mcp-store-tabs" aria-label={w("MCP sections", "Разделы MCP")}>
+        <button type="button" className="btn btn-sm" aria-pressed={tab === "store"} onClick={() => setTab("store")}>{w("Store", "Магазин")}</button>
+        <button type="button" className="btn btn-sm" aria-pressed={tab === "connected"} onClick={() => setTab("connected")}>{w("Connected servers", "Подключённые")}</button>
+        <button type="button" className="btn btn-sm" aria-pressed={tab === "import"} onClick={() => setTab("import")}>{w("Import", "Импорт")}</button>
+      </nav>
+      {tab === "store" && <McpStoreView lang={lang} directory={directory} onConnected={() => void load()} />}
+      {tab === "import" && <McpImportView lang={lang} />}
+      {tab === "connected" && (rows.length === 0 ? (
         <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t(lang, "mcpEmpty")}</div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -127,7 +138,7 @@ export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify })
             )
           })}
         </div>
-      )}
+      ))}
     </div>
   )
 }

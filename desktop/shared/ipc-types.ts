@@ -78,6 +78,8 @@ export interface ApiRequestOptions {
   directory?: string
   /** JSON-serializable body or raw string. */
   body?: unknown
+  /** Recheck a local, literal loopback target in the main process before sending. */
+  requireLocalLoopback?: true
   /** Request timeout in milliseconds (default 30000). */
   timeoutMs?: number
 }

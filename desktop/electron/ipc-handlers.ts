@@ -436,6 +436,13 @@ export function registerIpcHandlers(deps: {
         }
       }
       const conn = resolveConnection(configStore, options.target)
+      if (options.requireLocalLoopback === true) {
+        const address = new URL(conn.baseUrl)
+        if (configStore.getStored().mode !== "local" || options.target !== "server" ||
+            !["127.0.0.1", "[::1]"].includes(address.hostname)) {
+          return { ok:false, status:403, statusText:"Forbidden", headers:{}, data:null, text:"", error:"Local loopback is required" }
+        }
+      }
       secret = conn.password
       const url = buildTargetUrl(conn.baseUrl, options.path, options.query)
       const method = options.method || "GET"

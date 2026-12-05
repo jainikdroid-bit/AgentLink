@@ -1,0 +1,18 @@
+.mcp-store-tabs,.mcp-store-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mcp-store-tabs{margin:0 0 12px}
+.mcp-store-tabs [aria-pressed=true]{background:var(--surface2);border-color:var(--cyan);color:var(--text)}
+.mcp-store-block{display:grid;min-width:0;gap:10px;font-size:13px;color:var(--text)}
+.mcp-store-block p{margin:0;color:var(--muted);line-height:1.55;overflow-wrap:anywhere}
+.mcp-store-block [role=alert]{color:var(--red)}
+.mcp-search-input{flex:1;min-width:140px}
+.mcp-store-results,.mcp-import-list{overflow:auto;max-height:min(340px,42vh);display:grid;gap:8px;list-style:none;padding:0;margin:0}
+.mcp-store-result,.mcp-import-list li,.mcp-connection-review{min-width:0;display:grid;gap:6px;border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--surface2)}
+.mcp-store-result small,.mcp-import-list small{color:var(--muted);overflow-wrap:anywhere}
+.mcp-result-heading{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.mcp-remote-option{justify-content:space-between;margin-top:3px;overflow-wrap:anywhere}
+.mcp-connection-review{border-color:var(--cyan)}
+.mcp-connection-review code{display:block;overflow-wrap:anywhere;color:var(--text)}
+.mcp-import-list label{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mcp-import-source{width:100%;resize:vertical;min-height:75px}
+
+.modal-card.mcp-store-modal{width:min(720px,calc(100vw - 32px));max-width:100%;max-height:85vh;overflow:auto}
