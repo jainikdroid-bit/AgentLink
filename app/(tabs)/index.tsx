@@ -599,13 +599,32 @@ export default function SessionsScreen() {
               <Text style={[styles.onboardingButtonText, { color: palette.bg }]}>{t("scan.button")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.setupGuideLink}
+              onPress={() => router.push("/pair-code")}
+              testID="welcome-pair-code-button"
+            >
+              <Text style={[styles.setupGuideLinkText, { color: palette.cyan }]}>{t("pairCode.button")}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
               style={styles.setupGuideLink}
               onPress={() => router.push("/connection/add")}
+              accessibilityRole="button"
               testID="add-connection-button"
             >
               <Text style={[styles.setupGuideLinkText, { color: palette.cyan }]}>{t("sessionsList.empty.addConnectionButton")}</Text>
             </TouchableOpacity>
           </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[styles.phoneModelsShortcut, { backgroundColor: palette.surface, borderColor: palette.border }]}
+            onPress={() => router.push("/phone-models")}
+            testID="welcome-phone-models-button"
+          >
+            <Ionicons name="phone-portrait-outline" size={20} color={palette.cyan} />
+            <Text style={[styles.phoneModelsShortcutText, { color: palette.text }]}>{t("workspace.phoneModels")}</Text>
+            <Ionicons name="chevron-forward" size={16} color={palette.muted} />
+          </TouchableOpacity>
           <View style={styles.onboardingLinks}>
             <TouchableOpacity onPress={() => setPlayOffline((v) => !v)} style={styles.setupGuideLink} testID="play-offline-game">
               <Text style={[styles.setupGuideLinkText, { color: palette.cyan }]}>{playOffline ? t("game.hide") : t("game.play")}</Text>
@@ -670,6 +689,10 @@ export default function SessionsScreen() {
             <Text style={[styles.addButtonText, isDark && styles.addButtonTextDark]}>{t("common.retry")}</Text>
           </TouchableOpacity>
         </View>
+        <TouchableOpacity style={styles.setupGuideLink} accessibilityRole="button"
+          onPress={() => router.push("/phone-models")} testID="auth-error-phone-models-button">
+          <Text style={[styles.setupGuideLinkText, { color: palette.cyan }]}>{t("workspace.phoneModels")}</Text>
+        </TouchableOpacity>
       </SafeAreaView>
     )
   }
@@ -726,7 +749,8 @@ export default function SessionsScreen() {
                 <WorkspaceDeck host={activeConnection.name} project={shortPath} canManage={canStartFromPhone(activeConnection)}
                   busy={isCreating} onPickProject={() => dirSheetRef.current?.expand()}
                   onCreate={onFabPress} onCreateOptions={onFabLongPress}
-                  onAgents={() => router.push("/agents")} onConnections={() => router.push("/(tabs)/connections")} />
+                  onAgents={() => router.push("/agents")} onConnections={() => router.push("/(tabs)/connections")}
+                  onPhoneModels={() => router.push("/phone-models")} />
                 {error && (
                   <View style={styles.errorBar}>
                     <Text style={styles.errorText}>{error}</Text>
@@ -1105,6 +1129,11 @@ const baseStyles = StyleSheet.create({
   onboardingDescription: { marginTop: 7, fontSize: 15, lineHeight: 22 },
   onboardingPrimary: { flexDirection: "row", gap: 8, minHeight: 48, borderRadius: 10, justifyContent: "center", alignItems: "center", padding: 10, marginTop: 18 },
   onboardingButtonText: { flexShrink: 1, fontSize: 15, fontWeight: "700" },
+  phoneModelsShortcut: {
+    marginHorizontal: 20, marginTop: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 14,
+    flexDirection: "row", alignItems: "center", gap: 9, minHeight: 48,
+  },
+  phoneModelsShortcutText: { flex: 1, fontSize: 15, fontWeight: "700" },
   onboardingLinks: { alignItems: "flex-start", marginHorizontal: 20 },
   errorBar: {
     marginHorizontal: 20,

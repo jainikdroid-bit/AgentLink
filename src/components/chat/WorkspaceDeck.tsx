@@ -50,12 +50,13 @@ interface Props {
   onPickProject: () => void
   onConnections: () => void
   onAgents: () => void
+  onPhoneModels: () => void
   onCreate: () => void
   onCreateOptions: () => void
 }
 
 export function WorkspaceDeck({
-  host, project, canManage, busy, onPickProject, onConnections, onAgents, onCreate, onCreateOptions,
+  host, project, canManage, busy, onPickProject, onConnections, onAgents, onPhoneModels, onCreate, onCreateOptions,
 }: Props) {
   const p = useWorkspaceTheme()
   const { t } = useTranslation()
@@ -102,6 +103,9 @@ export function WorkspaceDeck({
           </>
         )}
         <WorkspaceAction icon="swap-horizontal-outline" label={t("nav.connectionsTab")} onPress={onConnections} testID="workspace-connections" />
+      </View>
+      <View style={[styles.shortcuts, { borderColor: p.border }]}>
+        <WorkspaceAction icon="phone-portrait-outline" label={t("workspace.phoneModels")} onPress={onPhoneModels} testID="workspace-phone-models" />
       </View>
     </View>
   )
