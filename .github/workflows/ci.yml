@@ -16,6 +16,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run check:versions
       - run: npm test
+      - run: node --test scripts/check-release-audit.test.mjs scripts/verify-release-artifacts.test.mjs scripts/copy-release-apk.test.mjs
   desktop:
     runs-on: windows-latest
     timeout-minutes: 20
