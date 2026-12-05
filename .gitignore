@@ -1,5 +1,6 @@
 node_modules/
 .expo/
+android/.kotlin/sessions/
 android/.gradle/
 android/app/build/
 android/build/
