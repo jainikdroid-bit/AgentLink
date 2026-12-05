@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <cmath>
+#include <utility>
 #ifdef AGENTLINK_LLAMA
 #include "llama.h"
 #endif
@@ -48,7 +49,7 @@ Java_cc_agentlabs_opencode_LocalModelModule_nativeReset(JNIEnv *, jobject) { can
 extern "C" JNIEXPORT void JNICALL
 Java_cc_agentlabs_opencode_LocalModelModule_nativeCancel(JNIEnv *, jobject) { cancelled.store(true); }
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_cc_agentlabs_opencode_LocalModelModule_nativeGenerate(JNIEnv *env, jobject self, jbyteArray file, jbyteArray input, jint context, jint threads, jint limit, jlong memoryBudget) {
+Java_cc_agentlabs_opencode_LocalModelModule_nativeGenerate(JNIEnv *env, jobject self, jbyteArray file, jobjectArray inputs, jint context, jint threads, jint limit, jlong memoryBudget) {
 #ifndef AGENTLINK_LLAMA
     fail(env, "Local inference requires a 64-bit Android build");
     return nullptr;
@@ -57,8 +58,24 @@ Java_cc_agentlabs_opencode_LocalModelModule_nativeGenerate(JNIEnv *env, jobject 
         if (context < 1024 || context > 4096 || threads < 1 || threads > 8 || limit < 1 || limit > 512) throw std::runtime_error("Invalid inference parameters");
         std::call_once(backend, [] { llama_backend_init(); });
         const auto path = bytes(env, file);
-        const auto user = bytes(env, input);
-        if (user.empty() || user.size() > 32000 || user.find('\0') != std::string::npos) throw std::runtime_error("Invalid prompt");
+        const auto size = inputs ? env->GetArrayLength(inputs) : 0;
+        if (size < 1 || size > 17 || size % 2 == 0) throw std::runtime_error("Invalid chat turn count");
+        std::vector<std::string> content;
+        content.reserve(size);
+        size_t total_bytes = 0;
+        for (int i = 0; i < size; ++i) {
+            auto input = static_cast<jbyteArray>(env->GetObjectArrayElement(inputs, i));
+            auto text = bytes(env, input);
+            env->DeleteLocalRef(input);
+            total_bytes += text.size();
+            if (text.empty() || text.size() > 32000 || total_bytes > 96000 || text.find('\0') != std::string::npos) {
+                throw std::runtime_error("Invalid chat message");
+            }
+            content.push_back(std::move(text));
+        }
+        std::vector<llama_chat_message> chat;
+        chat.reserve(size);
+        for (int i = 0; i < size; ++i) chat.push_back({i % 2 == 0 ? "user" : "assistant", content[i].c_str()});
         auto mp = llama_model_default_params();
         mp.n_gpu_layers = 0; mp.use_mmap = true; mp.use_mlock = false; mp.progress_callback = progress;
         std::unique_ptr<llama_model, decltype(&llama_model_free)> model(llama_model_load_from_file(path.c_str(), mp), llama_model_free);
@@ -71,16 +88,29 @@ Java_cc_agentlabs_opencode_LocalModelModule_nativeGenerate(JNIEnv *env, jobject 
         if (llama_model_has_encoder(model.get())) throw std::runtime_error("Encoder-decoder models are not supported");
         const char *tmpl = llama_model_chat_template(model.get(), nullptr);
         if (!tmpl) throw std::runtime_error("GGUF has no supported chat template");
-        llama_chat_message msg{"user", user.c_str()};
-        int length = llama_chat_apply_template(tmpl, &msg, 1, true, nullptr, 0);
-        if (length <= 0 || length > 1000000) throw std::runtime_error("Unsupported chat template");
-        std::vector<char> formatted(length + 1);
-        if (llama_chat_apply_template(tmpl, &msg, 1, true, formatted.data(), static_cast<int>(formatted.size())) != length) throw std::runtime_error("Chat template error");
+        // Always reserve generation tokens; trim oldest complete exchanges using the model's exact template and tokenizer.
         const auto *vocab = llama_model_get_vocab(model.get());
-        int count = -llama_tokenize(vocab, formatted.data(), length, nullptr, 0, true, true);
-        if (count <= 0 || count + limit > context) throw std::runtime_error("Prompt exceeds context; reduce prompt or output length");
-        std::vector<llama_token> tokens(count);
-        if (llama_tokenize(vocab, formatted.data(), length, tokens.data(), count, true, true) != count) throw std::runtime_error("Tokenization failed");
+        std::vector<llama_token> tokens;
+        int count = 0;
+        int first = 0;
+        for (; first < size; first += 2) {
+            if (cancelled.load()) throw std::runtime_error("Cancelled");
+            const auto *messages = chat.data() + first;
+            const size_t n = chat.size() - first;
+            const int length = llama_chat_apply_template(tmpl, messages, n, true, nullptr, 0);
+            if (length <= 0 || length > 1000000) throw std::runtime_error("Unsupported chat template");
+            std::vector<char> formatted(length + 1);
+            if (llama_chat_apply_template(tmpl, messages, n, true, formatted.data(), static_cast<int>(formatted.size())) != length) {
+                throw std::runtime_error("Chat template error");
+            }
+            count = -llama_tokenize(vocab, formatted.data(), length, nullptr, 0, true, true);
+            if (count <= 0) throw std::runtime_error("Tokenization failed");
+            if (count > context - limit) continue;
+            tokens.resize(count);
+            if (llama_tokenize(vocab, formatted.data(), length, tokens.data(), count, true, true) != count) throw std::runtime_error("Tokenization failed");
+            break;
+        }
+        if (tokens.empty()) throw std::runtime_error("Prompt exceeds context; reduce prompt or output length");
         auto cp = llama_context_default_params();
         cp.n_ctx = context; cp.n_batch = std::min(context, 512); cp.n_ubatch = std::min(context, 128);
         cp.n_threads = threads; cp.n_threads_batch = threads; cp.no_perf = false;
@@ -131,7 +161,7 @@ Java_cc_agentlabs_opencode_LocalModelModule_nativeGenerate(JNIEnv *env, jobject 
         const auto rate = [](int n, double ms) { return n > 0 && ms > 0 && std::isfinite(ms) ? std::to_string(n * 1000.0 / ms) : "null"; };
         std::string meta = "{\"promptPerSecond\":" + rate(perf.n_p_eval, perf.t_p_eval_ms) +
                            ",\"generationPerSecond\":" + rate(perf.n_eval, perf.t_eval_ms) +
-                           ",\"cancelled\":" + (cancelled.load() ? "true" : "false") + "}";
+                           ",\"historyPairsUsed\":" + std::to_string((size - first - 1) / 2) + ",\"cancelled\":" + (cancelled.load() ? "true" : "false") + "}";
         auto result = env->NewObjectArray(2, env->FindClass("[B"), nullptr);
         auto a = to_bytes(env, output), b = to_bytes(env, meta);
         env->SetObjectArrayElement(result, 0, a); env->SetObjectArrayElement(result, 1, b);

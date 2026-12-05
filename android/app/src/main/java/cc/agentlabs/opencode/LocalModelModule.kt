@@ -33,7 +33,7 @@ class LocalModelModule(private val ctx: ReactApplicationContext) : ReactContextB
     private external fun nativeAvailable(): Boolean
     private external fun nativeReset()
     private external fun nativeCancel()
-    private external fun nativeGenerate(file: ByteArray, input: ByteArray, context: Int, threads: Int, limit: Int, memoryBudget: Long): Array<ByteArray>
+    private external fun nativeGenerate(file: ByteArray, inputs: Array<ByteArray>, context: Int, threads: Int, limit: Int, memoryBudget: Long): Array<ByteArray>
     @Suppress("unused") private fun nativePreview(bytes: ByteArray) { partialText = bytes.toString(Charsets.UTF_8) }
     override fun getName() = "AgentLinkLocalModels"
 
@@ -191,9 +191,24 @@ class LocalModelModule(private val ctx: ReactApplicationContext) : ReactContextB
         try { promise.resolve(file(hash).isFile) } catch (e: Exception) { promise.reject("invalid_model", e) }
     }
     @ReactMethod fun generate(hash: String, prompt: String, context: Int, threads: Int, limit: Int, promise: Promise) =
+        generateTurns(hash, listOf(prompt), context, threads, limit, promise)
+
+    @ReactMethod fun generateChat(hash: String, messages: ReadableArray, context: Int, threads: Int, limit: Int, promise: Promise) {
+        try {
+            require(messages.size() in 1..17 && messages.size() % 2 == 1) { "Invalid chat turn count" }
+            val turns = List(messages.size()) { index ->
+                require(messages.getType(index) == ReadableType.String) { "Invalid chat message" }
+                requireNotNull(messages.getString(index))
+            }
+            generateTurns(hash, turns, context, threads, limit, promise)
+        } catch (_: Exception) { promise.reject("local_model", "Invalid chat messages") }
+    }
+
+    private fun generateTurns(hash: String, messages: List<String>, context: Int, threads: Int, limit: Int, promise: Promise) =
         task("generate", promise) {
             check(engine) { "Native model engine unavailable for this ABI" }
-            require(prompt.isNotBlank() && prompt.length <= 8000 && !prompt.contains('\u0000')) { "Invalid prompt" }
+            require(messages.sumOf { it.length } <= 24000 && messages.all { it.isNotBlank() && it.length <= 8000 && !it.contains('\u0000') }) { "Invalid chat message" }
+            val inputs = messages.map { it.toByteArray(Charsets.UTF_8) }.toTypedArray()
             require(context in listOf(1024,2048,4096) && threads in 1..8 && limit in 1..512) { "Invalid generation settings" }
             val model = file(hash)
             check(model.isFile && isGguf(model)) { "Download this model first" }
@@ -210,9 +225,9 @@ class LocalModelModule(private val ctx: ReactApplicationContext) : ReactContextB
                 power.addThermalStatusListener(listener)
                 try {
                     checkCancelled()
-                    nativeGenerate(model.absolutePath.toByteArray(Charsets.UTF_8), prompt.toByteArray(Charsets.UTF_8), context, threads, limit, mem.availMem)
+                    nativeGenerate(model.absolutePath.toByteArray(Charsets.UTF_8), inputs, context, threads, limit, mem.availMem)
                 } finally { power.removeThermalStatusListener(listener) }
-            } else nativeGenerate(model.absolutePath.toByteArray(Charsets.UTF_8), prompt.toByteArray(Charsets.UTF_8), context, threads, limit, mem.availMem)
+            } else nativeGenerate(model.absolutePath.toByteArray(Charsets.UTF_8), inputs, context, threads, limit, mem.availMem)
             val map = Arguments.createMap()
             map.putString("text", result[0].toString(Charsets.UTF_8))
             map.putString("metrics", result[1].toString(Charsets.UTF_8))
