@@ -6,7 +6,7 @@
 // Served by the launcher (tools/launcher.js) behind the same password, so it is reachable exactly like the
 // launcher: at home directly, away through Tailscale. Routes (all under /acp/):
 //   GET  /acp/agents              which known agents are installed, which are running
-//   POST /acp/start {agent, cwd}  start one -> {id, cwd}
+//   POST /acp/start {agent, cwd, savedSessionId?}  start or reconnect to a known conversation
 //   GET  /acp/<id>/events?from=N  Server-Sent Events: everything the agent said (and the phone sent) from
 //                                 sequence N on, then "live", then new messages as they come
 //   POST /acp/<id>/send <json>    one JSON-RPC message for the agent's stdin
@@ -409,10 +409,27 @@ function createAcpBridge(deps = {}) {
         project = { cwd, dev: info.dev, ino: info.ino }
       } catch { return send(res, 400, { ok: false, error: 'that folder does not exist on the computer' }) }
     }
+    const requestedSaved = body.savedSessionId
+    if (requestedSaved !== undefined) {
+      if (!project || typeof requestedSaved !== 'string' || !requestedSaved || requestedSaved.length > 512) {
+        return send(res,400,{ok:false,error:'a known saved session and its exact project folder are required'})
+      }
+      const known = catalog.list().some(row => row.agent === agent.id && row.sessionId === requestedSaved &&
+        row.loadSession && path.relative(row.cwd, cwd) === '')
+      if (!known) return send(res,404,{ok:false,error:'saved chat not found for this agent and project folder'})
+      const stillOpen = [...sessions.values()].find(s => !s.exited && s.agent === agent.id &&
+        (s.protocolSessionId === requestedSaved || s.requestedSaved === requestedSaved))
+      if (stillOpen) {
+        if (path.relative(stillOpen.cwd,cwd) !== '') return send(res,409,{ok:false,error:'the original chat is open in another project folder'})
+        return send(res,200,{ok:true,id:stillOpen.id,agent:agent.id,name:agent.name,cwd,savedSessionId:requestedSaved,reused:true})
+      }
+    }
     if ([...sessions.values()].filter((s) => !s.exited).length >= MAX_RUNNING) return send(res, 429, { ok: false, error: `at most ${MAX_RUNNING} agents at once: stop one first` })
     const session = start(agent, cwd)
     session.project = project
-    send(res, 200, { ok: true, id: session.id, agent: agent.id, name: agent.name, cwd })
+    session.requestedSaved = requestedSaved
+    send(res, 200, { ok: true, id: session.id, agent: agent.id, name: agent.name, cwd,
+      ...(requestedSaved !== undefined ? { savedSessionId: requestedSaved, reused: false } : {}) })
   }
 
   function eventsRoute(req, res, session, query) {
@@ -440,6 +457,13 @@ function createAcpBridge(deps = {}) {
     const isResponse = message && message.jsonrpc === '2.0' && message.id !== undefined && message.id !== null && typeof message.method !== 'string' && ('result' in message || 'error' in message)
     if (!isRequest && !isResponse) return send(res, 400, { ok: false, error: 'not a JSON-RPC message' })
     const cwdMethods = ['session/new', 'session/load', 'session/resume']
+    if (session.requestedSaved && isRequest && message.method.startsWith('session/')) {
+      const loading = message.method === 'session/load'
+      if (message.params?.sessionId !== session.requestedSaved ||
+          (!loading && (cwdMethods.includes(message.method) || session.protocolSessionId !== session.requestedSaved))) {
+        return send(res,409,{ok:false,error:'this process was opened only to load the selected saved chat'})
+      }
+    }
     if (session.project && cwdMethods.includes(message.method)) {
       let actual
       try { actual = fs.realpathSync(message.params?.cwd) } catch {}
@@ -488,7 +512,7 @@ function createAcpBridge(deps = {}) {
   async function handle(req, res, route) {
     const url = new URL(req.url || '/', 'http://x')
     try {
-      if (route === '/acp/saved' && req.method === 'GET') return send(res,200,{ok:true,sessions:catalog.list()}),true
+      if (route === '/acp/saved' && req.method === 'GET') return send(res,200,{ok:true,resumeStartSupported:true,sessions:catalog.list()}),true
       if (route === '/acp/inbox' && req.method === 'GET') return send(res,200,{ok:true,events:inbox.list(),pushConfigured:push.enabled}),true
       if (route === '/acp/agents' && req.method === 'GET') return agentsRoute(res), true
       if (route === '/acp/start' && req.method === 'POST') return await startRoute(req, res), true

@@ -423,3 +423,29 @@ test('run.failed and error stopReason notify errors and pause the queue instead 
   } finally { t.close() }
 })
 
+
+test('known saved open uses the original folder, never creates a substitute session, and reuses a live bridge', async () => {
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'agentlink-saved-project-'))
+  const cwd=path.join(temp,'original'), other=path.join(temp,'other')
+  fs.mkdirSync(cwd); fs.mkdirSync(other)
+  const catalogFile=path.join(temp,'sessions.json')
+  fs.writeFileSync(catalogFile,JSON.stringify([{agent:'fake',cwd,sessionId:'saved-known',at:10,loadSession:true}]))
+  const t=await setup({catalogFile,projectRoots:()=>[cwd]})
+  try {
+    assert.equal((await t.call('GET','/acp/saved')).json.resumeStartSupported,true)
+    assert.equal((await t.call('POST','/acp/start',{agent:'fake',cwd:other,savedSessionId:'saved-known'})).status,404)
+    assert.equal((await t.call('POST','/acp/start',{agent:'fake',cwd,savedSessionId:'unknown'})).status,404)
+    const result=await t.call('POST','/acp/start',{agent:'fake',cwd,savedSessionId:'saved-known'})
+    const {id}=result.json
+    assert.deepEqual(result.json,{ok:true,id,agent:'fake',name:'Fake agent',cwd:fs.realpathSync(cwd),savedSessionId:'saved-known',reused:false})
+    const duplicate=await t.call('POST','/acp/start',{agent:'fake',cwd,savedSessionId:'saved-known'})
+    assert.equal(duplicate.json.id,id)
+    assert.equal(duplicate.json.reused,true)
+    const send=(msg)=>t.call('POST','/acp/'+id+'/send',msg)
+    assert.equal((await send(rpc(1,'session/new',{cwd,mcpServers:[]}))).status,409)
+    assert.equal((await send(rpc(1,'session/prompt',{sessionId:'saved-known',prompt:[]}))).status,409)
+    assert.equal((await send(rpc(1,'session/load',{cwd,sessionId:'different',mcpServers:[]}))).status,409)
+    assert.equal((await send(rpc(1,'session/load',{cwd:other,sessionId:'saved-known',mcpServers:[]}))).status,409)
+    assert.equal((await send(rpc(1,'session/load',{cwd,sessionId:'saved-known',mcpServers:[]}))).status,200)
+  } finally { t.close(); fs.rmSync(temp,{recursive:true,force:true}) }
+})
