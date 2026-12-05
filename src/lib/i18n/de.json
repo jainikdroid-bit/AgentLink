@@ -1011,7 +1011,7 @@
     "resumeId": "Saved ACP session ID (optional)",
     "handoff": "Task or handoff draft",
     "handoffHelp": "Choose the agent and review the draft before sending.",
-    "phoneModels": "Models on this phone",
+    "phoneModels": "Modelle auf diesem Smartphone",
     "phoneHelp": "The CPU inference engine is built into the 64-bit Android APK. No Termux, PC or API account is needed for public supported GGUF models.",
     "engineUnavailable": "Native inference engine is unavailable in this build.",
     "probePhone": "Check phone hardware",
