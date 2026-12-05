@@ -5,14 +5,20 @@ const MiB=1024**2
 export type PhoneCatalogueEntry = {
  id:string; name:string; category:"compact"|"chat"|"agent"|"uncensored";
  tools:"documented"|"not-assessed"; filterStyle:"publisher-uncensored"|"not-assessed";
- source:string
+ source:string; license:string
 }
 export const phoneCatalogue = [
- {id:"ggml-org/Qwen3-0.6B-GGUF",name:"Qwen3 0.6B",category:"compact",tools:"documented",filterStyle:"not-assessed",source:"https://huggingface.co/Qwen/Qwen3-0.6B"},
- {id:"ggml-org/gemma-3-1b-it-GGUF",name:"Gemma 3 1B IT",category:"chat",tools:"not-assessed",filterStyle:"not-assessed",source:"https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF"},
- {id:"ggml-org/Qwen3-1.7B-GGUF",name:"Qwen3 1.7B",category:"agent",tools:"documented",filterStyle:"not-assessed",source:"https://huggingface.co/Qwen/Qwen3-1.7B"},
- {id:"bartowski/Dolphin3.0-Llama3.2-3B-GGUF",name:"Dolphin 3.0 Llama 3.2 3B",category:"uncensored",tools:"not-assessed",filterStyle:"publisher-uncensored",source:"https://huggingface.co/dphn/Dolphin3.0-Llama3.2-3B"},
+ {id:"ggml-org/Qwen3-0.6B-GGUF",name:"Qwen3 0.6B",category:"compact",tools:"documented",filterStyle:"not-assessed",source:"https://huggingface.co/Qwen/Qwen3-0.6B",license:"Apache-2.0"},
+ {id:"ggml-org/gemma-3-1b-it-GGUF",name:"Gemma 3 1B IT",category:"chat",tools:"not-assessed",filterStyle:"not-assessed",source:"https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF",license:"Gemma"},
+ {id:"ggml-org/Qwen3-1.7B-GGUF",name:"Qwen3 1.7B",category:"agent",tools:"documented",filterStyle:"not-assessed",source:"https://huggingface.co/Qwen/Qwen3-1.7B",license:"Apache-2.0"},
+ {id:"bartowski/Dolphin3.0-Llama3.2-3B-GGUF",name:"Dolphin 3.0 Llama 3.2 3B",category:"uncensored",tools:"not-assessed",filterStyle:"publisher-uncensored",source:"https://huggingface.co/dphn/Dolphin3.0-Llama3.2-3B",license:"Llama 3.2"},
 ] as const satisfies readonly PhoneCatalogueEntry[]
+
+export function hubPopularity(raw:unknown) {
+ const data=raw&&typeof raw==="object"?raw as Record<string,unknown>:{}
+ const read=(key:string)=>typeof data[key]==="number"&&Number.isSafeInteger(data[key])&&(data[key] as number)>=0?data[key] as number:null
+ return {downloads:read("downloads"),likes:read("likes")}
+}
 
 export type AdviserDevice = {engine:boolean;availableRamBytes:number;freeStorageBytes:number;thermal:number}
 export type AdviserFit = ModelFit | {status:"unknown";reason:"engine"|"thermal"}

@@ -12,7 +12,7 @@ interface SpeechState {
 
 interface SpeechActions {
   /** once: stop by itself after the first pause (used by the live voice conversation) */
-  start: (options?: { once?: boolean }) => Promise<void>
+  start: (options?: { once?: boolean; onDevice?: boolean }) => Promise<void>
   stop: () => void
   cancel: () => void
 }
@@ -27,7 +27,7 @@ export function useSpeech(onResult: (text: string) => void, onSilence?: () => vo
   const started = useRef(false)
 
   useSpeechRecognitionEvent("start", () => {
-    started.current = true
+    if (!started.current) return
     setListening(true)
     setError(null)
     setTranscript("")
@@ -35,6 +35,7 @@ export function useSpeech(onResult: (text: string) => void, onSilence?: () => vo
   })
 
   useSpeechRecognitionEvent("end", () => {
+    if (!started.current) return
     started.current = false
     setListening(false)
     // Deliver final transcript
@@ -48,12 +49,14 @@ export function useSpeech(onResult: (text: string) => void, onSilence?: () => vo
   })
 
   useSpeechRecognitionEvent("result", (event) => {
+    if (!started.current) return
     const text = event.results[0]?.transcript || ""
     pending.current = text
     setTranscript(text)
   })
 
   useSpeechRecognitionEvent("error", (event) => {
+    if (!started.current) return
     // "no-speech" is not really an error — user just didn't say anything.
     // "aborted" is emitted by abort() on Android even when nothing was
     // listening (module-global event), so it must not surface as a failure.
@@ -65,7 +68,7 @@ export function useSpeech(onResult: (text: string) => void, onSilence?: () => vo
     setListening(false)
   })
 
-  const start = useCallback(async (options?: { once?: boolean }) => {
+  const start = useCallback(async (options?: { once?: boolean; onDevice?: boolean }) => {
     const result = await ExpoSpeechRecognitionModule.requestPermissionsAsync()
     if (!result.granted) {
       setError("Microphone permission denied")
@@ -76,6 +79,7 @@ export function useSpeech(onResult: (text: string) => void, onSilence?: () => vo
       lang: resolveSpeechLang(locale, deviceLocaleTags()),
       interimResults: true,
       continuous: !options?.once,
+      requiresOnDeviceRecognition: options?.onDevice === true,
     })
   }, [locale])
 

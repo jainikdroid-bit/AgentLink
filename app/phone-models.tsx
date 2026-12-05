@@ -6,8 +6,9 @@ import {useTheme} from "../src/theme/useTheme"
 import {phoneStats,localProgress,cancelLocal,installedModel,downloadModel,removeModel,generateLocal,generatePhoneChat,type PhoneStats,type LocalProgress} from "../src/lib/native-local-models"
 import {localPreset,appendBenchmark,validBenchmark,BENCHMARK_PROMPT,type LocalBenchmark,type LocalPreset} from "../src/lib/local-benchmark"
 import {MAX_PHONE_PROMPT_CHARS,phoneContext,recordPhoneTurn,type PhoneHistory} from "../src/lib/phone-chat"
-import {assessPhoneModel,ggufQuantization,mainGgufVariants,phoneCatalogue,pickPhoneVariant} from "../src/lib/phone-model-advisor"
+import {assessPhoneModel,ggufQuantization,hubPopularity,mainGgufVariants,phoneCatalogue,pickPhoneVariant} from "../src/lib/phone-model-advisor"
 import {modelFiles,validModel,type HfFile} from "../src/lib/phone-models"
+import PhoneLocalAgent from "../src/components/PhoneLocalAgent"
 
 const LIBRARY_KEY="agentlink-local-model-library-v1"
 const BENCH_KEY="agentlink-local-benchmarks-v1"
@@ -15,6 +16,8 @@ export default function PhoneModels(){
  const p=useTheme(),{t,i18n}=useTranslation(),w=(key:string)=>t("workspace."+key)
  const [query,setQuery]=useState("Qwen GGUF"),[repos,setRepos]=useState<string[]>([]),[files,setFiles]=useState<HfFile[]>([])
  const [comparison,setComparison]=useState<Map<string,readonly HfFile[]|null>>(()=>new Map())
+ const [popularity,setPopularity]=useState<Map<string,ReturnType<typeof hubPopularity>>>(()=>new Map())
+ const [sort,setSort]=useState<"fit"|"likes"|"downloads">("fit")
  const [repo,setRepo]=useState(""),[chosen,setChosen]=useState<HfFile|null>(null),[stats,setStats]=useState<PhoneStats|null>(null)
  const [prompt,setPrompt]=useState(""),[status,setStatus]=useState("")
  const [histories,setHistories]=useState<PhoneHistory>(()=>new Map())
@@ -66,16 +69,25 @@ export default function PhoneModels(){
   const results=await Promise.all(phoneCatalogue.map(async entry=>{
    try{
     const raw=await fetchJson("https://huggingface.co/api/models/"+entry.id+"?blobs=true")
-    return [entry.id,mainGgufVariants(modelFiles(entry.id,raw))] as const
-   }catch{return [entry.id,null] as const}
+    return {id:entry.id,files:mainGgufVariants(modelFiles(entry.id,raw)),pop:hubPopularity(raw)}
+   }catch{return {id:entry.id,files:null,pop:hubPopularity(null)}}
   }))
-  setComparison(new Map<string,readonly HfFile[]|null>(results))
+  setComparison(new Map(results.map(item=>[item.id,item.files])))
+  setPopularity(new Map(results.map(item=>[item.id,item.pop])))
   const latest=await phoneStats().catch(()=>null)
   if(latest)setStats(latest)
  })
  const pickVariant=(file:HfFile,variants:readonly HfFile[])=>{
   setChosen(file);setRepo(file.repo);setFiles([...variants]);setRate(null);setStatus("")
  }
+ const fitOrder=(id:string)=>{
+  const file=pickPhoneVariant(comparison.get(id)??[],stats,context)
+  if(!file)return 4
+  const result=assessPhoneModel(file,stats,context).status
+  return result==="fits-estimate"?0:result==="tight"?1:result==="unknown"?2:3
+ }
+ const sortedCatalogue=[...phoneCatalogue].sort((a,b)=>sort==="fit"?fitOrder(a.id)-fitOrder(b.id):
+  (popularity.get(b.id)?.[sort]??-1)-(popularity.get(a.id)?.[sort]??-1))
  const download=()=>{if(!chosen)return;const model=chosen;Alert.alert(w("download"),model.repo+" / "+model.file+" · "+(model.bytes/1024**3).toFixed(2)+" GiB\n"+w("downloadBody"),[{text:t("common.cancel"),style:"cancel"},{text:w("confirm"),onPress:()=>void run(async()=>{await saveLibrary([model,...library.filter(m=>m.sha256!==model.sha256)]);await downloadModel(model);setInstalled(true);setStatus(w("done"))})}])}
  const applyPreset=(mode:LocalPreset)=>{if(!stats)return;const values=localPreset(mode,stats.cores,stats.availableRamBytes);setPreset(mode);setContext(values.context);setThreads(values.threads);setLimit(values.limit)}
  const bench=()=>{if(!chosen||!stats)return;const model=chosen,device=stats;Alert.alert(w("phoneBenchmark"),w("phoneBenchmarkHelp"),[{text:t("common.cancel"),style:"cancel"},{text:w("confirm"),onPress:()=>void run(async()=>{const start=Date.now();const result=await generateLocal(model,BENCHMARK_PROMPT,context,threads,128);if(result.cancelled){setStatus(w("cancelled"));return}const sample={model:model.file,hash:model.sha256,at:Date.now(),soc:device.soc,context,threads,promptPerSecond:result.promptPerSecond,generationPerSecond:result.generationPerSecond,elapsedMs:Date.now()-start};const history=appendBenchmark(benchmarks,sample);setBenchmarks(history);await AsyncStorage.setItem(BENCH_KEY,JSON.stringify(history));setStatus(w("done"))})}])}
@@ -108,12 +120,22 @@ export default function PhoneModels(){
    <Text style={title}>{advisor.title}</Text>
    <Text style={{color:p.muted}}>{advisor.help}</Text>
    {btn(advisor.refresh,comparisonRefresh)}
-   {phoneCatalogue.map(entry=>{
+   <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+    {(["fit","likes","downloads"] as const).map(method=>btn(
+     (sort===method?"✓ ":"")+(russian?{fit:"По железу",likes:"По отметкам «Нравится»",downloads:"По загрузкам"}:{fit:"By device fit",likes:"By likes",downloads:"By downloads"})[method],
+     ()=>setSort(method),method!=="fit"&&!popularity.size))}
+   </View>
+   {sortedCatalogue.map(entry=>{
     const candidates=comparison.get(entry.id)
     const pick=candidates?pickPhoneVariant(candidates,stats,context):undefined
+    const pop=popularity.get(entry.id)
     return <View key={entry.id} style={{borderTopWidth:1,borderColor:p.border,paddingVertical:8,gap:5}}>
      <Text style={title}>{entry.name}</Text>
      <Text style={text}>{advisor[entry.category]}</Text>
+     <Text style={{color:p.muted}}>{russian?"Лицензия":"License"}: {entry.license}</Text>
+     {pop&&(pop.likes!==null||pop.downloads!==null)?<Text style={{color:p.muted}}>
+      Hugging Face: {pop.likes?.toLocaleString()??"—"} {russian?"отметок «Нравится»":"likes"} · {pop.downloads?.toLocaleString()??"—"} {russian?"загрузок":"downloads"}
+     </Text>:null}
      {entry.tools==="documented"&&<Text style={{color:p.muted}}>{advisor.tool}</Text>}
      {entry.filterStyle==="publisher-uncensored"&&<Text style={{color:p.muted}}>{advisor.style}</Text>}
      <TouchableOpacity disabled={busy} onPress={()=>void Linking.openURL(entry.source).catch(()=>{})}>
@@ -137,7 +159,8 @@ export default function PhoneModels(){
  </View>:null}
  <TextInput editable={!busy} multiline style={[input,{minHeight:100}]} value={prompt} onChangeText={setPrompt} placeholder={w("prompt")} placeholderTextColor={p.muted} maxLength={MAX_PHONE_PROMPT_CHARS}/>
  {btn(chat.send,generate,!prompt.trim()||!installed||!stats?.engine)}
- {btn(w("phoneBenchmark"),bench,!installed||!stats?.engine)}{rate&&<Text style={text}>Prompt {rate.promptPerSecond?.toFixed(1)??"—"} t/s · Generation {rate.generationPerSecond?.toFixed(1)??"—"} t/s</Text>}</View>}
+ {btn(w("phoneBenchmark"),bench,!installed||!stats?.engine)}{rate&&<Text style={text}>Prompt {rate.promptPerSecond?.toFixed(1)??"—"} t/s · Generation {rate.generationPerSecond?.toFixed(1)??"—"} t/s</Text>}
+ {installed&&stats?.engine&&<PhoneLocalAgent model={chosen} context={context} threads={threads} busy={busy} runLocked={run}/>}</View>}
   <View style={box}><Text style={title}>{w("benchmarkHistory")}</Text>{benchmarks.length===0?<Text style={text}>{w("noBenchmarks")}</Text>:benchmarks.slice(0,15).map((b,i)=><View key={b.hash+":"+b.at+":"+i} style={{borderBottomWidth:1,borderColor:p.border,paddingVertical:8}}><Text style={text}>{b.model}</Text><Text style={{color:p.muted}}>{new Date(b.at).toLocaleString()} · {b.soc} · {b.context} ctx · {b.threads} CPU</Text><Text style={text}>Prompt {b.promptPerSecond?.toFixed(1)??"—"} t/s · Generation {b.generationPerSecond?.toFixed(1)??"—"} t/s · {(b.elapsedMs/1000).toFixed(1)} s</Text></View>)}{benchmarks.length>0&&btn(w("clearBenchmarks"),()=>Alert.alert(w("clearBenchmarks"),"",[{text:t("common.cancel"),style:"cancel"},{text:w("confirm"),onPress:()=>void run(async()=>{await AsyncStorage.removeItem(BENCH_KEY);setBenchmarks([])})}]))}</View>
   {busy&&<View style={box}><Text style={text}>{w("working")}{progress&&progress.total>0? " · "+Math.floor(progress.bytes/progress.total*100)+"%":""}</Text><TouchableOpacity onPress={()=>void cancelLocal().catch(()=>{})}><Text style={{color:p.amber,padding:10}}>{t("common.cancel")}</Text></TouchableOpacity></View>}{status?<Text selectable style={text}>{status}</Text>:null}
  </ScrollView>

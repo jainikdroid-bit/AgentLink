@@ -1,0 +1,60 @@
+export type PhoneAction =
+  | { tool: "git_status" }
+  | { tool: "python_check"; source: string }
+
+export type PhoneDecision = { answer: string } | { action: PhoneAction }
+
+export const MAX_AGENT_REQUEST = 1800
+export function phoneGrantKey(contentHash: string, tool: PhoneAction["tool"]): string {
+  if (!/^[a-f0-9]{64}$/i.test(contentHash) || (tool !== "git_status" && tool !== "python_check")) {
+    throw new Error("Unknown model or tool")
+  }
+  return "agentlink-local-read-grant-v1:" + contentHash.toLowerCase() + ":" + tool
+}
+const MAX_SOURCE = 1200
+const safeText = (value: string, limit: number) =>
+  value.length <= limit && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(value)
+
+/** Untrusted generation: exact schema, no shell, path, host, MCP, or mail parameters. */
+export function parsePhoneDecision(text: string): PhoneDecision | null {
+  if (text.length > 4200) return null
+  let obj: unknown
+  try { obj = JSON.parse(text.trim()) } catch { return null }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null
+  const record = obj as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 1 && typeof record.answer === "string" && record.answer.trim() &&
+      safeText(record.answer, 2800)) return { answer: record.answer }
+  if (keys.length === 1 && record.tool === "git_status") return { action: { tool: "git_status" } }
+  if (keys.length === 2 && record.tool === "python_check" && typeof record.source === "string" &&
+      record.source.trim() && safeText(record.source, MAX_SOURCE)) {
+    return { action: { tool: "python_check", source: record.source } }
+  }
+  return null
+}
+
+export function phoneAgentPrompt(request: string): string {
+  if (!request.trim() || !safeText(request, MAX_AGENT_REQUEST)) throw new Error("Invalid task")
+  return [
+    "You are a phone-local assistant. Respond in the user's language. Return exactly one plain JSON object, no Markdown.",
+    'Possible objects: {"answer":"plain explanation"} or {"tool":"git_status"} or {"tool":"python_check","source":"Python source"}.',
+    "git_status reads only ~/agentlink-workspace; python_check compiles supplied Python for syntax only and never runs it.",
+    "No other tools are connected. If the task requires unavailable tools or actions, say so. The user must confirm any tool call.",
+    JSON.stringify({ request }),
+  ].join("\n")
+}
+
+const shellLiteral = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'"
+const workspace = '"$HOME/agentlink-workspace"'
+
+/** Map typed calls to fixed package binaries; the only variable is an inert stdin line. */
+export function phoneActionCommand(action: PhoneAction): string {
+  if (action.tool === "git_status") {
+    return 'cd ' + workspace + ' && test -d .git && unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE && GIT_OPTIONAL_LOCKS=0 git --no-pager -c core.fsmonitor=false -c core.hooksPath=/dev/null status --short --branch --ignore-submodules=all'
+  }
+  if (action.tool !== "python_check" || !safeText(action.source, MAX_SOURCE) || !action.source.trim()) {
+    throw new Error("Invalid tool proposal")
+  }
+  return "printf '%s' " + shellLiteral(action.source) + " | python -I -S -c " +
+    shellLiteral("import sys; compile(sys.stdin.read(), '<agentlink>', 'exec'); print('Syntax OK (not executed)')")
+}
