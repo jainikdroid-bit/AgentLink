@@ -1,3 +1,5 @@
 v0.27.6 - PC local models and hardware load
 - Start the configured PC model runtime before chat requests and show startup status.
 - View PC hardware load while the Hardware screen is open.
+- Redesigned Windows workspace, conversation, model controls and PC load; coordinated Android home and chat.
+- Optionally release model memory after an idle period (30 minutes by default).
