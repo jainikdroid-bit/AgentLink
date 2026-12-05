@@ -8,7 +8,7 @@ import {
   FolderGit2,
   FolderOpen,
   Layers3,
-  Globe,
+  PanelRight,
   MessageSquare,
   PanelLeft,
   Plus,
@@ -25,7 +25,7 @@ import { TerminalDrawer } from "./components/TerminalDrawer"
 import { CommandPalette } from "./components/CommandPalette"
 import { McpPanel } from "./components/McpPanel"
 import { AttentionBar, type AttentionSessionItem } from "./components/AttentionBar"
-import { PreviewPanel } from "./components/PreviewPanel"
+import { ToolsDock, dockShortcuts, type DockProject, type ToolDockTab } from "./components/ToolsDock"
 import { ChatsView } from "./views/ChatsView"
 import { AcpView } from "./views/AcpView"
 import { WorkspaceView } from "./views/WorkspaceView"
@@ -46,7 +46,7 @@ import {
 type NavSection = "chats" | "acp" | "workspace" | "server" | "runtime" | "clients" | "automations" | "settings"
 
 const DEFAULT_CONFIG: DesktopConfig = {
-  theme: "cyber",
+  theme: "system",
   language: "ru",
   mode: "local",
   localConnectDir: "",
@@ -76,7 +76,10 @@ export const App: React.FC = () => {
   // Global UI drawers & modals
   const [sidebarVisible, setSidebarVisible] = useState(true)
   const [terminalOpen, setTerminalOpen] = useState(false)
-  const [previewOpen, setPreviewOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [toolsTab, setToolsTab] = useState<ToolDockTab>("browser")
+  const [acpProject, setAcpProject] = useState<DockProject | null>(null)
+  const toolsToggle = useRef<HTMLButtonElement>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [mcpModalOpen, setMcpModalOpen] = useState(false)
 
@@ -116,7 +119,7 @@ export const App: React.FC = () => {
       applyTheme(resolveTheme(loaded.theme))
       document.documentElement.lang = loaded.language
     } catch {
-      applyTheme("cyber")
+      applyTheme("system")
     }
   }, [])
 
@@ -173,6 +176,7 @@ export const App: React.FC = () => {
 
   const serverOnline = config.mode === "local" ? Boolean(probe?.serverHealthy) : remoteServerOnline
   const launcherOnline = config.mode === "local" ? Boolean(probe?.launcherHealthy) : remoteLauncherOnline
+  const remoteHost = (() => { try { return new URL(config.remoteLauncherUrl || config.remoteServerUrl).host } catch { return "" } })()
 
   useEffect(() => {
     if (!serverOnline) return
@@ -346,13 +350,14 @@ export const App: React.FC = () => {
                 <Terminal size={16} />
                 <span>{t(lang, "terminalBtn")}</span>
               </button>
-              <button type="button" className="context-icon" onClick={() => setPreviewOpen((v) => !v)} title={t(lang, "livePreview")} aria-label={t(lang, "livePreview")} aria-pressed={previewOpen}>
-                <Globe size={16} />
-                <span>{t(lang, "livePreview")}</span>
+              <button ref={toolsToggle} type="button" className="context-icon" onClick={() => setToolsOpen(v => !v)} title={dockShortcuts.label[lang]}
+                aria-label={dockShortcuts.label[lang]} aria-expanded={toolsOpen} aria-controls={toolsOpen ? "workspace-tools-panel" : undefined}>
+                <PanelRight size={16} aria-hidden />
+                <span>{dockShortcuts.label[lang]}</span>
               </button>
             </div>
           </div>
-          <div style={{ flex: 1, display: "flex", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
+          <div style={{ flex: 1, display: "flex", position: "relative", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
             <main className="main-content">
               {nav === "chats" && (
                 <ChatsView
@@ -382,6 +387,7 @@ export const App: React.FC = () => {
                   lang={lang}
                   workspaceDir={config.workspaceDir}
                   launcherOnline={launcherOnline}
+                  onProjectContext={setAcpProject}
                   onNotify={notify}
                 />
               )}
@@ -434,13 +440,14 @@ export const App: React.FC = () => {
               )}
             </main>
 
-            {/* Right Slide-Over Live Preview */}
-            <PreviewPanel
-              open={previewOpen}
-              lang={lang}
-              onClose={() => setPreviewOpen(false)}
-              onNotify={notify}
-            />
+            {toolsOpen && <ToolsDock lang={lang} tab={toolsTab} setTab={setToolsTab}
+              close={() => { setToolsOpen(false); toolsToggle.current?.focus() }}
+              host={config.mode === "local" ? (probe?.computerName || (lang === "ru" ? "Этот компьютер" : "This computer")) : (remoteHost || (lang === "ru" ? "Подключённый компьютер" : "Remote computer"))}
+              online={launcherOnline} serverOnline={serverOnline} version={config.mode === "local" ? probe?.launcherVersion ?? null : null}
+              project={nav === "acp" ? acpProject : null} workspace={config.workspaceDir}
+              onOpenWorkspaces={() => setNav("workspace")} onConnections={() => setNav("server")}
+              onClients={() => setNav("clients")} onHardware={() => setNav("runtime")}
+              onConnectors={() => setMcpModalOpen(true)} onNotify={notify} />}
           </div>
 
           {/* Built-in Resizable xterm.js Terminal Drawer */}
@@ -487,7 +494,7 @@ export const App: React.FC = () => {
         onSelectTheme={(tid: ThemeId) => void saveConfig({ theme: tid })}
         onToggleTerminal={() => setTerminalOpen((v) => !v)}
         onToggleSidebar={() => setSidebarVisible((v) => !v)}
-        onTogglePreview={() => setPreviewOpen((v) => !v)}
+        onTogglePreview={() => { setToolsOpen(v => !v || toolsTab !== "browser"); setToolsTab("browser") }}
         onGlobalSearch={() => {
           setNav("workspace")
           setSidebarVisible(true)

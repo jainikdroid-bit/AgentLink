@@ -25,6 +25,7 @@ const server = createServer((req, res) => {
     res.writeHead(200, { "content-type":"text/event-stream" }).end(": QA heartbeat\n\n")
     return
   }
+  if (pathname === "/qa-preview") { res.writeHead(200, { "content-type":"text/html" }).end("<!doctype html><title>QA preview</title><p>Isolated preview fixture</p>"); return }
   const fixture = ({
     "/global/health": { healthy:true },
     "/status": { available:true },
@@ -120,6 +121,27 @@ try {
     return true;
   })()`), true)
 
+  await waitFor("right dock toggle", () => evaluate('Boolean(document.querySelector("button[aria-label=\\"Tools panel\\"]"))'))
+  await evaluate('document.querySelector("button[aria-label=\\"Tools panel\\"]").click()')
+  await waitFor("manual preview idle until user enters URL", () => evaluate('Boolean(document.querySelector("#workspace-tools-panel")) && !document.querySelector("#workspace-tools-panel iframe")'))
+  await evaluate(`(() => {
+    const field = document.querySelector('#workspace-tools-panel input[aria-label="Page address"]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(base + "/qa-preview")})
+    field.dispatchEvent(new Event('input',{bubbles:true}))
+  })()`)
+  await evaluate(`[...document.querySelectorAll('#workspace-tools-panel button')].find(x => x.textContent.trim() === 'Open').click()`)
+  await waitFor("manual browser fixture", () => evaluate(`document.querySelector("#workspace-tools-panel iframe")?.getAttribute("src") === ${JSON.stringify(base + "/qa-preview")}`))
+  assert.equal(await evaluate('document.querySelector("#workspace-tools-panel iframe").getAttribute("sandbox")'), "allow-scripts")
+  await waitFor("embedded browser reaches only the selected QA URL", async () => requests.some(r => r.pathname === "/qa-preview"))
+  await evaluate(`[...document.querySelectorAll('.tools-dock-tab')].find(x => x.textContent.trim() === 'Computer').click()`)
+  await waitFor("computer panel reports launcher without suggesting screen access", () => evaluate('document.querySelector(".tools-dock-page")?.textContent.includes("does not grant screen")'))
+  assert.match(await evaluate('document.querySelector(".tools-dock-page").textContent'), /Launcher connected/)
+  await evaluate(`[...document.querySelectorAll('.tools-dock-tab')].find(x => x.textContent.trim() === 'Files').click()`)
+  await waitFor("files tab", () => evaluate('document.querySelector(".tools-dock-page")?.textContent.includes("QA Workspace")'))
+  await evaluate(`document.querySelector('button[aria-label="Close tools panel"]').click()`)
+  await waitFor("dock closed and focus restored", () => evaluate('!document.querySelector("#workspace-tools-panel") && document.activeElement?.getAttribute("aria-label") === "Tools panel"'))
+  assert.ok(requests.some(r => r.pathname === "/qa-preview"))
+
   // Only process inventory on this host. Never invoke pcClientAction here.
   const inventory = await waitFor("local client inventory", () => evaluate("window.agentLink.pcClientsList()"))
   assert.deepEqual(inventory.map(client => client.id).sort(), ["antigravity", "claude", "codex", "opencode"])
@@ -139,7 +161,7 @@ try {
   assert.ok(requests.some(r => r.method === "GET" && r.pathname === "/hardware"))
   assert.ok(requests.every(r => r.method === "GET"), "smoke test never mutates the mock launcher")
   const report = {
-    ok:true, appVersion:config.appVersion, packagedFile:true, isolatedProfile:true, hardwareFixture:true,
+    ok:true, appVersion:config.appVersion, packagedFile:true, isolatedProfile:true, hardwareFixture:true, toolsDockFixture:true,
     candidates:inventory.map(c => ({ id:c.id, gui:c.gui.running, cli:c.cli.running })),
     setupInstallerRun:false, realModelStarted:false, workspaceActions:false,
   }

@@ -1,9 +1,11 @@
 import React, { useState } from "react"
 import { ExternalLink, Globe, Monitor, RefreshCw, Smartphone, Tablet, X } from "lucide-react"
 import { t, type Lang } from "../i18n"
+import { previewUrl } from "../lib/preview-url"
 
 interface PreviewPanelProps {
   open: boolean
+  embedded?: boolean
   lang: Lang
   onClose: () => void
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
@@ -11,29 +13,16 @@ interface PreviewPanelProps {
 
 type ViewportPreset = "desktop" | "tablet" | "mobile"
 
-function sanitizePreviewUrl(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`
-  try {
-    const parsed = new URL(withProto)
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null
-    return parsed.toString()
-  } catch {
-    return null
-  }
-}
-
-export const PreviewPanel: React.FC<PreviewPanelProps> = ({ open, lang, onClose, onNotify }) => {
-  const [urlInput, setUrlInput] = useState("http://localhost:5173")
-  const [activeUrl, setActiveUrl] = useState("http://localhost:5173")
+export const PreviewPanel: React.FC<PreviewPanelProps> = ({ open, embedded, lang, onClose, onNotify }) => {
+  const [urlInput, setUrlInput] = useState("")
+  const [activeUrl, setActiveUrl] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [viewport, setViewport] = useState<ViewportPreset>("desktop")
 
   if (!open) return null
 
   const navigate = () => {
-    const clean = sanitizePreviewUrl(urlInput)
+    const clean = previewUrl(urlInput, location.origin)
     if (!clean) {
       onNotify(t(lang, "previewInvalidUrl"), "error")
       return
@@ -47,7 +36,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ open, lang, onClose,
     viewport === "mobile" ? "390px" : viewport === "tablet" ? "768px" : "100%"
 
   return (
-    <aside className="preview-drawer">
+    <div className={"preview-drawer" + (embedded ? " preview-drawer--embedded" : "")}>
       <div className="preview-head">
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <Globe size={15} color="var(--cyan)" />
@@ -81,7 +70,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ open, lang, onClose,
           <button
             type="button"
             className="btn btn-icon btn-ghost"
-            onClick={() => setReloadKey((k) => k + 1)}
+            disabled={!activeUrl} onClick={() => setReloadKey((k) => k + 1)}
             title={t(lang, "refresh")}
           >
             <RefreshCw size={13} />
@@ -89,14 +78,14 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ open, lang, onClose,
           <button
             type="button"
             className="btn btn-icon btn-ghost"
-            onClick={() => void window.agentLink.openExternal(activeUrl)}
+            disabled={!activeUrl} onClick={() => { if (activeUrl) void window.agentLink.openExternal(activeUrl) }}
             title={t(lang, "openExternal")}
           >
             <ExternalLink size={13} />
           </button>
-          <button type="button" className="btn btn-icon btn-ghost" onClick={onClose} title={t(lang, "close")}>
+          {!embedded && <button type="button" className="btn btn-icon btn-ghost" onClick={onClose} title={t(lang, "close")}>
             <X size={14} />
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -105,6 +94,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ open, lang, onClose,
           className="input"
           style={{ padding: "5px 8px", fontFamily: "var(--font-mono)", fontSize: 12 }}
           value={urlInput}
+          aria-label={lang === "ru" ? "Адрес страницы" : "Page address"}
           placeholder="http://localhost:3000"
           onChange={(e) => setUrlInput(e.target.value)}
           onKeyDown={(e) => {
@@ -112,20 +102,22 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ open, lang, onClose,
           }}
         />
         <button type="button" className="btn btn-primary btn-sm" onClick={navigate}>
-          Go
+          {lang === "ru" ? "Открыть" : "Open"}
         </button>
       </div>
 
       <div className="preview-stage">
-        <iframe
+        {activeUrl ? <iframe
           key={`${activeUrl}::${reloadKey}`}
           src={activeUrl}
           title="Live Preview"
-          sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          {...{ credentialless: "" }}
           className="preview-iframe"
           style={{ width: widthStyle }}
-        />
+        /> : <p className="preview-empty">{lang === "ru" ? "Введи адрес, чтобы открыть предпросмотр. Сайты, запрещающие встраивание, можно открыть во внешнем браузере." : "Enter an address to start. Sites that block embedding can be opened in your external browser."}</p>}
       </div>
-    </aside>
+    </div>
   )
 }
