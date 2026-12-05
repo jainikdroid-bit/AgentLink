@@ -27,3 +27,13 @@ The verifier checks SHA-256 per listed artifact. It verifies APK signatures usin
 Success is not proof of Authenticode, on-device install/upgrade, app runtime behavior, source-to-binary reproducibility, or GitHub publication. A checksum manifest checks the bytes against supplied expectations; its provenance still matters. After release, compare downloaded asset digests to the independently preserved pre-upload hashes.
 
 Tests: `node --test scripts/verify-release-artifacts.test.mjs`.
+
+## Copy to a physical Android device after release
+
+Use the exact published split APK and pre-upload hash for the chosen device. Confirm `adb devices -l` shows the authorized physical serial, not an emulator. Then use:
+
+```text
+node scripts/copy-release-apk.mjs <adb-path> <physical-serial> <published-APK> <release-SHA256> <Android-build-tools> <trusted-0.27.6-arm64-APK>
+```
+
+The helper verifies the expected signature, application ID, release mode, version, architecture and hash, checks the physical device's ABI, then verifies the copied bytes in `Download`. It does not install the application or overwrite a different file of the same name. A deliberately new Android package identity or signing lineage must be reviewed before changing the trusted release reference.
