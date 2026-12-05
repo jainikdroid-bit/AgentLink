@@ -25,3 +25,9 @@ export function resolveStoredMascot(mascot: unknown, legacyAvatar: unknown): Mas
 export function floatingCharacter(mascot: MascotKind): Exclude<MascotKind, "rig"> | null {
   return mascot === "rig" ? null : mascot
 }
+
+/** Keep small onboarding forms and the camera clear without changing the saved mascot. */
+export function allowsFloatingMascot(pathname: string): boolean {
+  return pathname !== "/settings" && pathname !== "/pair-code" && pathname !== "/scan" &&
+    pathname !== "/connect" && pathname !== "/connection" && !pathname.startsWith("/connection/")
+}
