@@ -27,7 +27,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22d3ee?labelColor=07080c" />
   <img alt="Platforms: Android & Windows" src="https://img.shields.io/badge/platforms-Android%20%2B%20Windows-34f5a5?labelColor=07080c" />
-  <img alt="Version: v0.27.4" src="https://img.shields.io/badge/release-v0.27.4-ff3df0?labelColor=07080c" />
+  <img alt="Version: v0.27.6" src="https://img.shields.io/badge/release-v0.27.6-ff3df0?labelColor=07080c" />
   <img alt="UI languages" src="https://img.shields.io/badge/UI-11%20languages-8a93a8?labelColor=07080c" />
 </p>
 
@@ -142,7 +142,7 @@ license allows redistribution, modification and commercial use; see
 
 ## Get started — choose your connection
 
-[Download Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Windows Desktop Setup (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.4/AgentLink-Desktop-0.27.4-win-x64-setup.exe) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
+[Download Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Windows Desktop Setup (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.6/AgentLink-Desktop-0.27.6-win-x64-setup.exe) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
 
 | Where you connect | Setup |
 |---|---|
@@ -186,9 +186,9 @@ For trusted home Wi-Fi only, replace the final `sh` with `sh -s -- --mode lan`.
 
 </details>
 
-### Latest release: v0.27.4
+### Current release: v0.27.6
 
-[AgentLink v0.27.4](https://github.com/jainikdroid-bit/AgentLink/releases/latest) delivers community-requested fixes across both **Android** and **Windows Desktop** (`AgentLink-Desktop-0.27.4-win-x64-setup.exe`):
+[AgentLink v0.27.6](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.27.6) refreshes **Windows Desktop** and **Android**, adds PC hardware monitoring, and can launch a configured Windows llama.cpp server on demand with an optional idle-memory policy. See [PC local model setup](docs/PC-LOCAL-MODELS.md). For planned Windows/phone parity improvements, see the [product roadmap](docs/PRODUCT-ROADMAP.ru.md).
 
 - **Compact Chat Mode** (`opencode-mobile#320`): one-tap/one-click toggle in Settings and chat header folds intermediate reasoning & tool calls into an expandable summary.
 - **OOM-safe long session pagination** (`opencode-mobile#331`): loads the newest 50 messages first with a **Load earlier messages** button and safely truncates giant tool outputs in memory and UI.
