@@ -16,6 +16,25 @@ jobs:
       - run: npm run typecheck
       - run: npm run check:versions
       - run: npm test
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
   native-local-model:
     runs-on: ubuntu-latest
     timeout-minutes: 30
