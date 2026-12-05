@@ -4,6 +4,7 @@ import type { Lang } from "../i18n"
 import type { PcHardware } from "../lib/pc-runtime"
 import { catalogHardware, estimateFit, modelCategories, offlineModels, type CatalogFit, type FreeHardware, type ModelCategory } from "../lib/offline-model-catalog"
 import "./OfflineModelCatalog.css"
+import { CivitaiModelCatalog } from "./CivitaiModelCatalog"
 
 export function OfflineModelCatalog({ lang, hardware, onOpenError }: {
   lang: Lang
@@ -150,6 +151,7 @@ export function OfflineModelCatalog({ lang, hardware, onOpenError }: {
           </table>
         </div>
       </div>}
+      <CivitaiModelCatalog lang={lang} onOpenError={onOpenError} />
     </section>
   )
 }

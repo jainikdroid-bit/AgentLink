@@ -1,0 +1,16 @@
+.civitai-catalog { padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); min-width: 0; }
+.civitai-catalog summary { cursor: pointer; color: var(--text); }
+.civitai-catalog summary span { color: var(--muted); font-size: 12px; margin-left: 9px; }
+.civitai-catalog summary:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.civitai-content { display: grid; gap: 10px; padding-top: 12px; font-size: 12px; }
+.civitai-content > p:first-child { display: flex; align-items: flex-start; gap: 6px; }
+.civitai-content > p:first-child > svg { flex: 0 0 15px; color: var(--cyan); }
+.civitai-search { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.civitai-search > label { display: grid; flex: 1; min-width: min(100%, 220px); gap: 4px; color: var(--muted); }
+.civitai-search .input, .civitai-search .select { min-width: 0; max-width: 100%; }
+.civitai-search .btn { flex: 0 0 auto; align-self: flex-end; }
+.civitai-catalog .civitai-error { color: var(--red); }
+.civitai-results { display: grid; gap: 3px; list-style: none; padding: 0; margin: 0; }
+.civitai-results > li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--border); padding: 6px 0; }
+.civitai-result-copy { min-width: 0; overflow-wrap: anywhere; }
+.civitai-results button { flex-shrink: 0; }

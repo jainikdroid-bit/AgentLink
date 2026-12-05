@@ -60,6 +60,7 @@ import {
   searchProjectFiles,
   writeProjectRules,
 } from "./project-tools.ts"
+import { createCivitaiSearch } from "./civitai-catalog.ts"
 import { createClientSupervisor } from "./client-supervisor.ts"
 import { AutomationScheduler, type ExecuteAutomationResult } from "./scheduler.ts"
 import {
@@ -851,6 +852,9 @@ export function registerIpcHandlers(deps: {
   ipcMain.handle("agentlink:local:logs", (_event, tailLines?: number) =>
     readLocalSupervisorLogs(tailLines, configStore.getStored().localConnectDir),
   )
+
+  const searchCivitai = createCivitaiSearch()
+  ipcMain.handle("agentlink:civitai:search", (_event, input: unknown) => searchCivitai(input))
 
   // ----- Native desktop utilities -----
   ipcMain.handle("agentlink:dialog:pick-directory", async (_event, defaultPath?: string) => {

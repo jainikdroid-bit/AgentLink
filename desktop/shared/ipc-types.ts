@@ -378,7 +378,25 @@ export interface PcClientActionResult {
   error?: string
 }
 
+/** Public ModelType values from Civitai's /api/v1/enums; omitting types includes future kinds. */
+export const civitaiModelTypes = [
+  "Checkpoint", "LORA", "LLM", "VisionLanguage", "VAE", "Controlnet", "Upscaler",
+  "TextualInversion", "Hypernetwork", "AestheticGradient", "LoCon", "DoRA",
+  "MotionModule", "TextEncoder", "UNet", "CLIPVision", "Poses", "Wildcards",
+  "Workflows", "ComfyWorkflows", "Detection", "CLIP", "Other",
+] as const
+export type CivitaiModelType = typeof civitaiModelTypes[number]
+export type CivitaiModelFilter = CivitaiModelType | "all"
+export interface CivitaiModel { id: number; name: string; type: string; creator: string; baseModel: string }
+export interface CivitaiSearchInput { query: string; type: CivitaiModelFilter }
+export type CivitaiSearchResult = { ok: true; models: CivitaiModel[] } | {
+  ok: false
+  code: "invalid" | "busy" | "not-public" | "rate-limit" | "service" | "response" | "network"
+}
+
 export interface AgentLinkBridge {
+  /** Search allowlisted public Civitai metadata, never media or model files. */
+  searchCivitaiModels(input: CivitaiSearchInput): Promise<CivitaiSearchResult>
   /** Inspect Windows developer clients; no applications are started by a status request. */
   pcClientsList(): Promise<PcClientState[]>
   /** Explicit actions only; never stops a process owned by another launcher. */

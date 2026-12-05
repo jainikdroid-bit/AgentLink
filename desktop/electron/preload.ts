@@ -7,6 +7,8 @@ import type {
   AutomationRunEvent,
   AutomationRunRecord,
   AutomationSaveInput,
+  CivitaiSearchInput,
+  CivitaiSearchResult,
   DesktopConfig,
   ExportMarkdownOptions,
   ExportMarkdownResult,
@@ -208,6 +210,9 @@ const apiBridge: AgentLinkBridge = {
     return ipcRenderer.invoke("agentlink:dialog:pick-directory", defaultPath)
   },
 
+  searchCivitaiModels(input: CivitaiSearchInput): Promise<CivitaiSearchResult> {
+    return ipcRenderer.invoke("agentlink:civitai:search", input)
+  },
   openExternal(url: string): Promise<{ ok: boolean; error?: string }> {
     return ipcRenderer.invoke("agentlink:shell:open-external", url)
   },
