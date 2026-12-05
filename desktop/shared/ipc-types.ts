@@ -395,7 +395,40 @@ export type CivitaiSearchResult = { ok: true; models: CivitaiModel[] } | {
   code: "invalid" | "busy" | "not-public" | "rate-limit" | "service" | "response" | "network"
 }
 
+export interface McpRegistrySearchOptions {
+  query?: string
+  cursor?: string
+  limit?: number
+}
+
+export interface McpRegistryRemote {
+  type: "streamable-http" | "sse"
+  host: string
+  /** Present only for static HTTPS URLs without supplied credentials or headers. */
+  url?: string
+  requiresConfiguration: boolean
+}
+
+export interface McpRegistryServer {
+  id: string
+  title: string
+  description: string
+  version: string
+  namespace: string
+  remotes: McpRegistryRemote[]
+}
+
+export interface McpRegistrySearchResult {
+  ok: boolean
+  servers: McpRegistryServer[]
+  nextCursor?: string
+  error?: "invalid-query" | "registry-busy" | "registry-unavailable"
+}
+
 export interface AgentLinkBridge {
+  /** Search public metadata from the official MCP Registry; does not connect or install. */
+  searchMcpRegistry(options?: McpRegistrySearchOptions): Promise<McpRegistrySearchResult>
+
   /** Search allowlisted public Civitai metadata, never media or model files. */
   searchCivitaiModels(input: CivitaiSearchInput): Promise<CivitaiSearchResult>
   /** Inspect Windows developer clients; no applications are started by a status request. */

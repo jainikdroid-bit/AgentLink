@@ -182,6 +182,9 @@ const apiBridge: AgentLinkBridge = {
     return ipcRenderer.invoke("agentlink:config:save", patch)
   },
 
+  searchMcpRegistry(options) {
+    return ipcRenderer.invoke("agentlink:mcp-registry:search", options)
+  },
   pcClientsList() {
     return ipcRenderer.invoke("agentlink:pc-clients:list")
   },

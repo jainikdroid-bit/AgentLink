@@ -62,6 +62,7 @@ import {
 } from "./project-tools.ts"
 import { createCivitaiSearch } from "./civitai-catalog.ts"
 import { createClientSupervisor } from "./client-supervisor.ts"
+import { createMcpRegistrySearch } from "./mcp-registry.ts"
 import { AutomationScheduler, type ExecuteAutomationResult } from "./scheduler.ts"
 import {
   buildAttachmentFromBuffer,
@@ -308,6 +309,7 @@ export function registerIpcHandlers(deps: {
   const userDataDir = app.getPath("userData")
   const promptStore = new PromptTemplateStore(userDataDir)
   const pcClients = createClientSupervisor(() => configStore.getStored().localConnectDir)
+  const searchMcpRegistry = createMcpRegistrySearch()
 
   // Map<webContentsId, Map<subscriptionId, AbortController>>
   const sseStreams = new Map<number, Map<string, AbortController>>()
@@ -822,6 +824,15 @@ export function registerIpcHandlers(deps: {
       }
     }
     return attachments
+  })
+
+  // ----- Official MCP Registry (read-only metadata) -----
+  ipcMain.handle("agentlink:mcp-registry:search", (event, options?: unknown) => {
+    const main = getMainWindow()?.webContents
+    if (!main || main !== event.sender || event.senderFrame !== main.mainFrame) {
+      return { ok: false, servers: [], error: "invalid-query" }
+    }
+    return searchMcpRegistry(options)
   })
 
   // ----- Explicit Windows developer client controls -----
