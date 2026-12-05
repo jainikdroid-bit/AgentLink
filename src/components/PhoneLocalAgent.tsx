@@ -196,6 +196,8 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked, mcpBinding 
       accessibilityLabel={l("SSH-профиль Termux", "Termux SSH profile")}
       placeholder="myrouter" placeholderTextColor={p.muted} style={{color:p.text,padding:8,borderWidth:1,borderColor:p.border,borderRadius:6}} />
     {button(l("Сохранить SSH-профиль", "Save SSH profile"), saveSshProfile, !!pending || sshDraft===sshAlias)}
+    {button(l("Проверить SSH-профиль", "Test SSH profile"), () =>
+      setPending({tool:"ssh_uptime"}), !!pending || !sshAlias || sshDraft!==sshAlias)}
     <Text style={{color:p.muted}}>{l("Онлайн-инструменты работают только с введённым тобой адресом и после разового подтверждения. GitHub: только публичные сведения, без входа.", "Online tools use only destinations you enter and approve each time. GitHub: public metadata only, no sign-in.")}</Text>
     <TextInput value={githubDraft} onChangeText={setGithubDraft} editable={!busy&&!pending} maxLength={140} autoCapitalize="none" autoCorrect={false}
       accessibilityLabel={l("Публичный репозиторий GitHub", "Public GitHub repository")}
