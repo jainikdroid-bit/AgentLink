@@ -67,7 +67,7 @@
   },
   "expo": {
     "install": {
-      "exclude": []
+      "exclude": ["react", "react-dom"]
     },
     "autolinking": {
       "buildFromSource": [
