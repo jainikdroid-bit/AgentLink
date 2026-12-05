@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react"
 import { Activity, Cpu, MemoryStick, Monitor } from "lucide-react"
+import { OfflineModelCatalog } from "../components/OfflineModelCatalog"
 import type { Lang } from "../i18n"
 import {
   describePcError,
@@ -124,6 +125,11 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
         <header className="view-toolbar">
           <div className="card-title-left"><Activity size={19} /><strong>{w("title")}</strong></div>
           <small style={{ color: "var(--muted)" }}>{w("subtitle")}</small>
+          <button type="button" className="btn btn-sm" onClick={() => {
+            const catalog = document.getElementById("offline-model-catalog")
+            catalog?.focus({ preventScroll: true })
+            catalog?.scrollIntoView({ block: "start" })
+          }}>{lang === "ru" ? "Каталог офлайн-моделей" : "Offline model catalog"}</button>
         </header>
         <div className="card" style={{ display: "grid", gap: 14 }}>
           <div className="card-title"><span className="card-title-left"><Monitor size={16} />{w("runtimeStatus")}</span>
@@ -182,6 +188,7 @@ export function PcRuntimeView({ lang, launcherOnline, onNotify }: Props) {
             return <Metric key={gpu.name + "-" + index} lang={lang} title={gpu.name} caption={[vram, temp].filter(Boolean).join(" · ")} value={gpu.percent} />
           }) : <small style={{ color: "var(--muted)" }}>{w("unavailable")}</small>}
         </div>
+        <OfflineModelCatalog lang={lang} hardware={hardware} onOpenError={() => onNotify(lang === "ru" ? "Не удалось открыть ссылку" : "Could not open link", "error")} />
       </div>
     </section>
   )
