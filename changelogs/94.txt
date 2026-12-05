@@ -1,0 +1,3 @@
+v0.27.6 - PC local models and hardware load
+- Start the configured PC model runtime before chat requests and show startup status.
+- View PC hardware load while the Hardware screen is open.

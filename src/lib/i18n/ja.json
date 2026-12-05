@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "PC モデルの起動",
+    "ask": "起動前に確認",
+    "askHint": "PC の llama.cpp を起動する前に確認します。",
+    "onDemand": "必要時に起動",
+    "onDemandHint": "最初のメッセージを送信するときに自動で起動します。",
+    "always": "チャットを開くとき",
+    "alwaysHint": "PC モデルを選んだチャットを開くと起動します。",
+    "confirmTitle": "PC モデルを起動しますか？",
+    "confirmBody": "このメッセージの送信には、PC で llama.cpp を起動する必要があります。",
+    "confirm": "起動",
+    "starting": "PC モデルを起動中…",
+    "errorTitle": "PC モデルを起動できませんでした",
+    "retention": {
+      "title": "使用後のメモリ",
+      "keep": "モデルをメモリに保持",
+      "minutes": "アイドル {{count}} 分後に解放",
+      "less": "5 分減らす",
+      "more": "5 分増やす",
+      "nextLaunch": "PC に保存され、次回の llama.cpp 起動時に適用されます。",
+      "activeKeep": "現在のプロセス：メモリに保持",
+      "activeMinutes": "現在のプロセス：{{count}} 分後に解放",
+      "save": "PC に保存",
+      "unavailable": "この設定を変更するには、PC に接続して AgentLink ランチャーを更新してください。",
+      "saveFailed": "PC が設定変更を確認しませんでした。再試行してください。"
+    },
+    "errors": {
+      "failed": "ローカルサーバーの準備ができていません。PC のランチャーを確認して再試行してください。",
+      "configure": "PC のランチャーで llama.cpp の起動プロファイルを設定してください。",
+      "model": "選択したモデルが PC のサーバーにありません。",
+      "unreachable": "PC のランチャーに接続または認証できません。",
+      "update": "PC の AgentLink ランチャーを更新してください。"
+    }
   }
 }

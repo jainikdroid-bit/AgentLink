@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "PC 모델 시작",
+    "ask": "시작 전 확인",
+    "askHint": "PC에서 llama.cpp를 시작하기 전에 묻습니다.",
+    "onDemand": "필요할 때",
+    "onDemandHint": "첫 메시지를 보낼 때 자동으로 시작합니다.",
+    "always": "채팅을 열 때",
+    "alwaysHint": "PC 모델이 선택된 채팅을 열면 시작합니다.",
+    "confirmTitle": "PC 모델을 시작할까요?",
+    "confirmBody": "이 메시지를 보내려면 PC에서 llama.cpp를 시작해야 합니다.",
+    "confirm": "시작",
+    "starting": "PC 모델 시작 중…",
+    "errorTitle": "PC 모델을 시작할 수 없습니다",
+    "retention": {
+      "title": "사용 후 메모리",
+      "keep": "모델을 메모리에 유지",
+      "minutes": "{{count}}분 동안 유휴 상태이면 해제",
+      "less": "5분 줄이기",
+      "more": "5분 늘리기",
+      "nextLaunch": "PC에 저장되며 다음 llama.cpp 시작 시 적용됩니다.",
+      "activeKeep": "현재 프로세스: 메모리에 유지",
+      "activeMinutes": "현재 프로세스: {{count}}분 뒤 해제",
+      "save": "PC에 저장",
+      "unavailable": "이 설정을 변경하려면 PC에 연결하고 AgentLink 런처를 업데이트하세요.",
+      "saveFailed": "PC에서 설정을 확인하지 못했습니다. 다시 시도하세요."
+    },
+    "errors": {
+      "failed": "로컬 서버가 준비되지 않았습니다. PC의 런처를 확인하고 다시 시도하세요.",
+      "configure": "PC 런처에서 llama.cpp 시작 프로필을 설정하세요.",
+      "model": "PC 서버에서 선택한 모델을 제공하지 않습니다.",
+      "unreachable": "PC 런처 연결 또는 인증에 실패했습니다.",
+      "update": "PC에서 AgentLink 런처를 업데이트하세요."
+    }
   }
 }

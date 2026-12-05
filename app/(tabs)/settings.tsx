@@ -38,6 +38,8 @@ import { MASCOT_KINDS, floatingCharacter } from "../../src/lib/mascot-choice"
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type LocalePreference } from "../../src/lib/i18n/locale-resolve"
 import { McpConnectors } from "../../src/components/McpConnectors"
 import { PhoneTools } from "../../src/components/PhoneTools"
+import { PcModelRetention } from "../../src/components/PcModelRetention"
+import { PC_MODEL_STARTUP_MODES } from "../../src/lib/pc-model-startup"
 import { BuiltInTailscale } from "../../src/components/BuiltInTailscale"
 
 function SettingRow({
@@ -97,7 +99,7 @@ export default function SettingsScreen() {
   const {
     notifications, setNotification, locale, setLocale, mascot, setMascot, theme, setTheme,
     showThinking, setShowThinking, showActions, setShowActions, compactChatMode, setCompactChatMode, replyInMyLanguage, setReplyInMyLanguage, avatar, setAvatar,
-    autoUpdateApk, setAutoUpdateApk,
+    autoUpdateApk, setAutoUpdateApk, pcModelStartup, setPcModelStartup,
   } = useSettings()
   const [osGranted, setOsGranted] = useState<boolean | null>(null)
 
@@ -218,6 +220,20 @@ export default function SettingsScreen() {
         <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
           <PhoneTools />
         </View>
+      </SettingSection>
+      <SettingSection title={t("pcModelStartup.title")} isDark={isDark}>
+        {PC_MODEL_STARTUP_MODES.map((mode) => (
+          <SettingRow
+            key={mode}
+            icon="hardware-chip-outline"
+            label={t(`pcModelStartup.${mode}`)}
+            description={t(`pcModelStartup.${mode}Hint`)}
+            isDark={isDark}
+            onPress={() => void setPcModelStartup(mode)}
+            right={pcModelStartup === mode ? <Ionicons name="checkmark-circle" size={20} color={palette.cyan} /> : null}
+          />
+        ))}
+        <PcModelRetention />
       </SettingSection>
       <SettingSection title={t("tailnet.section")} isDark={isDark}>
         <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>

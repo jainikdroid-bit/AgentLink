@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store"
 import { type Category, defaultPreferences } from "../lib/notifications"
 import { clampPageSize, mergeStoredSettings } from "../lib/settings-merge"
 import { setAppLocale } from "../lib/i18n/config"
+import { resolvePcModelStartupMode, type PcModelStartupMode } from "../lib/pc-model-startup"
 import type { LocalePreference } from "../lib/i18n/locale-resolve"
 import type { AvatarSize } from "../lib/avatar-mood"
 import { DEFAULT_MASCOT, type MascotKind, resolveStoredMascot } from "../lib/mascot-choice"
@@ -18,6 +19,7 @@ interface Settings {
   mascot: MascotKind
   theme: ThemeId
   autoUpdateApk: boolean
+  pcModelStartup: PcModelStartupMode
   /** Show the agent's reasoning open instead of folded. */
   showThinking: boolean
   /** Show the agent's actions (commands, edits) open instead of folded. */
@@ -47,6 +49,7 @@ const DEFAULTS: Settings = {
   mascot: DEFAULT_MASCOT,
   theme: "cyber",
   autoUpdateApk: true,
+  pcModelStartup: "ask",
   showThinking: true,
   showActions: false,
   compactChatMode: false,
@@ -62,6 +65,7 @@ interface SettingsState extends Settings {
   setLocale: (locale: LocalePreference) => Promise<void>
   setTheme: (theme: ThemeId) => Promise<void>
   setAutoUpdateApk: (autoUpdateApk: boolean) => Promise<void>
+  setPcModelStartup: (mode: PcModelStartupMode) => Promise<void>
   setMascot: (mascot: MascotKind) => Promise<void>
   setShowThinking: (value: boolean) => Promise<void>
   setShowActions: (value: boolean) => Promise<void>
@@ -71,8 +75,8 @@ interface SettingsState extends Settings {
 }
 
 function snapshot(get: () => SettingsState): Settings {
-  const { pageSize, notifications, locale, mascot, theme, autoUpdateApk, showThinking, showActions, compactChatMode, replyInMyLanguage, avatar } = get()
-  return { pageSize, notifications, locale, mascot, theme, autoUpdateApk, showThinking, showActions, compactChatMode, replyInMyLanguage, avatar }
+  const { pageSize, notifications, locale, mascot, theme, autoUpdateApk, pcModelStartup, showThinking, showActions, compactChatMode, replyInMyLanguage, avatar } = get()
+  return { pageSize, notifications, locale, mascot, theme, autoUpdateApk, pcModelStartup, showThinking, showActions, compactChatMode, replyInMyLanguage, avatar }
 }
 
 async function persist(settings: Settings) {
@@ -92,6 +96,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
         ...mergeStoredSettings(DEFAULTS, parsed),
         mascot: resolveStoredMascot(parsed.mascot, legacyAvatar),
         theme: resolveTheme(parsed.theme),
+        pcModelStartup: resolvePcModelStartupMode(parsed.pcModelStartup),
         avatar: { ...DEFAULTS.avatar, ...(parsed.avatar ?? {}) },
       }
       set({ ...merged, loaded: true })
@@ -126,6 +131,11 @@ export const useSettings = create<SettingsState>((set, get) => ({
 
   setAutoUpdateApk: async (autoUpdateApk) => {
     set({ autoUpdateApk })
+    await persist(snapshot(get))
+  },
+
+  setPcModelStartup: async (pcModelStartup) => {
+    set({ pcModelStartup })
     await persist(snapshot(get))
   },
 

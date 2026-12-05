@@ -3,6 +3,7 @@
 import { buildRequestHeaders } from "./headers"
 import { interpretLauncherStatus, interpretStart, launcherUrl, type LauncherProbe, type StartOutcome } from "./launcher"
 import { routeUrl } from "./tailnet"
+import { parsePcModelPolicy, type PcModelPolicy } from "./pc-model-policy"
 import { parseLocalModels } from "./local-model"
 
 export interface LauncherTarget {
@@ -72,7 +73,7 @@ export async function probeLauncher(target: LauncherTarget): Promise<LauncherPro
 const LLM_STATUS_TIMEOUT_MS = 5_000
 const LLM_ACTION_TIMEOUT_MS = 130_000 // loading a big model from disk can take a minute or two
 
-async function launcherJson(target: LauncherTarget, route: string, init: { method: "GET" | "POST"; body?: unknown }, timeoutMs: number): Promise<{ status: number; body: unknown }> {
+export async function launcherJson(target: LauncherTarget, route: string, init: { method: "GET" | "POST"; body?: unknown }, timeoutMs: number): Promise<{ status: number; body: unknown }> {
   const base = launcherUrl(target.serverUrl, target.launcherPort, target.tunnel)
   if (!base) return { status: 0, body: null }
   const controller = new AbortController()
@@ -110,4 +111,27 @@ export async function setLocalModel(target: LauncherTarget, action: "load" | "un
   const { status, body } = await launcherJson(target, `/llm/${action}`, { method: "POST", body: { model } }, LLM_ACTION_TIMEOUT_MS)
   const b = (body ?? {}) as { ok?: boolean; error?: string }
   return status === 200 && b.ok ? { ok: true } : { ok: false, error: b.error || (status ? `HTTP ${status}` : "unreachable") }
+}
+
+/** Starts the PC's configured llama.cpp runtime and waits until it accepts this model. */
+export async function ensurePcModel(target: LauncherTarget, model: string): Promise<{ ok: boolean; error?: string }> {
+  const { status, body } = await launcherJson(target, "/llm/ensure", { method: "POST", body: { model } }, 60_000)
+  const b = (body ?? {}) as { ok?: unknown; error?: unknown }
+  if (status === 200 && b.ok === true) return { ok: true }
+  if (status === 0 || status === 401 || status === 403) return { ok: false, error: "unreachable" }
+  const error = typeof b.error === "string" ? b.error : ""
+  if (error.includes("not configured")) return { ok: false, error: "configure" }
+  if (error.includes("unknown model")) return { ok: false, error: "model" }
+  return { ok: false, error: status === 404 ? "update" : "failed" }
+}
+
+/** The PC persists this policy; the phone never runs an idle timer. */
+export async function getPcModelPolicy(target: LauncherTarget): Promise<PcModelPolicy | null> {
+  const { status, body } = await launcherJson(target, "/llm/policy", { method: "GET" }, LLM_STATUS_TIMEOUT_MS)
+  return parsePcModelPolicy(status, body)
+}
+
+export async function setPcModelPolicy(target: LauncherTarget, idleMinutes: number | null): Promise<PcModelPolicy | null> {
+  const { status, body } = await launcherJson(target, "/llm/policy", { method: "POST", body: { idleMinutes } }, LLM_STATUS_TIMEOUT_MS)
+  return parsePcModelPolicy(status, body)
 }

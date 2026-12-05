@@ -29,7 +29,7 @@ const { spawn, execFileSync } = require('node:child_process')
 
 /** The local-model control module; absent in older installs. */
 const llm = () => require('./llm-control.js')
-const VERSION = 15
+const VERSION = 16
 const LAN_RESCAN_MS = 30_000
 const PRIVATE_V4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/
 const MAX_FAILS = 6 // wrong passwords per minute per address before answering 429
@@ -296,7 +296,22 @@ function createLauncher(deps) {
         const result=await (deps.llm||llm()).benchmark(body.engine,body.model)
         return send(res,result.ok?200:400,result)
       }
-      if (route === '/llm' && req.method === 'GET') return send(res, 200, { ok: true, ...(await (deps.llm || llm()).llmStatus()) })
+      if (route === '/llm' && req.method === 'GET') return send(res, 200, { ok: true, ...(await (deps.llm || llm()).llmStatus()), ...(deps.llmStartup?.state() || { startupConfigured: false, starting: false }) })
+      if (route === '/llm/policy') {
+        if (!deps.llmStartup) return send(res, 503, { ok: false, error: 'local model startup is unavailable' })
+        if (req.method === 'GET') return send(res, 200, { ok: true, ...deps.llmStartup.policy() })
+        if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'use GET or POST' })
+        const body = await readBody(req, 2048)
+        const result = deps.llmStartup.setPolicy(body.idleMinutes)
+        return send(res, result.ok ? 200 : 400, result)
+      }
+      if (route === '/llm/ensure') {
+        if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'use POST' })
+        const body = await readBody(req, 2048)
+        if (!deps.llmStartup) return send(res, 503, { ok: false, error: 'local model startup is unavailable' })
+        const result = await deps.llmStartup.ensure(body.model)
+        return send(res, result.ok ? 200 : 400, result)
+      }
       const llmMatch = /^\/llm\/(load|unload)$/.exec(route)
       if (llmMatch) {
         if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'use POST' })
@@ -492,6 +507,7 @@ function startTunnelMode(dir, state, deps) {
 function main() {
   const dir = defaultDir()
   const deps = realDeps(dir)
+  try { deps.llmStartup = llm().createLlmStartup({ dir }) } catch { /* older partial install */ }
   const state = deps.readState()
   const port = Number(process.env.OPENCODE_LAUNCHER_PORT) || Number(state.launcherPort) || (Number(state.port) || 4096) - 1
   try { const acp = require('./acp-bridge.js'); deps.acp = acp.createAcpBridge({inboxFile:path.join(dir,'acp-inbox.json'),catalogFile:path.join(dir,'acp-sessions.json'),push:acp.createPushSender()}) } catch { /* an older install without the file: no other agents */ }
@@ -519,7 +535,7 @@ function main() {
       require('./launcher-update.js').scheduleLauncherUpdate({
         current: VERSION,
         launcherPath: __filename,
-        canRestart: () => !launcher.isWorking() && !deps.acp?.list().some((session) => !session.exited),
+        canRestart: () => !launcher.isWorking() && !deps.llmStartup?.state().starting && !deps.acp?.list().some((session) => !session.exited),
         shutdown: () => process.exit(0),
       })
     } catch (error) {

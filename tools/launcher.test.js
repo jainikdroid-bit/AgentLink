@@ -308,3 +308,43 @@ test('a JSON null, a non-object or an empty body is treated as an empty object',
     assert.ok(seen.filter((s) => s[0] === 'action').every((s) => s[2] === ''))
   })
 })
+
+test('local model startup is authenticated, uses a model ID only, and reports running state', async () => {
+  const seen = []
+  const { deps } = fakeDeps({
+    llm: { llmStatus: async () => ({ available: false }) },
+    llmStartup: {
+      state: () => ({ startupConfigured: true, starting: false }),
+      ensure: async (model) => { seen.push(model); return { ok: true, started: true } },
+    },
+  })
+  await withServer(deps, async (call) => {
+    const auth = basic('opencode', PASSWORD)
+    assert.equal((await call('POST', '/llm/ensure', undefined, { model: 'chat' })).status, 401)
+    assert.equal((await call('GET', '/llm/ensure', auth)).status, 405)
+    assert.deepEqual((await call('GET', '/llm', auth)).json, { ok: true, available: false, startupConfigured: true, starting: false })
+    const response = await call('POST', '/llm/ensure', auth, { model: 'chat', executable: 'untrusted' })
+    assert.deepEqual(response, { status: 200, json: { ok: true, started: true } })
+  })
+  assert.deepEqual(seen, ['chat'])
+})
+
+test('model idle policy requires authentication and supports an explicit null', async () => {
+  const values = []
+  const policy = { idleMinutes: 30, activePolicyKnown: false, activeIdleMinutes: null }
+  const { deps } = fakeDeps({ llmStartup: {
+    policy: () => policy,
+    setPolicy: (idleMinutes) => {
+      values.push(idleMinutes)
+      return idleMinutes === null ? { ok: true, ...policy, idleMinutes } : { ok: false }
+    },
+  } })
+  await withServer(deps, async (call) => {
+    const auth = basic('opencode', PASSWORD)
+    assert.equal((await call('POST', '/llm/policy', undefined, { idleMinutes: null })).status, 401)
+    assert.deepEqual((await call('GET', '/llm/policy', auth)).json, { ok: true, ...policy })
+    assert.deepEqual((await call('POST', '/llm/policy', auth, { idleMinutes: null })).json, { ok: true, ...policy, idleMinutes: null })
+    assert.equal((await call('POST', '/llm/policy', auth, {})).status, 400)
+  })
+  assert.deepEqual(values, [null, undefined])
+})

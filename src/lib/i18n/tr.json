@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "PC modelini başlatma",
+    "ask": "Başlatmadan önce sor",
+    "askHint": "PC’de llama.cpp başlatılmadan önce onay iste.",
+    "onDemand": "Gerektiğinde",
+    "onDemandHint": "İlk mesaj gönderildiğinde otomatik başlat.",
+    "always": "Sohbet açıldığında",
+    "alwaysHint": "PC modeli seçili bir sohbet açıldığında başlat.",
+    "confirmTitle": "PC modeli başlatılsın mı?",
+    "confirmBody": "Bu mesajı göndermek için AgentLink’in PC’de llama.cpp’yi başlatması gerekiyor.",
+    "confirm": "Başlat",
+    "starting": "PC modeli başlatılıyor…",
+    "errorTitle": "PC modeli başlatılamadı",
+    "retention": {
+      "title": "Kullanım sonrası bellek",
+      "keep": "Modeli bellekte tut",
+      "minutes": "{{count}} dk boşta kalırsa bellekten çıkar",
+      "less": "5 dakika azalt",
+      "more": "5 dakika artır",
+      "nextLaunch": "PC’ye kaydedilir. Değişiklikler llama.cpp yeniden başladığında geçerli olur.",
+      "activeKeep": "Geçerli süreç: bellekte tut",
+      "activeMinutes": "Geçerli süreç: {{count}} dk sonra bellekten çıkar",
+      "save": "PC’ye kaydet",
+      "unavailable": "Bu ayar için PC’ye bağlanın ve AgentLink başlatıcısını güncelleyin.",
+      "saveFailed": "PC ayarı doğrulamadı. Tekrar deneyin."
+    },
+    "errors": {
+      "failed": "Yerel sunucu hazır değil. PC’deki başlatıcıyı kontrol edip tekrar deneyin.",
+      "configure": "PC’deki başlatıcıda llama.cpp başlatma profilini yapılandırın.",
+      "model": "PC’deki sunucu seçilen modeli sunmuyor.",
+      "unreachable": "PC’deki başlatıcıya bağlanılamadı veya kimlik doğrulanamadı.",
+      "update": "PC’deki AgentLink başlatıcısını güncelleyin."
+    }
   }
 }

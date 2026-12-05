@@ -18,18 +18,20 @@ import uk from "./uk.json"
 import tr from "./tr.json"
 import { resolveLocale, FALLBACK_LOCALE, type LocalePreference } from "./locale-resolve"
 
+import { hardwareText } from "./hardware"
+
 const resources = {
-  en: { translation: en },
-  "zh-Hans": { translation: zhHans },
-  ru: { translation: ru },
-  es: { translation: es },
-  de: { translation: de },
-  fr: { translation: fr },
-  pt: { translation: pt },
-  ja: { translation: ja },
-  ko: { translation: ko },
-  uk: { translation: uk },
-  tr: { translation: tr },
+  en: { translation: { ...en, hardware: hardwareText["en"] } },
+  "zh-Hans": { translation: { ...zhHans, hardware: hardwareText["zh-Hans"] } },
+  ru: { translation: { ...ru, hardware: hardwareText["ru"] } },
+  es: { translation: { ...es, hardware: hardwareText["es"] } },
+  de: { translation: { ...de, hardware: hardwareText["de"] } },
+  fr: { translation: { ...fr, hardware: hardwareText["fr"] } },
+  pt: { translation: { ...pt, hardware: hardwareText["pt"] } },
+  ja: { translation: { ...ja, hardware: hardwareText["ja"] } },
+  ko: { translation: { ...ko, hardware: hardwareText["ko"] } },
+  uk: { translation: { ...uk, hardware: hardwareText["uk"] } },
+  tr: { translation: { ...tr, hardware: hardwareText["tr"] } },
 }
 
 /** Device locale tags in priority order, e.g. ["zh-Hans-CN", "en-US"]. */

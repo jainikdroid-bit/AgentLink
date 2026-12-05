@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "Запуск моделі на ПК",
+    "ask": "Запитувати перед запуском",
+    "askHint": "Запитувати дозвіл перед запуском llama.cpp на ПК.",
+    "onDemand": "На вимогу",
+    "onDemandHint": "Запускати автоматично під час надсилання першого повідомлення.",
+    "always": "Під час відкриття чату",
+    "alwaysHint": "Запускати під час відкриття чату, якщо вибрано модель на ПК.",
+    "confirmTitle": "Запустити модель на ПК?",
+    "confirmBody": "Щоб надіслати повідомлення, AgentLink має запустити llama.cpp на комп’ютері.",
+    "confirm": "Запустити",
+    "starting": "Запускається модель на ПК…",
+    "errorTitle": "Не вдалося запустити модель на ПК",
+    "retention": {
+      "title": "Пам’ять після роботи",
+      "keep": "Не вивантажувати модель із пам’яті",
+      "minutes": "Вивантажувати через {{count}} хв простою",
+      "less": "На 5 хвилин менше",
+      "more": "На 5 хвилин більше",
+      "nextLaunch": "Зберігається на ПК і застосовується під час наступного запуску llama.cpp.",
+      "activeKeep": "Поточний процес: не вивантажувати",
+      "activeMinutes": "Поточний процес: вивантаження через {{count}} хв",
+      "save": "Зберегти на ПК",
+      "unavailable": "Підключіться до ПК й оновіть його AgentLink Launcher, щоб змінити налаштування.",
+      "saveFailed": "ПК не підтвердив налаштування. Спробуйте ще раз."
+    },
+    "errors": {
+      "failed": "Локальний сервер не готовий. Перевірте запуск на ПК і спробуйте ще раз.",
+      "configure": "Налаштуйте профіль запуску llama.cpp в AgentLink Launcher на ПК.",
+      "model": "Вибраної моделі немає на сервері ПК.",
+      "unreachable": "Не вдалося підключитися або пройти автентифікацію в AgentLink Launcher на ПК.",
+      "update": "Оновіть AgentLink Launcher на ПК."
+    }
   }
 }

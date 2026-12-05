@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "Inicialização do modelo no PC",
+    "ask": "Perguntar antes de iniciar",
+    "askHint": "Pedir confirmação antes de iniciar o llama.cpp no PC.",
+    "onDemand": "Sob demanda",
+    "onDemandHint": "Iniciar automaticamente ao enviar a primeira mensagem.",
+    "always": "Ao abrir a conversa",
+    "alwaysHint": "Iniciar ao abrir uma conversa com um modelo do PC selecionado.",
+    "confirmTitle": "Iniciar o modelo no PC?",
+    "confirmBody": "O AgentLink precisa iniciar o llama.cpp no PC para enviar esta mensagem.",
+    "confirm": "Iniciar",
+    "starting": "Iniciando o modelo no PC…",
+    "errorTitle": "Não foi possível iniciar o modelo no PC",
+    "retention": {
+      "title": "Memória após o uso",
+      "keep": "Manter o modelo na memória",
+      "minutes": "Descarregar após {{count}} min de inatividade",
+      "less": "5 minutos a menos",
+      "more": "5 minutos a mais",
+      "nextLaunch": "Salvo no PC. A mudança vale na próxima inicialização do llama.cpp.",
+      "activeKeep": "Processo atual: manter na memória",
+      "activeMinutes": "Processo atual: descarregar após {{count}} min",
+      "save": "Salvar no PC",
+      "unavailable": "Conecte-se ao PC e atualize o inicializador do AgentLink para gerenciar esta opção.",
+      "saveFailed": "O PC não confirmou a opção. Tente novamente."
+    },
+    "errors": {
+      "failed": "O servidor local não está pronto. Confira o inicializador no PC e tente novamente.",
+      "configure": "Configure o perfil de inicialização do llama.cpp no inicializador do PC.",
+      "model": "O servidor no PC não disponibiliza o modelo selecionado.",
+      "unreachable": "Falha de conexão ou autenticação com o inicializador do PC.",
+      "update": "Atualize o inicializador do AgentLink no PC."
+    }
   }
 }

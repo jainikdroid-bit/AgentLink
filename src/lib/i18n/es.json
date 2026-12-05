@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "Inicio del modelo en el PC",
+    "ask": "Preguntar antes de iniciar",
+    "askHint": "Pedir permiso antes de iniciar llama.cpp en el PC.",
+    "onDemand": "Bajo demanda",
+    "onDemandHint": "Iniciar al enviar el primer mensaje.",
+    "always": "Al abrir el chat",
+    "alwaysHint": "Iniciar al abrir un chat con un modelo del PC seleccionado.",
+    "confirmTitle": "¿Iniciar el modelo del PC?",
+    "confirmBody": "AgentLink necesita iniciar llama.cpp en el PC para enviar este mensaje.",
+    "confirm": "Iniciar",
+    "starting": "Iniciando el modelo del PC…",
+    "errorTitle": "No se pudo iniciar el modelo del PC",
+    "retention": {
+      "title": "Memoria tras el uso",
+      "keep": "Mantener el modelo en memoria",
+      "minutes": "Descargar tras {{count}} min de inactividad",
+      "less": "5 minutos menos",
+      "more": "5 minutos más",
+      "nextLaunch": "Se guarda en el PC. Los cambios se aplican la próxima vez que se inicia llama.cpp.",
+      "activeKeep": "Proceso actual: mantener en memoria",
+      "activeMinutes": "Proceso actual: descargar tras {{count}} min",
+      "save": "Guardar en el PC",
+      "unavailable": "Conéctate al PC y actualiza su iniciador AgentLink para gestionar este ajuste.",
+      "saveFailed": "El PC no confirmó el ajuste. Inténtalo de nuevo."
+    },
+    "errors": {
+      "failed": "El servidor local no está listo. Comprueba el iniciador del PC e inténtalo de nuevo.",
+      "configure": "Configura el perfil de inicio de llama.cpp en el iniciador del PC.",
+      "model": "El servidor del PC no ofrece el modelo seleccionado.",
+      "unreachable": "No se pudo conectar o autenticar con el iniciador del PC.",
+      "update": "Actualiza el iniciador de AgentLink en el PC."
+    }
   }
 }

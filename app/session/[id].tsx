@@ -12,12 +12,14 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  AppState,
 } from "react-native"
 import { decodeReplyHex } from "../../src/lib/reply-link"
 import { useLocalSearchParams, Stack, useRouter, useFocusEffect, useNavigation } from "expo-router"
 import { Ionicons } from "@expo/vector-icons"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTranslation } from "react-i18next"
+import { useIsFocused } from "@react-navigation/native"
 import * as ImagePicker from "expo-image-picker"
 import { useShare } from "../../src/stores/share"
 import * as ImageManipulator from "expo-image-manipulator"
@@ -53,6 +55,8 @@ import { deviceLocaleTags } from "../../src/lib/i18n/config"
 import { Mascot } from "../../src/components/Mascot"
 import { EmptyState } from "../../src/components/chat/EmptyState"
 import { messagePartsToSelectableText } from "../../src/lib/message-text"
+import { ensurePcModel, getLocalModels } from "../../src/lib/launcher-api"
+import { isManagedPcModel, preparePcModel, type PcModelStartupMode } from "../../src/lib/pc-model-startup"
 
 // --- Builtin slash commands ---
 const BUILTIN_COMMANDS: SlashCommand[] = [
@@ -126,7 +130,9 @@ export default function SessionScreen() {
 
 
   const { authenticateForMessage } = useAuth()
-  const { client, clientForDirectory } = useConnections()
+  const { client, clientForDirectory, activeConnection } = useConnections()
+  const isFocused = useIsFocused()
+  const pcModelStartup = useSettings((state) => state.pcModelStartup)
 
   // Use directory-aware client for sessions that belong to a project other than the active one
   const sessionClient = useMemo(
@@ -529,41 +535,141 @@ export default function SessionScreen() {
     setAttachments((prev) => prev.filter((_, i) => i !== index))
   }, [])
 
+  const pcModelID = isManagedPcModel(model, providers.find((p) => p.id === model?.providerID)?.local) ? model?.modelID : undefined
+  const runtimeScope = isFocused && currentSession?.id === id && activeConnection?.launcherPort && pcModelID
+    ? JSON.stringify([id, activeConnection.id, activeConnection.url, pcModelID])
+    : ""
+  const runtimeScopeRef = useRef(runtimeScope)
+  runtimeScopeRef.current = runtimeScope
+  useEffect(() => {
+    runtimeScopeRef.current = runtimeScope
+    return () => { runtimeScopeRef.current = "" }
+  }, [runtimeScope])
+  const runtimeFlight = useRef<{ scope: string; promise: Promise<boolean> } | null>(null)
+  const [startingScope, setStartingScope] = useState("")
+  const startingPcModel = !!runtimeScope && startingScope === runtimeScope
+  const ensureRuntime = useCallback((mode: PcModelStartupMode, notifyFailure: boolean): Promise<boolean> => {
+    if (!pcModelID || !runtimeScope) return Promise.resolve(true)
+    if (runtimeFlight.current?.scope === runtimeScope) return runtimeFlight.current.promise
+    const { activeConnection: connection, clientBase } = useConnections.getState()
+    if (!connection?.launcherPort || connection.id !== activeConnection?.id) return Promise.resolve(false)
+    const target = {
+      serverUrl: connection.url,
+      launcherPort: connection.launcherPort,
+      auth: clientBase?.auth,
+      tunnel: !!connection.tunnelTopic,
+    }
+    const stillCurrent = () => {
+      const current = useConnections.getState().activeConnection
+      const selected = useCatalog.getState().model
+      return runtimeScopeRef.current === runtimeScope && useSessions.getState().currentSession?.id === id &&
+        current?.id === connection.id && current.url === connection.url && current.launcherPort === connection.launcherPort &&
+        selected?.providerID === model?.providerID && selected?.modelID === pcModelID
+    }
+    if (!stillCurrent()) return Promise.resolve(false)
+    const promise: Promise<boolean> = preparePcModel(pcModelID, mode, {
+      read: () => getLocalModels(target),
+      confirm: () => new Promise<boolean>((resolve) => {
+        Alert.alert(t("pcModelStartup.confirmTitle"), t("pcModelStartup.confirmBody"), [
+          { text: t("common.cancel"), style: "cancel", onPress: () => resolve(false) },
+          { text: t("pcModelStartup.confirm"), onPress: () => resolve(true) },
+        ], { cancelable: true, onDismiss: () => resolve(false) })
+      }),
+      ensure: () => {
+        if (stillCurrent()) setStartingScope(runtimeScope)
+        return ensurePcModel(target, pcModelID)
+      },
+      stillCurrent,
+    }).then((result) => {
+      if (result.kind === "failed" && notifyFailure && stillCurrent()) {
+        Alert.alert(t("pcModelStartup.errorTitle"), t(`pcModelStartup.errors.${result.error ?? "failed"}`))
+      }
+      return result.kind === "ready" && stillCurrent()
+    }).catch(() => {
+      if (notifyFailure && stillCurrent()) Alert.alert(t("pcModelStartup.errorTitle"), t("pcModelStartup.errors.failed"))
+      return false
+    }).finally(() => {
+      if (runtimeFlight.current?.promise === promise) runtimeFlight.current = null
+      setStartingScope((current) => current === runtimeScope ? "" : current)
+    })
+    runtimeFlight.current = { scope: runtimeScope, promise }
+    return promise
+  }, [activeConnection?.id, id, model?.providerID, pcModelID, runtimeScope, t])
+
+  const alwaysModeRef = useRef<() => void>(() => {})
+  alwaysModeRef.current = () => {
+    if (pcModelStartup === "always" && runtimeScope && AppState.currentState === "active") {
+      void ensureRuntime("always", true)
+    }
+  }
+  useEffect(() => {
+    if (pcModelStartup !== "always" || !runtimeScope) return
+    alwaysModeRef.current()
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") alwaysModeRef.current()
+    })
+    return () => sub.remove()
+  }, [pcModelStartup, runtimeScope])
+
   // A reply typed in the notification shade (Termux direct reply) arrives as ?replyHex=...: send it once,
   // as soon as this screen is bound to its session, then drop the parameter.
   const sentReply = useRef<string | null>(null)
   useEffect(() => {
     const text = decodeReplyHex(replyHex)
-    if (!text || !replyHex || sentReply.current === replyHex || currentSession?.id !== id) return
+    if (!text || !replyHex || sentReply.current === replyHex || currentSession?.id !== id || !isFocused || isLoading || !catalog.loaded) return
+    const selected = useCatalog.getState().model
+    if (selected?.providerID !== model?.providerID || selected?.modelID !== model?.modelID) return
     sentReply.current = replyHex
     scrollToBottom(true)
-    sendMessage(text, model || undefined, agent || undefined, [], variant || undefined).catch((err) => console.error("Notification reply failed:", err))
+    void ensureRuntime(pcModelStartup, true).then((ready) => {
+      if (!ready) {
+        setInput((prev) => prev ? `${prev}
+${text}` : text)
+        return
+      }
+      return sendMessage(text, model || undefined, agent || undefined, [], variant || undefined)
+    }).catch((err) => console.error("Notification reply failed:", err))
     router.setParams({ replyHex: undefined })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [replyHex, currentSession?.id, id])
+  }, [replyHex, currentSession?.id, id, isFocused, isLoading, catalog.loaded, model?.providerID, model?.modelID])
 
   // --- Send ---
   sendVoiceRef.current = (text: string) => {
     scrollToBottom(true)
-    sendMessage(text, model || undefined, agent || undefined, [], variant || undefined).catch((err) => {
+    void ensureRuntime(pcModelStartup, true).then((ready) => {
+      if (!ready) {
+        setInput((prev) => prev ? `${prev}
+${text}` : text)
+        dispatchVoice({ type: "fail" })
+        return
+      }
+      return sendMessage(text, model || undefined, agent || undefined, [], variant || undefined)
+    }).catch((err) => {
       console.error("Voice send failed:", err)
       dispatchVoice({ type: "fail" })
     })
   }
 
+  const preparingMessage = useRef(false)
   const handleSend = async (overrideText?: string) => {
     const raw = typeof overrideText === "string" ? overrideText : input
-    if (!raw.trim() && attachments.length === 0) return
-    const authenticated = await authenticateForMessage()
-    if (!authenticated) {
-      Alert.alert(t("session.alerts.authRequiredTitle"), t("session.alerts.authRequiredMessage"))
-      return
+    if (preparingMessage.current || (!raw.trim() && attachments.length === 0)) return
+    preparingMessage.current = true
+    try {
+      const authenticated = await authenticateForMessage()
+      if (!authenticated) {
+        Alert.alert(t("session.alerts.authRequiredTitle"), t("session.alerts.authRequiredMessage"))
+        return
+      }
+      if (!(await ensureRuntime(pcModelStartup, true))) return
+    } finally {
+      preparingMessage.current = false
     }
 
     const text = raw.trim()
     const files = [...attachments]
-    setInput("")
-    setAttachments([])
+    setInput((prev) => prev === input ? "" : prev)
+    setAttachments((prev) => prev.filter((file) => !files.includes(file)))
     // Sending always brings the conversation back to the newest message, even when
     // the user had scrolled up — otherwise the reply streams in out of sight.
     scrollToBottom(true)
@@ -912,6 +1018,12 @@ export default function SessionScreen() {
 
         {/* Status */}
         {currentSession && <StatusIndicator sessionID={currentSession.id} isDark={isDark} />}
+        {startingPcModel && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 6 }} testID="pc-model-starting">
+            <ActivityIndicator size="small" color={palette.cyan} />
+            <Text accessibilityLiveRegion="polite" style={{ color: palette.text }}>{t("pcModelStartup.starting")}</Text>
+          </View>
+        )}
 
         {/* Permissions */}
         {permissions.map((perm) => (

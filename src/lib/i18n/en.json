@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "PC model startup",
+    "ask": "Ask before starting",
+    "askHint": "Ask before starting llama.cpp on the PC.",
+    "onDemand": "On demand",
+    "onDemandHint": "Start automatically when you send the first message.",
+    "always": "When opening a chat",
+    "alwaysHint": "Start whenever you open a chat with a PC model selected.",
+    "confirmTitle": "Start the PC model?",
+    "confirmBody": "AgentLink needs to start llama.cpp on your PC to send this message.",
+    "confirm": "Start",
+    "starting": "Starting the PC model…",
+    "errorTitle": "Could not start the PC model",
+    "retention": {
+      "title": "Memory after use",
+      "keep": "Keep model in memory",
+      "minutes": "Unload after {{count}} min",
+      "less": "5 minutes less",
+      "more": "5 minutes more",
+      "nextLaunch": "Saved on the PC. Changes take effect the next time llama.cpp starts.",
+      "activeKeep": "Current process: keep in memory",
+      "activeMinutes": "Current process: unload after {{count}} min",
+      "save": "Save on PC",
+      "unavailable": "Connect to the PC and update its AgentLink launcher to manage this setting.",
+      "saveFailed": "The PC did not confirm the new memory policy. Try again."
+    },
+    "errors": {
+      "failed": "The local server did not become ready. Check the launcher on your PC and try again.",
+      "configure": "Set up the llama.cpp startup profile in the launcher on your PC.",
+      "model": "The server on your PC does not list the selected model.",
+      "unreachable": "AgentLink cannot reach or authenticate with the launcher on your PC.",
+      "update": "Update the AgentLink launcher on your PC."
+    }
   }
 }

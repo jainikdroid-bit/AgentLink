@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "Start des PC-Modells",
+    "ask": "Vor dem Start fragen",
+    "askHint": "Vor dem Start von llama.cpp auf dem PC nachfragen.",
+    "onDemand": "Bei Bedarf",
+    "onDemandHint": "Beim Senden der ersten Nachricht automatisch starten.",
+    "always": "Beim Öffnen eines Chats",
+    "alwaysHint": "Beim Öffnen eines Chats mit ausgewähltem PC-Modell starten.",
+    "confirmTitle": "PC-Modell starten?",
+    "confirmBody": "AgentLink muss llama.cpp auf dem PC starten, um diese Nachricht zu senden.",
+    "confirm": "Starten",
+    "starting": "PC-Modell wird gestartet…",
+    "errorTitle": "PC-Modell konnte nicht gestartet werden",
+    "retention": {
+      "title": "Speicher nach Nutzung",
+      "keep": "Modell im Speicher behalten",
+      "minutes": "Nach {{count}} Min. Leerlauf entladen",
+      "less": "5 Minuten weniger",
+      "more": "5 Minuten mehr",
+      "nextLaunch": "Auf dem PC gespeichert. Änderungen gelten beim nächsten Start von llama.cpp.",
+      "activeKeep": "Aktueller Prozess: im Speicher behalten",
+      "activeMinutes": "Aktueller Prozess: nach {{count}} Min. entladen",
+      "save": "Auf PC speichern",
+      "unavailable": "Verbinde dich mit dem PC und aktualisiere den AgentLink-Launcher, um dies einzustellen.",
+      "saveFailed": "Der PC hat die Einstellung nicht bestätigt. Versuche es erneut."
+    },
+    "errors": {
+      "failed": "Der lokale Server ist nicht bereit. Überprüfe den Launcher auf dem PC und versuche es erneut.",
+      "configure": "Richte das Startprofil für llama.cpp im Launcher auf dem PC ein.",
+      "model": "Der Server auf dem PC bietet das gewählte Modell nicht an.",
+      "unreachable": "Der Launcher auf dem PC ist nicht erreichbar oder die Anmeldung ist fehlgeschlagen.",
+      "update": "Aktualisiere den AgentLink-Launcher auf dem PC."
+    }
   }
 }

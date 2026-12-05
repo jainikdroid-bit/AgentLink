@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "启动电脑模型",
+    "ask": "启动前询问",
+    "askHint": "在电脑上启动 llama.cpp 前先确认。",
+    "onDemand": "按需启动",
+    "onDemandHint": "发送第一条消息时自动启动。",
+    "always": "打开聊天时",
+    "alwaysHint": "打开已选择电脑模型的聊天时启动。",
+    "confirmTitle": "启动电脑模型？",
+    "confirmBody": "发送此消息需要 AgentLink 在电脑上启动 llama.cpp。",
+    "confirm": "启动",
+    "starting": "正在启动电脑模型…",
+    "errorTitle": "无法启动电脑模型",
+    "retention": {
+      "title": "使用后的内存管理",
+      "keep": "将模型保留在内存中",
+      "minutes": "空闲 {{count}} 分钟后卸载",
+      "less": "减少 5 分钟",
+      "more": "增加 5 分钟",
+      "nextLaunch": "设置保存在电脑上，下次启动 llama.cpp 时生效。",
+      "activeKeep": "当前进程：保留在内存中",
+      "activeMinutes": "当前进程：{{count}} 分钟后卸载",
+      "save": "保存到电脑",
+      "unavailable": "请连接电脑并更新 AgentLink 启动器以管理此设置。",
+      "saveFailed": "电脑未确认新设置。请重试。"
+    },
+    "errors": {
+      "failed": "本地服务器尚未就绪。请检查电脑上的启动器后重试。",
+      "configure": "请在电脑上的启动器中设置 llama.cpp 启动配置。",
+      "model": "电脑服务器未提供所选模型。",
+      "unreachable": "无法连接电脑上的启动器或验证失败。",
+      "update": "请更新电脑上的 AgentLink 启动器。"
+    }
   }
 }

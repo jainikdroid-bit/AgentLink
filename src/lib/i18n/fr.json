@@ -1054,5 +1054,39 @@
     "connection": "Agent disconnected",
     "gitHelp": "Enable allowed project roots on the computer; write operations additionally require AGENTLINK_GIT_WRITE=1.",
     "gitDisabled": "Git access is not enabled on this host."
+  },
+  "pcModelStartup": {
+    "title": "Démarrage du modèle sur le PC",
+    "ask": "Demander avant de démarrer",
+    "askHint": "Demander une confirmation avant de lancer llama.cpp sur le PC.",
+    "onDemand": "À la demande",
+    "onDemandHint": "Démarrer automatiquement au premier message envoyé.",
+    "always": "À l’ouverture du chat",
+    "alwaysHint": "Démarrer à l’ouverture d’un chat utilisant un modèle du PC.",
+    "confirmTitle": "Démarrer le modèle du PC ?",
+    "confirmBody": "AgentLink doit démarrer llama.cpp sur le PC pour envoyer ce message.",
+    "confirm": "Démarrer",
+    "starting": "Démarrage du modèle du PC…",
+    "errorTitle": "Impossible de démarrer le modèle du PC",
+    "retention": {
+      "title": "Mémoire après utilisation",
+      "keep": "Garder le modèle en mémoire",
+      "minutes": "Décharger après {{count}} min d’inactivité",
+      "less": "5 minutes de moins",
+      "more": "5 minutes de plus",
+      "nextLaunch": "Enregistré sur le PC. Les changements s’appliquent au prochain démarrage de llama.cpp.",
+      "activeKeep": "Processus actuel : garder en mémoire",
+      "activeMinutes": "Processus actuel : décharger après {{count}} min",
+      "save": "Enregistrer sur le PC",
+      "unavailable": "Connectez le PC et mettez à jour son lanceur AgentLink pour gérer ce réglage.",
+      "saveFailed": "Le PC n’a pas confirmé le réglage. Réessayez."
+    },
+    "errors": {
+      "failed": "Le serveur local n’est pas prêt. Vérifiez le lanceur sur le PC et réessayez.",
+      "configure": "Configurez le profil de démarrage de llama.cpp dans le lanceur du PC.",
+      "model": "Le serveur du PC ne propose pas le modèle sélectionné.",
+      "unreachable": "Connexion ou authentification impossible auprès du lanceur du PC.",
+      "update": "Mettez à jour le lanceur AgentLink sur le PC."
+    }
   }
 }
