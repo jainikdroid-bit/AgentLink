@@ -1,7 +1,7 @@
 // Inspired by multi-machine attention centers; implementation is local to AgentLink.
 export interface AttentionRun { id:string;agent:string;name:string;cwd:string;exited:boolean;busy?:boolean;pendingPermissions?:number;lastActivity?:number;startedAt:number }
-export interface AttentionHost {id:string;error?:string;running?:AttentionRun[]}
-export function attentionRows(hosts:AttentionHost[]){
+export interface AttentionHost<T extends AttentionRun = AttentionRun> {id:string;error?:string;running?:T[]}
+export function attentionRows<T extends AttentionRun>(hosts:AttentionHost<T>[]){
  return hosts.flatMap(host=>host.error?[]:(host.running||[]).filter(run=>!run.exited).map(run=>({
   connectionId:host.id,run,kind:(run.pendingPermissions??0)>0?"approval":run.busy?"busy":run.busy===false?"idle":"unknown"
  } as const))).sort((a,b)=>{
