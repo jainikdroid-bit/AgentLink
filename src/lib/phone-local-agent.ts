@@ -2,6 +2,8 @@ export type PhoneAction =
   | { tool: "git_status" }
   | { tool: "python_check"; source: string }
   | { tool: "ssh_uptime" }
+  | { tool: "github_public_repo" }
+  | { tool: "open_trusted_https" }
 
 export type PhoneDecision = { answer: string } | { action: PhoneAction }
 
@@ -32,6 +34,8 @@ export function parsePhoneDecision(text: string): PhoneDecision | null {
       safeText(record.answer, 2800)) return { answer: record.answer }
   if (keys.length === 1 && record.tool === "git_status") return { action: { tool: "git_status" } }
   if (keys.length === 1 && record.tool === "ssh_uptime") return { action: { tool: "ssh_uptime" } }
+  if (keys.length === 1 && record.tool === "github_public_repo") return { action: { tool: "github_public_repo" } }
+  if (keys.length === 1 && record.tool === "open_trusted_https") return { action: { tool: "open_trusted_https" } }
   if (keys.length === 2 && record.tool === "python_check" && typeof record.source === "string" &&
       record.source.trim() && safeText(record.source, MAX_SOURCE)) {
     return { action: { tool: "python_check", source: record.source } }
@@ -39,14 +43,18 @@ export function parsePhoneDecision(text: string): PhoneDecision | null {
   return null
 }
 
-export function phoneAgentPrompt(request: string, hasSsh = false): string {
+export function phoneAgentPrompt(request: string, hasSsh = false, hasGithub = false, hasBrowser = false): string {
   if (!request.trim() || !safeText(request, MAX_AGENT_REQUEST)) throw new Error("Invalid task")
   return [
     "You are a phone-local assistant. Respond in the user's language. Return exactly one plain JSON object, no Markdown.",
     'Possible objects: {"answer":"plain explanation"} or {"tool":"git_status"} or {"tool":"python_check","source":"Python source"}' +
-      (hasSsh ? ' or {"tool":"ssh_uptime"}.' : '.'),
+      (hasSsh ? ' or {"tool":"ssh_uptime"}' : '') +
+      (hasGithub ? ' or {"tool":"github_public_repo"}' : '') +
+      (hasBrowser ? ' or {"tool":"open_trusted_https"}' : '') + '.',
     "git_status reads only ~/agentlink-workspace; python_check compiles supplied Python for syntax only and never runs it.",
     ...(hasSsh ? ["ssh_uptime reads uptime from the user's configured SSH profile. It cannot change settings or take a host or command."] : []),
+    ...(hasGithub ? ["github_public_repo reads metadata for one public GitHub repository already selected by the user. It takes no parameters."] : []),
+    ...(hasBrowser ? ["open_trusted_https opens the trusted web address already selected by the user in their browser. It takes no parameters."] : []),
     "No other tools are connected. If the task requires unavailable tools or actions, say so. The user must confirm any tool call.",
     JSON.stringify({ request }),
   ].join("\n")

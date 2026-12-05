@@ -57,3 +57,15 @@ test("SSH destination is user-configured and SSH performs only a strict host-key
   assert.match(command,/StrictHostKeyChecking=yes/)
   assert.match(command,/RemoteCommand=none -- 'myrouter' uptime$/)
 })
+
+test("online tools never accept a model-supplied target and cannot save an always grant", () => {
+  for (const tool of ["github_public_repo","open_trusted_https"] as const) {
+    assert.deepEqual(parsePhoneDecision(JSON.stringify({tool})), {action:{tool}})
+    assert.equal(parsePhoneDecision(JSON.stringify({tool,url:"https://github.com"})), null)
+    assert.equal(parsePhoneDecision(JSON.stringify({tool,repo:"octocat/Hello-World"})), null)
+    assert.throws(() => phoneGrantKey("a".repeat(64),tool))
+    assert.throws(() => phoneActionCommand({tool}))
+  }
+  assert.doesNotMatch(phoneAgentPrompt("open site"),/github_public_repo|open_trusted_https/)
+  assert.match(phoneAgentPrompt("open site",false,true,true),/github_public_repo.*open_trusted_https/)
+})
