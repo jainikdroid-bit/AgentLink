@@ -1,3 +1,5 @@
+/// <reference types="node" />
+
 // Minimal opencode-server protocol stub used by the Maestro activation E2E flows
 // (.maestro/flows/activation-*.yaml). It is NOT a real opencode server — it
 // implements just enough of the REST + Server-Sent-Events surface that the

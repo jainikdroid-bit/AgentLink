@@ -57,12 +57,13 @@
   },
   "devDependencies": {
     "@pixiv/three-vrm": "3.5.5",
-    "@types/react": "~19.2.0",
+    "@types/react": "~19.3.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "esbuild": "0.28.2",
     "three": "0.187.0",
-    "typescript": "~5.9.2"
+    "typescript": "~6.0.3",
+    "@types/node": "^24.0.0"
   },
   "expo": {
     "install": {
