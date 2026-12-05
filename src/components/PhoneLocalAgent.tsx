@@ -11,6 +11,7 @@ import { MAX_AGENT_REQUEST, parsePhoneDecision, phoneActionCommand, phoneAgentPr
 import { runInTermux, termuxState } from "../lib/termux"
 import { publicRepoName, readPublicGithubRepo, trustedBrowserHosts, trustedBrowserUrl, type PhoneOnlineAction } from "../lib/phone-online-connectors"
 import { useSpeech } from "../lib/speech"
+import { callPhoneMcpTool, type PhoneMcpBinding } from "../lib/phone-mcp"
 
 interface Props {
   model: HfFile
@@ -18,10 +19,13 @@ interface Props {
   threads: number
   busy: boolean
   runLocked: (fn: () => Promise<void>) => Promise<void>
+  mcpBinding?: PhoneMcpBinding | null
 }
-type LocalAction = Exclude<PhoneAction, { tool: PhoneOnlineAction["tool"] }>
-type PendingAction = LocalAction | PhoneOnlineAction
-const isOnline = (a: PendingAction): a is PhoneOnlineAction => a.tool === "github_public_repo" || a.tool === "open_trusted_https"
+type LocalAction = Exclude<PhoneAction, { tool: PhoneOnlineAction["tool"] | "mcp_bound_read" }>
+type McpAction = { tool: "mcp_bound_read"; binding: PhoneMcpBinding }
+type PendingAction = LocalAction | PhoneOnlineAction | McpAction
+const isOnline = (a: PendingAction): a is PhoneOnlineAction | McpAction =>
+  a.tool === "github_public_repo" || a.tool === "open_trusted_https" || a.tool === "mcp_bound_read"
 
 const SSH_PROFILE_KEY = "agentlink-phone-ssh-profile-v1"
 
@@ -29,7 +33,7 @@ export default function PhoneLocalAgent(props: Props) {
   return <PhoneAgentPanel key={props.model.sha256} {...props} />
 }
 
-function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
+function PhoneAgentPanel({ model, context, threads, busy, runLocked, mcpBinding }: Props) {
   const p = useTheme()
   const { i18n } = useTranslation()
   const ru = (i18n.resolvedLanguage ?? i18n.language).startsWith("ru")
@@ -55,7 +59,9 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
   }, [])
   const live = () => mounted.current && AppState.currentState === "active"
   const keyFor = (tool: PhoneAction["tool"]) => phoneGrantKey(model.sha256, tool, sshAlias)
-  const description = (action: PendingAction) => action.tool === "github_public_repo"
+  const description = (action: PendingAction) => action.tool === "mcp_bound_read"
+    ? l("Вызвать инструмент MCP: ", "Call MCP tool: ") + action.binding.tool + "\n" + action.binding.endpoint
+    : action.tool === "github_public_repo"
     ? l("Прочитать общедоступные сведения GitHub: ", "Read public GitHub repository metadata: ") + action.repo
     : action.tool === "open_trusted_https" ? l("Открыть в браузере: ", "Open in browser: ") + action.url
     : action.tool === "git_status"
@@ -72,6 +78,15 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
   }
   const execute = async (action: PendingAction) => {
     if (!live()) return
+    if (action.tool === "mcp_bound_read") {
+      if (mcpBinding?.endpoint !== action.binding.endpoint || mcpBinding.tool !== action.binding.tool) {
+        setResult(l("Подключение MCP изменилось. Ничего не выполнено.", "The MCP binding changed. Nothing ran."))
+        return
+      }
+      const output=await callPhoneMcpTool(action.binding,expoFetch)
+      if(mounted.current)setResult(output)
+      return
+    }
     if (action.tool === "open_trusted_https") {
       if (trustedBrowserUrl(action.url) !== action.url) throw new Error(l("Недоверенный адрес.", "Untrusted web address."))
       await Linking.openURL(action.url)
@@ -121,7 +136,7 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
   const propose = () => run(async () => {
     setPending(null)
     setResult("")
-    const out = await generatePhoneChat(model, [phoneAgentPrompt(request, !!sshAlias, !!publicRepoName(githubDraft), !!trustedBrowserUrl(browserDraft))], context, threads, 512)
+    const out = await generatePhoneChat(model, [phoneAgentPrompt(request, !!sshAlias, !!publicRepoName(githubDraft), !!trustedBrowserUrl(browserDraft), !!mcpBinding)], context, threads, 512)
     if (out.cancelled || !mounted.current) return
     const decision = parsePhoneDecision(out.text)
     if (!decision) {
@@ -129,6 +144,11 @@ function PhoneAgentPanel({ model, context, threads, busy, runLocked }: Props) {
       return
     }
     if ("answer" in decision) { setResult(decision.answer); return }
+    if (decision.action.tool === "mcp_bound_read") {
+      if(mcpBinding)setPending({tool:"mcp_bound_read",binding:mcpBinding})
+      else setResult(l("Сначала подключи инструмент MCP.", "Set up an MCP tool first."))
+      return
+    }
     if (decision.action.tool === "github_public_repo" || decision.action.tool === "open_trusted_https") {
       stageOnline(decision.action.tool)
       return

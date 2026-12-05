@@ -9,6 +9,8 @@ import {MAX_PHONE_PROMPT_CHARS,phoneContext,recordPhoneTurn,type PhoneHistory} f
 import {assessPhoneModel,ggufQuantization,hubPopularity,mainGgufVariants,phoneCatalogue,pickPhoneVariant} from "../src/lib/phone-model-advisor"
 import {modelFiles,validModel,type HfFile} from "../src/lib/phone-models"
 import PhoneLocalAgent from "../src/components/PhoneLocalAgent"
+import PhoneMcpSettings from "../src/components/PhoneMcpSettings"
+import type {PhoneMcpBinding} from "../src/lib/phone-mcp"
 
 const LIBRARY_KEY="agentlink-local-model-library-v1"
 const BENCH_KEY="agentlink-local-benchmarks-v1"
@@ -20,6 +22,7 @@ export default function PhoneModels(){
  const [sort,setSort]=useState<"fit"|"likes"|"downloads">("fit")
  const [repo,setRepo]=useState(""),[chosen,setChosen]=useState<HfFile|null>(null),[stats,setStats]=useState<PhoneStats|null>(null)
  const [prompt,setPrompt]=useState(""),[status,setStatus]=useState("")
+ const [mcpBinding,setMcpBinding]=useState<PhoneMcpBinding|null>(null)
  const [histories,setHistories]=useState<PhoneHistory>(()=>new Map())
  const [chatBusy,setChatBusy]=useState(false)
  const chatRunning=useRef(false)
@@ -160,7 +163,8 @@ export default function PhoneModels(){
  <TextInput editable={!busy} multiline style={[input,{minHeight:100}]} value={prompt} onChangeText={setPrompt} placeholder={w("prompt")} placeholderTextColor={p.muted} maxLength={MAX_PHONE_PROMPT_CHARS}/>
  {btn(chat.send,generate,!prompt.trim()||!installed||!stats?.engine)}
  {btn(w("phoneBenchmark"),bench,!installed||!stats?.engine)}{rate&&<Text style={text}>Prompt {rate.promptPerSecond?.toFixed(1)??"—"} t/s · Generation {rate.generationPerSecond?.toFixed(1)??"—"} t/s</Text>}
- {installed&&stats?.engine&&<PhoneLocalAgent model={chosen} context={context} threads={threads} busy={busy} runLocked={run}/>}</View>}
+ {installed&&stats?.engine&&<PhoneLocalAgent model={chosen} context={context} threads={threads} busy={busy} runLocked={run} mcpBinding={mcpBinding}/>}</View>}
+ <View style={box}><PhoneMcpSettings disabled={busy} onBinding={setMcpBinding}/></View>
   <View style={box}><Text style={title}>{w("benchmarkHistory")}</Text>{benchmarks.length===0?<Text style={text}>{w("noBenchmarks")}</Text>:benchmarks.slice(0,15).map((b,i)=><View key={b.hash+":"+b.at+":"+i} style={{borderBottomWidth:1,borderColor:p.border,paddingVertical:8}}><Text style={text}>{b.model}</Text><Text style={{color:p.muted}}>{new Date(b.at).toLocaleString()} · {b.soc} · {b.context} ctx · {b.threads} CPU</Text><Text style={text}>Prompt {b.promptPerSecond?.toFixed(1)??"—"} t/s · Generation {b.generationPerSecond?.toFixed(1)??"—"} t/s · {(b.elapsedMs/1000).toFixed(1)} s</Text></View>)}{benchmarks.length>0&&btn(w("clearBenchmarks"),()=>Alert.alert(w("clearBenchmarks"),"",[{text:t("common.cancel"),style:"cancel"},{text:w("confirm"),onPress:()=>void run(async()=>{await AsyncStorage.removeItem(BENCH_KEY);setBenchmarks([])})}]))}</View>
   {busy&&<View style={box}><Text style={text}>{w("working")}{progress&&progress.total>0? " · "+Math.floor(progress.bytes/progress.total*100)+"%":""}</Text><TouchableOpacity onPress={()=>void cancelLocal().catch(()=>{})}><Text style={{color:p.amber,padding:10}}>{t("common.cancel")}</Text></TouchableOpacity></View>}{status?<Text selectable style={text}>{status}</Text>:null}
  </ScrollView>

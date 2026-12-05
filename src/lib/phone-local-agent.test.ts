@@ -37,6 +37,14 @@ test("the prompt advertises SSH only after a profile is selected", () => {
   assert.throws(() => phoneAgentPrompt("x".repeat(1801)))
 })
 
+test("MCP is opt-in and the model cannot choose the endpoint or tool name", () => {
+  assert.doesNotMatch(phoneAgentPrompt("Check endpoint"), /mcp_bound_read/)
+  assert.match(phoneAgentPrompt("Check endpoint",false,false,false,true), /mcp_bound_read/)
+  assert.deepEqual(parsePhoneDecision('{"tool":"mcp_bound_read"}'),{action:{tool:"mcp_bound_read"}})
+  assert.equal(parsePhoneDecision('{"tool":"mcp_bound_read","name":"write","endpoint":"https://example.test/mcp"}'),null)
+  assert.throws(()=>phoneGrantKey("a".repeat(64),"mcp_bound_read"))
+})
+
 test("saved authorization scope depends on the exact model and exact supported tool", () => {
   assert.notEqual(phoneGrantKey("a".repeat(64), "git_status"), phoneGrantKey("b".repeat(64), "git_status"))
   assert.notEqual(phoneGrantKey("a".repeat(64), "git_status"), phoneGrantKey("a".repeat(64), "python_check"))
