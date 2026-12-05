@@ -15,6 +15,7 @@ import {
   Wrench,
 } from "lucide-react"
 import { t, type Lang } from "../i18n"
+import { AcpProjectFilesAction } from "../components/AcpProjectFiles"
 import { MarkdownView } from "../components/MarkdownView"
 import { DiffViewer } from "../components/DiffViewer"
 import {
@@ -507,13 +508,15 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
               {activeAgent ? `${activeAgent.name || activeAgent.agent}` : t(lang, "acpTitle")}
             </div>
             {activeAgent && (
-              <div style={{ fontSize: 11, color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
-                {activeAgent.cwd}
+              <div className="acp-cwd-label" title={activeAgent.cwd}>
+                {lang === "ru" ? "Папка сеанса:" : "Session folder:"} {activeAgent.cwd || (lang === "ru" ? "не указана" : "not recorded")}
               </div>
             )}
           </div>
           {activeAgent && (
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <AcpProjectFilesAction key={activeAgent.id + ":" + activeAgent.cwd} lang={lang}
+                bridgeId={activeAgent.id} cwd={activeAgent.cwd} launcherOnline={launcherOnline} exited={activeAgent.exited} />
               {handshakeBadge()}
               {!activeAgent.exited && (
                 <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleStopAgent(activeAgent.id)}>
@@ -530,6 +533,9 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
             <div className="empty-state">
               <Bot size={38} opacity={0.35} />
               <div>{t(lang, "acpSelectAgent")}</div>
+              <small style={{ maxWidth: 450 }}>{lang === "ru"
+                ? "Файлы проекта доступны для сеансов, подключённых через лаунчер AgentLink. Чат, открытый только в окне Codex или Antigravity, здесь не появится."
+                : "Project files are available for sessions connected through the AgentLink launcher. A chat open only in the Codex or Antigravity desktop app will not appear here."}</small>
             </div>
           ) : (
             <>
