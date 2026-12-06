@@ -1,10 +1,11 @@
 {
   "schema_version": 1,
   "name": "AgentLink",
-  "description": "Windows workspace and Android companion for coding agents on a computer you control.",
+  "description": "Windows, Linux and Android workspace for coding agents and local models.",
   "homepage": "https://jainikdroid-bit.github.io/AgentLink/",
   "platforms": [
     "Windows",
+    "Linux",
     "Android"
   ],
   "official_downloads": "https://jainikdroid-bit.github.io/AgentLink/download/",
@@ -33,5 +34,21 @@
   },
   "requirements": {
     "remote_pc_sessions": "The agent host must be running and reachable. Agent/provider sign-in and permissions are separate."
+  },
+  "distribution": {
+    "github_releases": "https://github.com/jainikdroid-bit/AgentLink/releases",
+    "github_pages": "https://jainikdroid-bit.github.io/AgentLink/",
+    "gitlab_pages": "https://jainikdroid.gitlab.io/agentlink-site/"
+  },
+  "release": {
+    "version": "0.29.1",
+    "links": {
+      "github": "https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.29.1",
+      "gitlab": "https://gitlab.com/jainikdroid/agentlink-site/-/releases/v0.29.1"
+    },
+    "sha256": {
+      "github": "https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.29.1/SHA256SUMS-0.29.1",
+      "gitlab": "https://gitlab.com/jainikdroid/agentlink-site/-/releases/v0.29.1/downloads/SHA256SUMS-0.29.1"
+    }
   }
 }

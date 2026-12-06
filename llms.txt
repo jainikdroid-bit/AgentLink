@@ -23,3 +23,6 @@ Remote sessions require a running and reachable host. Provider authentication is
 
 - [Privacy](https://jainikdroid-bit.github.io/AgentLink/privacy/): Data and permissions.
 - [Release notes](https://github.com/jainikdroid-bit/AgentLink/releases): Version-specific changes.
+
+- [Current release on GitHub](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.29.1)
+- [Current release on GitLab](https://gitlab.com/jainikdroid/agentlink-site/-/releases/v0.29.1)

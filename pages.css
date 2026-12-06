@@ -72,3 +72,6 @@ details p { padding-left: 1rem }
 @media (max-width: 370px) { .actions .button { width: 100% } }
 
 .platform .button + p { margin-top: .65rem }
+
+.release-grid { display:grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1.35fr) minmax(0,.8fr); gap:1rem; align-items:start }
+@media (max-width: 760px) { .release-grid { grid-template-columns: 1fr } }

@@ -26,3 +26,15 @@
 ## Кратко по-русски
 
 AgentLink — рабочее пространство Windows и приложение Android для подключения к агентам на вашем компьютере. Подключение идёт через доверенную локальную сеть или Tailscale. Для доступа к удалённой сессии компьютер должен оставаться включённым. Некоторые GGUF-модели можно запускать прямо на Android. Публичный сайт не получает доступ к сессиям и не предоставляет API запуска агентов.
+
+## Current release
+
+Release v0.29.1 · Windows, Linux and Android.
+
+- [GitHub release](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.29.1)
+- [GitLab release](https://gitlab.com/jainikdroid/agentlink-site/-/releases/v0.29.1)
+
+- Windows and Linux: unload a running AgentLink-managed model from Computer Resources or Local Studio, or from the local chat when the action is available.
+- Android: stop on-device generation from Models, or unload a supported paired computer model from its local chat. This leaves the chat and model files in place.
+- New managed local setups use a 15-minute idle unload default. The timer does not interrupt an active generation.
+- Install using the files listed under Assets. Automatically generated source archives contain only the public repository, not the source of the current desktop binaries.
