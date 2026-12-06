@@ -1,1 +1,2 @@
 Synthetic AgentLink GitHub QA fixture. No project code or credentials.
+AgentLink local-agent push test marker.
