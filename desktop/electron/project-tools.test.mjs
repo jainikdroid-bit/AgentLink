@@ -71,6 +71,16 @@ describe("project-tools: project rules read/write & path traversal protection", 
     assert.equal(readProjectRules({ dir: otherDir }).files.find((f) => f.fileName === fileName)?.exists, false)
   })
 
+  it("reads only the requested note and rejects oversized handoff attachments", () => {
+    const dir = makeTempDir()
+    const fileName = ".agentlink-handoff.md"
+    const request = { dir, fileName }
+    assert.equal(writeProjectRules({ ...request, text: "Ready for review" }).ok, true)
+    assert.deepEqual(readProjectRules(request).files, [{ fileName, exists: true, text: "Ready for review" }])
+    assert.equal(writeProjectRules({ ...request, text: "я".repeat(4097) }).ok, true)
+    assert.equal(readProjectRules(request).ok, false)
+  })
+
   it("blocks path traversal and non-allowlisted filenames", () => {
     const dir = makeTempDir()
     const forbidden = [

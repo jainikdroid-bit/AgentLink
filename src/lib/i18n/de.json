@@ -293,6 +293,11 @@
       "failedTitle": "Verbindung nicht möglich"
     }
   },
+  "network": {
+    "title": "Karte",
+    "legend": "Hervorgehobene Verbindungen sind erreichbar. Der Status wird automatisch aktualisiert.",
+    "launcher": "AgentLink-Launcher"
+  },
   "nav": {
     "sessionsTab": "Sitzungen",
     "connectionsTab": "Verbindungen",

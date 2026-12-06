@@ -273,6 +273,7 @@ export interface ProjectRuleFile {
 
 export interface ReadProjectRulesOptions {
   dir: string
+  fileName?: ProjectRuleFileName
 }
 
 export interface ReadProjectRulesResult {
@@ -427,7 +428,44 @@ export interface McpRegistrySearchResult {
   error?: "invalid-query" | "registry-busy" | "registry-unavailable"
 }
 
+export interface McpInstallInput {
+  id: string
+  title: string
+  url: string
+  transport: "streamable-http" | "sse"
+}
+export interface InstalledMcpServer extends McpInstallInput {
+  authorization: "none" | "authorized"
+  updatedAt: number
+}
+export interface AgentNetworkState {
+  proxy: { enabled: boolean; listening: boolean; port?: number }
+  installed: InstalledMcpServer[]
+}
+export interface AgentNetworkActionResult {
+  ok: boolean
+  error?: string
+  state?: AgentNetworkState
+  pendingAuthorization?: boolean
+}
+export interface AgentNetworkConnection {
+  ok: boolean
+  url?: string
+  bearer?: string
+  error?: string
+}
 export interface AgentLinkBridge {
+  /** Machine-local MCP broker and official public registry. List/install do not contact upstreams. */
+  network: {
+    list(): Promise<AgentNetworkState>
+    searchRegistry(options?: McpRegistrySearchOptions): Promise<McpRegistrySearchResult>
+    install(input: McpInstallInput): Promise<AgentNetworkActionResult>
+    remove(id: string): Promise<AgentNetworkActionResult>
+    authorize(id: string): Promise<AgentNetworkActionResult>
+    setProxyEnabled(enabled: boolean): Promise<AgentNetworkActionResult>
+    connection(id: string): Promise<AgentNetworkConnection>
+  }
+
   /** Search public metadata from the official MCP Registry; does not connect or install. */
   searchMcpRegistry(options?: McpRegistrySearchOptions): Promise<McpRegistrySearchResult>
 

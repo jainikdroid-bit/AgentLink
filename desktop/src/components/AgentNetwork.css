@@ -1,0 +1,57 @@
+/* Connection monitor: quiet lines, compact rows and operational statuses. */
+.network-monitor .network-heading { margin-bottom: 16px; }
+.network-heading .network-actions { justify-content: flex-end; }
+.network-topology { max-width: 1080px; margin-inline: auto; min-width: 0; }
+.network-origin { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; }
+.network-origin > p { font-size: 11px; color: var(--muted); margin: 0 0 5px 25px; overflow-wrap: anywhere; }
+.network-lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-top: 15px; position: relative; }
+.network-lanes::before { content: ""; height: 15px; position: absolute; top: 0; left: 25%; right: 25%; border-inline: 1px solid var(--border); border-top: 1px solid var(--border); pointer-events: none; }
+.network-lane { border: 1px solid var(--border); border-radius: 6px; min-width: 0; }
+.network-lane-head { background: var(--surface); padding: 3px 9px; }
+.network-lane-body { padding: 8px 9px; border-top: 1px solid var(--border); }
+.network-lane-body > p { color: var(--muted); padding: 6px 0; margin: 0; }
+.network-line-node { display: grid; grid-template-columns: auto minmax(0, 1fr) max-content; align-items: center; gap: 8px; min-height: 34px; }
+.network-line-node + .network-line-node { border-top: 1px solid var(--border); }
+.network-line-node > strong, .network-mcp-name { overflow-wrap: anywhere; font-size: 12px; }
+.network-line-icon { color: var(--muted); display: grid; place-items: center; }
+.network-line-status, .network-inline-status { display: inline-flex; gap: 5px; align-items: center; color: var(--muted); font-size: 11px; }
+.network-line-status i, .network-inline-status i { border-radius: 50%; width: 6px; height: 6px; flex-shrink: 0; background: var(--muted); }
+.network-line-node:is([data-state=online], [data-state=running]) i, .network-inline-status[data-on=true] i { background: var(--green); }
+.network-line-node:is([data-state=offline], [data-state=failed]) i { background: var(--red); }
+.network-line-node[data-state=auth] i { background: var(--amber); }
+.network-proxy { border-block: 1px solid var(--border); margin-top: 17px; padding: 12px 0; display: grid; gap: 8px; }
+.network-row-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.network-row-heading > h2, .network-mcp h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.network-proxy p, .network-mcp p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.network-proxy-list, .network-mcp-list { list-style: none; margin: 0; padding: 0; }
+.network-proxy-list { max-width: 520px; }
+.network-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.network-address { color: var(--cyan); font-family: var(--font-mono); overflow-wrap: anywhere; }
+.network-mcp { display: grid; gap: 12px; }
+.network-mcp-section { display: grid; gap: 7px; padding: 10px 0; border-top: 1px solid var(--border); }
+.network-mcp-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; border-top: 1px solid var(--border); padding: 8px 0; }
+.network-mcp-list > li > .network-actions { justify-content: flex-end; }
+.network-mcp-list small { color: var(--muted); font-size: 11px; }
+.network-mcp-name { display: grid; gap: 3px; min-width: 0; }
+.network-mcp-search { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+.network-mcp-search .input { min-width: min(100%, 220px); flex: 1; }
+.network-mcp-manual summary { width: fit-content; color: var(--cyan); cursor: pointer; }
+.network-mcp-manual-form { display: flex; gap: 7px; align-items: end; flex-wrap: wrap; padding-top: 8px; }
+.network-mcp-manual-form label { display: grid; gap: 4px; min-width: min(100%, 170px); flex: 1; }
+.network-mcp-manual-form input { width: 100%; }
+.network-mcp-review, .network-mcp-copy { display: grid; gap: 6px; background: var(--bg); border-left: 2px solid var(--cyan); padding: 8px; }
+.network-mcp-copy { grid-column: 1 / -1; }
+.network-mcp-copy .btn { width: max-content; }
+.network-proxy .network-error, .network-mcp .network-error { color: var(--red); }
+@media (max-width: 760px) {
+  .network-lanes { grid-template-columns: 1fr; }
+  .network-lanes::before { display: none; }
+  .network-monitor .network-heading { flex-wrap: wrap; }
+}
+.mcp-panel { display: grid; gap: 8px; }
+.mcp-panel-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.mcp-panel-tabs .btn[aria-pressed=true] { border-color: var(--cyan); color: var(--cyan); }
+.network-mcp-dialog { width: min(720px, calc(100vw - 32px)); max-height: 85dvh; position: fixed; box-sizing: border-box; padding: 0; color: var(--text); }
+.network-mcp-dialog::backdrop { background: rgb(3 5 10 / 65%); }
+.network-dialog-content { padding: 10px 15px 15px; }
+.network-dialog-close { display: flex; justify-content: flex-end; }

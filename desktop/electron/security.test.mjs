@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import crypto from "node:crypto"
+import path from "node:path"
 import { describe, it } from "node:test"
 import { paletteFor, THEME_IDS } from "../shared/theme-colors.ts"
 import {
@@ -248,7 +249,7 @@ describe("security: PTY WebSocket URL & headers, attachments, and notifications"
     assert.equal(detectAttachmentMime("unknown.bin"), "application/octet-stream")
 
     const buf = Buffer.from("hello world", "utf8")
-    const att = buildAttachmentFromBuffer("C:\\tmp\\notes.md", buf)
+    const att = buildAttachmentFromBuffer(path.join("tmp", "notes.md"), buf)
     assert.equal(att.name, "notes.md")
     assert.equal(att.mime, "text/markdown")
     assert.equal(att.size, buf.length)

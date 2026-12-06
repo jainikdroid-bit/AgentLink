@@ -51,6 +51,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="network"
+        options={{
+          title: t("network.title"),
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name="share-social-outline" size={size} color={typeof color === "string" ? color : focused ? palette.cyan : palette.muted} />,
+        }}
+      />
+      <Tabs.Screen
         name="settings"
         options={{
           title: t("nav.settingsTab"),

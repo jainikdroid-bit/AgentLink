@@ -132,6 +132,11 @@ export default function SessionScreen() {
 
   const { authenticateForMessage } = useAuth()
   const { client, clientForDirectory, activeConnection } = useConnections()
+  const mapSession = useRef<{ id: string; connectionId: string } | null>(null)
+  if (mapSession.current?.id !== id && currentSession?.id === id && activeConnection?.id) {
+    mapSession.current = { id, connectionId: activeConnection.id }
+  }
+  const mapConnectionId = mapSession.current?.id === id ? mapSession.current.connectionId : undefined
   const isFocused = useIsFocused()
   const pcModelStartup = useSettings((state) => state.pcModelStartup)
 
@@ -911,6 +916,10 @@ ${text}` : text)
             flatListRef.current?.scrollToEnd({ animated: true })
           }}
           onClose={() => setShowInfo(false)}
+          onOpenNetwork={mapConnectionId ? () => {
+            setShowInfo(false)
+            router.push({ pathname: "/(tabs)/network", params: { connectionId: mapConnectionId } })
+          } : undefined}
         />
 
         {/* Full-screen selectable text (message action sheet -> "Select text") */}

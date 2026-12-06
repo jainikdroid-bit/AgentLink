@@ -60,7 +60,7 @@ try {
   delete env.ELECTRON_RUN_AS_NODE
   child = spawn(exe, [
     "--user-data-dir=" + profile, "--remote-debugging-address=127.0.0.1",
-    "--remote-debugging-port=0", "--disable-background-networking", "--hidden",
+    "--remote-debugging-port=0", "--disable-background-networking", "--disable-gpu", "--hidden",
   ], { env, windowsHide:true, stdio:"ignore" })
   let launchError
   child.once("error", err => { launchError = err })
@@ -160,8 +160,42 @@ try {
   assert.equal(await evaluate('Boolean(document.querySelector("#offline-model-catalog"))'), true)
   assert.ok(requests.some(r => r.method === "GET" && r.pathname === "/hardware"))
   assert.ok(requests.every(r => r.method === "GET"), "smoke test never mutates the mock launcher")
+
+  // Proxy controls use a fresh local profile and never contact registry providers here.
+  const network = () => evaluate("window.agentLink.network.list()")
+  assert.equal((await network()).proxy.enabled, false)
+  await clickNav("Connections map")
+  await waitFor("connections topology and proxy controls", () => evaluate('document.querySelectorAll(".network-lane").length === 2 && Boolean(document.querySelector(".network-proxy button"))'))
+  const clickText = (selector, label) => evaluate(`(() => {
+    const control = [...document.querySelectorAll(${JSON.stringify(selector)})].find(x => x.textContent.trim() === ${JSON.stringify(label)})
+    if (!control) return false
+    control.click()
+    return true
+  })()`)
+  assert.ok(await clickText(".network-proxy button", "Enable proxy"))
+  await waitFor("explicit proxy approval", () => evaluate('Boolean(document.querySelector(".network-mcp-review"))'))
+  assert.equal((await network()).proxy.listening, false, "review does not start the proxy")
+  assert.ok(await clickText(".network-proxy button", "Confirm enable"))
+  const proxy = await waitFor("loopback-only proxy bound", async () => {
+    const status = (await network()).proxy
+    return status.listening && status.port ? status : null
+  })
+  await waitFor("loopback address visible", () => evaluate(`document.querySelector(".network-address")?.textContent === "127.0.0.1:${proxy.port}"`))
+  assert.ok(await clickText(".network-proxy button", "Disable proxy"))
+  await waitFor("local proxy is stopped", async () => !(await network()).proxy.enabled && !(await network()).proxy.listening)
+
+  assert.ok(await clickText(".network-lane-body button", "OpenCode MCP"))
+  await waitFor("top-layer MCP dialog", () => evaluate('Boolean(document.querySelector("dialog[open] .mcp-panel-tabs"))'))
+  assert.ok(await clickText(".mcp-panel-tabs button", "OpenCode Store"), "published OpenCode Store still present")
+  await waitFor("legacy Store search entry", () => evaluate('Boolean(document.querySelector(".mcp-store-controls input[type=search]"))'))
+  assert.ok(await clickText(".mcp-panel-tabs button", "Import"), "published import still present")
+  assert.ok(await clickText(".mcp-panel-tabs button", "AgentLink & catalog"))
+  await waitFor("new AgentLink catalog", () => evaluate('Boolean(document.querySelector("dialog[open] input[type=search]"))'))
+  await evaluate('document.querySelector("dialog[open]").dispatchEvent(new Event("cancel", {cancelable:true}))')
+  await waitFor("modal closes and retains connection map", () => evaluate('!document.querySelector("dialog[open]") && Boolean(document.querySelector(".network-proxy"))'))
+  assert.ok(requests.every(r => r.method === "GET"), "smoke test never mutates the mock launcher")
   const report = {
-    ok:true, appVersion:config.appVersion, packagedFile:true, isolatedProfile:true, hardwareFixture:true, toolsDockFixture:true,
+    ok:true, appVersion:config.appVersion, packagedFile:true, isolatedProfile:true, hardwareFixture:true, toolsDockFixture:true, localMcpProxyFixture:true, mcpTabsVerified:true,
     candidates:inventory.map(c => ({ id:c.id, gui:c.gui.running, cli:c.cli.running })),
     setupInstallerRun:false, realModelStarted:false, workspaceActions:false,
   }

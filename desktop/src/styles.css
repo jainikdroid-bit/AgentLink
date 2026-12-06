@@ -828,6 +828,28 @@ button {
   flex-wrap: wrap;
   gap: 8px;
 }
+.acp-handoff {
+  margin-bottom: 8px;
+}
+
+.acp-handoff-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.acp-handoff pre {
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 6px 0 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
 .composer-box {
   display: flex;
   align-items: flex-end;

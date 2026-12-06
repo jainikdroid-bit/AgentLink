@@ -293,6 +293,11 @@
       "failedTitle": "Impossible de se connecter"
     }
   },
+  "network": {
+    "title": "Carte",
+    "legend": "Les routes en surbrillance sont accessibles. Les états se mettent à jour automatiquement.",
+    "launcher": "Lanceur AgentLink"
+  },
   "nav": {
     "sessionsTab": "Sessions",
     "connectionsTab": "Connexions",

@@ -10,6 +10,7 @@ import {
   Layers3,
   PanelRight,
   MessageSquare,
+  Network,
   PanelLeft,
   Plus,
   Plug,
@@ -19,12 +20,14 @@ import {
   Terminal,
   X,
 } from "lucide-react"
+import { version as packageVersion } from "../package.json"
 import type { AutoApproveConfig, DesktopConfig, LocalProbeResult, SaveConfigPatch } from "../shared/ipc-types"
 import { applyTheme, resolveTheme, type ThemeId } from "./themes"
 import { t, type Lang } from "./i18n"
 import { ToastStack, type ToastItem } from "./components/Toast"
 import { TerminalDrawer } from "./components/TerminalDrawer"
 import { CommandPalette } from "./components/CommandPalette"
+import type { McpPanelTab } from "./components/McpPanel"
 import { AttentionBar, type AttentionSessionItem } from "./components/AttentionBar"
 import { ToolsDock, dockShortcuts, type DockProject, type ToolDockTab } from "./components/ToolsDock"
 import { ChatsView } from "./views/ChatsView"
@@ -35,6 +38,7 @@ import { PcClientsView } from "./views/PcClientsView"
 import { PcWorkflowView } from "./views/PcWorkflowView"
 import { PcRuntimeView } from "./views/PcRuntimeView"
 import { AutomationsView } from "./views/AutomationsView"
+import { NetworkView } from "./views/NetworkView"
 import { SettingsView } from "./views/SettingsView"
 import {
   listProjects,
@@ -46,7 +50,7 @@ import {
 
 const McpPanel = lazy(() => import("./components/McpPanel").then(module => ({ default: module.McpPanel })))
 
-type NavSection = "chats" | "acp" | "workspace" | "server" | "runtime" | "clients" | "automations" | "settings"
+type NavSection = "chats" | "acp" | "workspace" | "server" | "runtime" | "clients" | "network" | "automations" | "settings"
 
 const DEFAULT_CONFIG: DesktopConfig = {
   theme: "system",
@@ -64,15 +68,15 @@ const DEFAULT_CONFIG: DesktopConfig = {
   launchAtLogin: false,
   autoApprove: { read: false, edit: false, safeCommands: false },
   compactChatMode: false,
-  appVersion: "0.27.5",
+  appVersion: packageVersion,
 }
 
 export const App: React.FC = () => {
   const [config, setConfig] = useState<DesktopConfig>(DEFAULT_CONFIG)
   const [nav, setNav] = useState<NavSection>("chats")
   const [probe, setProbe] = useState<LocalProbeResult | null>(null)
-  const [remoteServerOnline, setRemoteServerOnline] = useState(false)
-  const [remoteLauncherOnline, setRemoteLauncherOnline] = useState(false)
+  const [remoteServerOnline, setRemoteServerOnline] = useState<boolean | null>(null)
+  const [remoteLauncherOnline, setRemoteLauncherOnline] = useState<boolean | null>(null)
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const toastIdRef = useRef(1)
 
@@ -85,6 +89,7 @@ export const App: React.FC = () => {
   const toolsToggle = useRef<HTMLButtonElement>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [mcpModalOpen, setMcpModalOpen] = useState(false)
+  const [mcpTab, setMcpTab] = useState<McpPanelTab>("agentlink")
   const mcpDialog = useRef<HTMLDialogElement>(null)
   const mcpEntry = useRef<HTMLButtonElement>(null)
   const mcpClose = useRef<HTMLButtonElement>(null)
@@ -112,8 +117,9 @@ export const App: React.FC = () => {
   const lang: Lang = config.language === "en" ? "en" : "ru"
   const connectionKey = JSON.stringify([config.mode, config.localConnectDir, config.remoteServerUrl, config.remoteLauncherUrl, config.remoteLauncherPort])
   latestConnection.current = connectionKey
-  const openMcp = useCallback(() => {
+  const openMcp = useCallback((tab: McpPanelTab = "agentlink") => {
     mcpReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setMcpTab(tab)
     setMcpModalOpen(true)
   }, [])
   const closeMcp = useCallback(() => {
@@ -210,8 +216,8 @@ export const App: React.FC = () => {
   }, [refreshProbe])
 
   const connectionChecked = configReady && checkedConnection === connectionKey
-  const serverOnline = connectionChecked && (config.mode === "local" ? Boolean(probe?.serverHealthy) : remoteServerOnline)
-  const launcherOnline = connectionChecked && (config.mode === "local" ? Boolean(probe?.launcherHealthy) : remoteLauncherOnline)
+  const serverOnline = connectionChecked && (config.mode === "local" ? Boolean(probe?.serverHealthy) : remoteServerOnline === true)
+  const launcherOnline = connectionChecked && (config.mode === "local" ? Boolean(probe?.launcherHealthy) : remoteLauncherOnline === true)
   const openConnection = useCallback(() => setNav(config.mode === "local" ? "server" : "settings"), [config.mode])
   const requestNewChat = useCallback(() => {
     if (!connectionChecked) return
@@ -229,6 +235,8 @@ export const App: React.FC = () => {
     : serverOnline ? t(lang, "newSession") : (lang === "ru" ? "Подключить OpenCode" : "Connect OpenCode")
   const mcpLabel = lang === "ru" ? "Инструменты MCP" : "MCP tools"
   const remoteHost = (() => { try { return new URL(config.remoteLauncherUrl || config.remoteServerUrl).host } catch { return "" } })()
+  const serverReachable = connectionChecked ? config.mode === "local" ? probe?.serverHealthy ?? null : remoteServerOnline : null
+  const launcherReachable = connectionChecked ? config.mode === "local" ? probe?.launcherHealthy ?? null : remoteLauncherOnline : null
 
   useEffect(() => {
     if (!serverOnline) return
@@ -304,6 +312,7 @@ export const App: React.FC = () => {
     { id: "acp", label: t(lang, "navAcp"), icon: <Bot size={17} /> },
     { id: "workspace", label: t(lang, "navWorkspace"), icon: <FolderGit2 size={17} /> },
     { id: "automations", label: t(lang, "navAutomations"), icon: <Clock size={17} /> },
+    { id: "network", label: t(lang, "navNetwork"), icon: <Network size={17} /> },
     { id: "server", label: t(lang, "navServer"), icon: <Server size={17} /> },
     { id: "clients", label: lang === "ru" ? "Клиенты на ПК" : "PC clients", icon: <Layers3 size={17} /> },
     { id: "runtime", label: lang === "ru" ? "Модели и нагрузка" : "Models & hardware", icon: <Activity size={17} /> },
@@ -398,7 +407,7 @@ export const App: React.FC = () => {
                 <Terminal size={16} />
                 <span>{t(lang, "terminalBtn")}</span>
               </button>
-              <button ref={mcpEntry} type="button" className="context-icon" onClick={openMcp} title={mcpLabel}
+              <button ref={mcpEntry} type="button" className="context-icon" onClick={() => openMcp()} title={mcpLabel}
                 aria-label={mcpLabel} aria-haspopup="dialog">
                 <Plug size={16} aria-hidden="true" />
                 <span>MCP</span>
@@ -441,6 +450,7 @@ export const App: React.FC = () => {
                 <AcpView
                   lang={lang}
                   workspaceDir={config.workspaceDir}
+                  localConnection={config.mode === "local"}
                   launcherOnline={launcherOnline}
                   onProjectContext={setAcpProject}
                   onNotify={notify}
@@ -456,6 +466,21 @@ export const App: React.FC = () => {
                   onSelectWorkspace={(dir) => void handleSelectWorkspace(dir)}
                   onPickWorkspace={() => void handlePickWorkspace()}
                   onNotify={notify}
+                />
+              )}
+              {nav === "network" && (
+                <NetworkView
+                  key={JSON.stringify([connectionKey, config.workspaceDir])}
+                  lang={lang}
+                  directory={config.workspaceDir || undefined}
+                  server={serverReachable}
+                  launcher={launcherReachable}
+                  onServer={openConnection}
+                  onAgents={() => setNav("acp")}
+                  onConnectors={openMcp}
+                  scopeLabel={config.mode === "local" ? t(lang, "mapThisDevice") : (() => {
+                    try { return new URL(config.remoteLauncherUrl || config.remoteServerUrl).host } catch { return undefined }
+                  })()}
                 />
               )}
               {nav === "server" && (
@@ -552,7 +577,7 @@ export const App: React.FC = () => {
           setSidebarVisible(true)
           setGlobalSearchTick((n) => n + 1)
         }}
-        onOpenMcpModal={openMcp}
+        onOpenMcpModal={() => openMcp()}
       />
 
       {mcpModalOpen && (
@@ -567,7 +592,7 @@ export const App: React.FC = () => {
               </button>
             </div>
             <Suspense fallback={<p role="status">{lang === "ru" ? "Открываю инструменты MCP…" : "Opening MCP tools…"}</p>}>
-              <McpPanel lang={lang} directory={config.workspaceDir || undefined} onNotify={notify} />
+              <McpPanel lang={lang} directory={config.workspaceDir || undefined} onNotify={notify} initialTab={mcpTab} />
             </Suspense>
           </div>
         </dialog>

@@ -186,6 +186,11 @@ function BoundAgentChat({ params }: { params: AgentRoute }) {
                 style={s.projectButton} testID="acp-project-files-open">
                 <Ionicons name="folder-open-outline" size={22} color={projectBridgeId ? palette.cyan : palette.muted}/>
               </TouchableOpacity>
+              {!!originalId && <TouchableOpacity onPress={() => router.push({ pathname: "/(tabs)/network", params: { connectionId: originalId } })}
+                style={{minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center"}} accessibilityRole="button"
+                accessibilityLabel={t("network.title")} testID="acp-bound-network">
+                <Ionicons name="share-social-outline" size={22} color={palette.cyan} />
+              </TouchableOpacity>}
               <TouchableOpacity onPress={transfer} accessibilityLabel={t("workspace.handoffFrom")}><Ionicons name="swap-horizontal-outline" size={22} color={palette.cyan}/></TouchableOpacity>
             <TouchableOpacity onPress={confirmStop} hitSlop={12} testID="acp-stop-agent">
               <Ionicons name="power-outline" size={22} color={palette.red} />

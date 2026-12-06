@@ -1,20 +1,25 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { Loader2, Plug, Power, RefreshCw, Unplug } from "lucide-react"
+import { McpNetworkView } from "./McpNetworkView"
+import "./AgentNetwork.css"
 import { t, type Lang } from "../i18n"
 import { connectMcp, disconnectMcp, listMcp, type McpServerRow } from "../lib/opencode-client"
 import { McpImportView } from "./McpImportView"
 import { McpStoreView } from "./McpStoreView"
 import "./McpStore.css"
 
+export type McpPanelTab = "opencode" | "agentlink"
+
 interface McpPanelProps {
+  initialTab?: McpPanelTab
   lang: Lang
   directory?: string
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
 }
 
-export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify }) => {
+export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify, initialTab = "opencode" }) => {
   const w = (en: string, ru: string) => lang === "ru" ? ru : en
-  const [tab, setTab] = useState<"store" | "connected" | "import">("store")
+  const [tab, setTab] = useState<"agentlink" | "opencode" | "store" | "import">(initialTab)
   const [rows, setRows] = useState<McpServerRow[]>([])
   const [loading, setLoading] = useState(false)
   const [busyName, setBusyName] = useState<string | null>(null)
@@ -32,7 +37,7 @@ export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify })
   }, [directory, lang, onNotify])
 
   useEffect(() => {
-    if (tab === "connected") void load()
+    if (tab === "opencode") void load()
   }, [load, tab])
 
   const handleToggle = async (row: McpServerRow) => {
@@ -69,25 +74,29 @@ export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify })
   }
 
   return (
-    <div className="card">
+    <div className="mcp-panel">
       <div className="card-title">
         <span className="card-title-left">
           <Plug size={16} color="var(--cyan)" />
           {t(lang, "mcpTitle")}
-          <span className="badge">{rows.length}</span>
+          {tab === "opencode" && <span className="badge">{rows.length}</span>}
         </span>
-        {tab === "connected" && <button type="button" className="btn btn-icon btn-ghost" onClick={() => void load()} title={t(lang, "refresh")}>
+        {tab === "opencode" && <button type="button" className="btn btn-icon btn-ghost" onClick={() => void load()} title={t(lang, "refresh")} aria-label={t(lang, "refresh")}>
           <RefreshCw size={13} className={loading ? "spin" : ""} />
         </button>}
       </div>
-      <nav className="mcp-store-tabs" aria-label={w("MCP sections", "Разделы MCP")}>
-        <button type="button" className="btn btn-sm" aria-pressed={tab === "store"} onClick={() => setTab("store")}>{w("Store", "Магазин")}</button>
-        <button type="button" className="btn btn-sm" aria-pressed={tab === "connected"} onClick={() => setTab("connected")}>{w("Connected servers", "Подключённые")}</button>
-        <button type="button" className="btn btn-sm" aria-pressed={tab === "import"} onClick={() => setTab("import")}>{w("Import", "Импорт")}</button>
-      </nav>
+      <div className="mcp-panel-tabs" role="group" aria-label="MCP">
+        <button type="button" aria-pressed={tab === "agentlink"} onClick={() => setTab("agentlink")} className="btn btn-sm">
+          {lang === "ru" ? "AgentLink и каталог" : "AgentLink & catalog"}
+        </button>
+        <button type="button" aria-pressed={tab === "opencode"} onClick={() => setTab("opencode")} className="btn btn-sm">OpenCode</button>
+        <button type="button" aria-pressed={tab === "store"} onClick={() => setTab("store")} className="btn btn-sm">{w("OpenCode Store", "Магазин OpenCode")}</button>
+        <button type="button" aria-pressed={tab === "import"} onClick={() => setTab("import")} className="btn btn-sm">{w("Import", "Импорт")}</button>
+      </div>
+      {tab === "agentlink" && <McpNetworkView lang={lang} />}
       {tab === "store" && <McpStoreView lang={lang} directory={directory} onConnected={() => void load()} />}
       {tab === "import" && <McpImportView lang={lang} />}
-      {tab === "connected" && (rows.length === 0 ? (
+      {tab === "opencode" && (rows.length === 0 ? (
         <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t(lang, "mcpEmpty")}</div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

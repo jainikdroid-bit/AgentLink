@@ -293,6 +293,11 @@
       "failedTitle": "Bağlanılamadı"
     }
   },
+  "network": {
+    "title": "Harita",
+    "legend": "Vurgulanan rotalara erişilebilir. Durum otomatik olarak güncellenir.",
+    "launcher": "AgentLink başlatıcısı"
+  },
   "nav": {
     "sessionsTab": "Oturumlar",
     "connectionsTab": "Bağlantılar",

@@ -117,8 +117,8 @@ android {
         }
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 95
-        versionName "0.27.7"
+        versionCode 96
+        versionName "0.27.8"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
         buildConfigField "boolean", "AGENTLINK_ISOLATED_QA", (findProperty('agentlinkIsolatedQa') == 'true').toString()

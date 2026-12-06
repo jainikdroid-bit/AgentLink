@@ -1,0 +1,3 @@
+v0.27.8 - Agent connections and MCP controls
+- Browse agent connections on Windows and inspect the paired computer for a chat on Android.
+- Find and keep supported remote MCP servers on Windows, with authorization and a local proxy.

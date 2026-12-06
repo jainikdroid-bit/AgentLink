@@ -293,6 +293,11 @@
       "failedTitle": "无法连接"
     }
   },
+  "network": {
+    "title": "拓扑",
+    "legend": "高亮表示线路可用。状态会自动更新。",
+    "launcher": "AgentLink 启动器"
+  },
   "nav": {
     "sessionsTab": "会话",
     "connectionsTab": "连接",

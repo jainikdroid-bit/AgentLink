@@ -62,6 +62,7 @@ import {
 } from "./project-tools.ts"
 import { createCivitaiSearch } from "./civitai-catalog.ts"
 import { createClientSupervisor } from "./client-supervisor.ts"
+import { createMcpBroker } from "./mcp-broker.ts"
 import { createMcpRegistrySearch } from "./mcp-registry.ts"
 import { AutomationScheduler, type ExecuteAutomationResult } from "./scheduler.ts"
 import {
@@ -310,6 +311,20 @@ export function registerIpcHandlers(deps: {
   const promptStore = new PromptTemplateStore(userDataDir)
   const pcClients = createClientSupervisor(() => configStore.getStored().localConnectDir)
   const searchMcpRegistry = createMcpRegistrySearch()
+  const mcpBroker = createMcpBroker(path.join(userDataDir, "mcp-broker.json"), {
+    encrypt(value) {
+      if (!safeStorage.isEncryptionAvailable() || (process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text"))
+        throw new Error("credential-storage-unavailable")
+      return safeStorage.encryptString(value).toString("base64")
+    },
+    decrypt(value) {
+      if (!safeStorage.isEncryptionAvailable() || (process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text"))
+        throw new Error("credential-storage-unavailable")
+      return safeStorage.decryptString(Buffer.from(value, "base64"))
+    },
+    openBrowser: (url) => shell.openExternal(url),
+  })
+  app.once("before-quit", () => mcpBroker.close())
 
   // Map<webContentsId, Map<subscriptionId, AbortController>>
   const sseStreams = new Map<number, Map<string, AbortController>>()
@@ -853,6 +868,21 @@ export function registerIpcHandlers(deps: {
     if (!main || main !== event.sender || event.senderFrame !== main.mainFrame) return { ok: false, error: "invalid-action" }
     return pcClients.action(id, mode, action)
   })
+  // ----- Windows-local MCP catalog, OAuth and loopback service -----
+  const networkHandler = (method: string, handler: (input?: unknown) => unknown) => {
+    ipcMain.handle("agentlink:network:" + method, (event, input?: unknown) => {
+      const main = getMainWindow()?.webContents
+      if (!main || main !== event.sender || event.senderFrame !== main.mainFrame) throw new Error("untrusted-renderer")
+      return handler(input)
+    })
+  }
+  networkHandler("list", () => mcpBroker.list())
+  networkHandler("search", searchMcpRegistry)
+  networkHandler("install", mcpBroker.install)
+  networkHandler("remove", mcpBroker.remove)
+  networkHandler("authorize", mcpBroker.authorize)
+  networkHandler("proxy", mcpBroker.setProxyEnabled)
+  networkHandler("connection", mcpBroker.connection)
 
   // ----- Local PC server & launcher controls -----
   ipcMain.handle("agentlink:local:probe", () =>
