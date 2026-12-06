@@ -27,15 +27,34 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22d3ee?labelColor=07080c" />
   <img alt="Platforms: Android & Windows" src="https://img.shields.io/badge/platforms-Android%20%2B%20Windows-34f5a5?labelColor=07080c" />
-  <img alt="Version: v0.27.8" src="https://img.shields.io/badge/release-v0.27.8-ff3df0?labelColor=07080c" />
   <img alt="UI languages" src="https://img.shields.io/badge/UI-11%20languages-8a93a8?labelColor=07080c" />
 </p>
+
+## Release v0.29.1 · Windows, Linux and Android
+
+- Windows and Linux: unload a running AgentLink-managed model from Computer Resources or Local Studio, or from the local chat when the action is available.
+- Android: stop on-device generation from Models, or unload a supported paired computer model from its local chat. This leaves the chat and model files in place.
+- New managed local setups use a 15-minute idle unload default. The timer does not interrupt an active generation.
+- Install using the files listed under Assets. Automatically generated source archives contain only the public repository, not the source of the current desktop binaries.
+
+| Platform | GitHub | GitLab |
+|---|---|---|
+| Windows x64 | [Download](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.29.1/AgentLink-Desktop-0.29.1-win-x64-setup.exe) | [Download](https://gitlab.com/jainikdroid/agentlink-site/-/releases/v0.29.1/downloads/AgentLink-Desktop-0.29.1-win-x64-setup.exe) |
+| Linux x64 | [Download](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.29.1/AgentLink-Desktop-0.29.1-linux-x64.deb) | [Download](https://gitlab.com/jainikdroid/agentlink-site/-/releases/v0.29.1/downloads/AgentLink-Desktop-0.29.1-linux-x64.deb) |
+| Android APK | [Download](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.29.1/AgentLink-0.29.1-arm64-v8a.apk) | [Download](https://gitlab.com/jainikdroid/agentlink-site/-/releases/v0.29.1/downloads/AgentLink-0.29.1-arm64-v8a.apk) |
+| SHA-256 | [Download](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.29.1/SHA256SUMS-0.29.1) | [Download](https://gitlab.com/jainikdroid/agentlink-site/-/releases/v0.29.1/downloads/SHA256SUMS-0.29.1) |
+
+[![Windows Resources showing the Unload model action](docs/screenshots/v0.29.1/windows-resources.png)](docs/screenshots/v0.29.1/windows-resources.png)
+
+[![Linux local chat showing the Unload model action](docs/screenshots/v0.29.1/linux-chat.png)](docs/screenshots/v0.29.1/linux-chat.png)
+
+[![Android chat showing the Unload model action for a paired computer](docs/screenshots/v0.29.1/android-local-chat.png)](docs/screenshots/v0.29.1/android-local-chat.png)
 
 ## AgentLink for Windows and Android
 
 Pair your phone with a computer you control, then keep working in the same coding sessions. **AgentLink** is a local-first client for [OpenCode](https://github.com/sst/opencode) and compatible agents using the [Agent Client Protocol](https://agentclientprotocol.com), including Codex, Claude Code and Gemini CLI. The agents keep running on your computer with their own tools and sign-ins. On LAN or Tailscale, AgentLink does not require its own hosted relay; optional internet tunnels use a third party.
 
-[Download for Windows x64](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-Desktop-0.27.8-win-x64-setup.exe) · [Download Android ARM64](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-0.27.8-arm64-v8a.apk) · [All release files and checksums](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.27.8) · [Project website](https://jainikdroid-bit.github.io/AgentLink/)
+[Windows and Android downloads](https://jainikdroid-bit.github.io/AgentLink/download/) · [GitHub Releases](https://github.com/jainikdroid-bit/AgentLink/releases) · [GitLab website](https://jainikdroid.gitlab.io/agentlink-site/)
 
 ### What's new in v0.27.8
 
@@ -135,7 +154,7 @@ license allows redistribution, modification and commercial use; see
 
 ## Get started — choose your connection
 
-[Download Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Windows Desktop Setup (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-Desktop-0.27.8-win-x64-setup.exe) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
+[Windows and Android downloads](https://jainikdroid-bit.github.io/AgentLink/download/) · [GitHub Releases](https://github.com/jainikdroid-bit/AgentLink/releases) · [GitLab website](https://jainikdroid.gitlab.io/agentlink-site/) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
 
 | Where you connect | Setup |
 |---|---|
@@ -181,7 +200,7 @@ For trusted home Wi-Fi only, replace the final `sh` with `sh -s -- --mode lan`.
 
 ### Current release: v0.27.8
 
-See [0.27.8 release notes and verified downloads](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.27.8) for the Windows x64 setup, Android split and universal APKs, launcher, and SHA-256 checksums. For more about the PC-side model runner, see [PC local model setup](docs/PC-LOCAL-MODELS.md).
+See the [download page](https://jainikdroid-bit.github.io/AgentLink/download/) for current installers, release notes and SHA-256 checksums. For more about the PC-side model runner, see [PC local model setup](docs/PC-LOCAL-MODELS.md).
 
 ### Let an AI agent do it
 
