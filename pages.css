@@ -1,0 +1,74 @@
+:root {
+  color-scheme: dark;
+  --bg: #111916; --panel: #1b2620; --line: #39483e; --muted: #bac6bb; --ink: #f3f5ec; --accent: #d3ef9c;
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink) }
+a { color: var(--accent); text-underline-offset: .21em }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px }
+.wrap { width: min(1120px, calc(100% - 72px)); margin-inline: auto }
+.skip { position: absolute; top: .75rem; left: .75rem; background: var(--bg); padding: .5rem; transform: translateY(-180%) }
+.skip:focus { transform: none; z-index: 3 }
+.navigation, .footer nav { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1.2rem }
+.navigation { padding: .9rem 0; border-bottom: 1px solid var(--line) }
+.navigation a { color: var(--ink); text-decoration: none; font-size: .9rem; padding: .34rem 0 }
+.navigation a:hover { color: var(--accent) }
+.navigation .brand { display: flex; align-items: center; gap: .6rem; margin-right: auto; font-size: 1.13rem; font-weight: 760; letter-spacing: -.025em }
+.brand img { object-fit: contain; border-radius: 7px }
+.hero { padding: clamp(2.5rem, 6vw, 5rem) 0 2.4rem }
+h1, h2, h3 { margin: 0 0 .65rem; line-height: 1.1; text-wrap: balance }
+h1 { font-size: clamp(2.36rem, 5.35vw, 4.65rem); letter-spacing: -.061em; font-weight: 690; margin: .85rem 0 1.15rem }
+h2 { font-size: clamp(1.7rem, 3.1vw, 2.65rem); letter-spacing: -.045em; font-weight: 680 }
+h3 { font-size: 1.16rem; font-weight: 680; letter-spacing: -.02em }
+p { margin: 0 0 1rem }
+.lead { font-size: clamp(1rem, 2vw, 1.16rem); color: var(--muted); max-width: 62ch }
+.meta, .muted, .feature-list p, .connect p, details p, .footer { color: var(--muted) }
+.meta { margin-bottom: 0; font-size: .86rem }
+.version { display: inline-flex; gap: .5rem; align-items: center; color: var(--accent); font: 650 .85rem/1.1 ui-monospace, Consolas, monospace; text-decoration: none; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: 20px }
+.version span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent) }
+.actions { display: flex; gap: .7rem; flex-wrap: wrap; margin-block: 1.45rem .85rem }
+.button { display: inline-flex; justify-content: center; align-items: center; min-height: 46px; padding: .56rem .95rem; border: 1px solid #6f8272; border-radius: 8px; text-decoration: none; color: var(--ink); font-weight: 680 }
+.button:hover { border-color: var(--accent); color: var(--accent) }
+.primary { color: #162114; background: var(--accent); border-color: var(--accent) }
+.primary:hover { color: #162114; background: #e6ffc0 }
+.showcase { display: grid; grid-template-columns: minmax(0, 3.15fr) minmax(0, 1fr); align-items: start; gap: .95rem; padding-bottom: 2.6rem }
+figure { margin: 0; min-width: 0 }
+figure a { display: block; overflow: hidden; background: #202821; border: 1px solid var(--line); border-radius: 13px }
+figure a:hover { border-color: var(--muted) }
+figure img { width: 100%; height: auto; display: block }
+figcaption { padding: .55rem .1rem; color: var(--muted); font-size: .88rem }
+figcaption span { display: inline-block; font: 650 .73rem/1.1 ui-monospace, Consolas, monospace; letter-spacing: .03em; text-transform: uppercase; margin-right: .35rem; color: var(--accent) }
+.section { border-top: 1px solid var(--line); padding-block: clamp(1.5rem, 4vw, 3.25rem) }
+.split { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.5fr); gap: 1.5rem 3rem }
+.eyebrow { color: var(--accent); font: 650 .8rem/1.2 ui-monospace, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase }
+.feature-list article { display: grid; grid-template-columns: 2ch 1fr; gap: .85rem; padding: .95rem 0; border-bottom: 1px solid var(--line) }
+.feature-list article:first-child { padding-top: 0 }
+.feature-list article:last-child { padding-bottom: 0; border-bottom: 0 }
+.feature-list span { color: var(--accent); font: 650 .78rem/1.6 ui-monospace, Consolas, monospace }
+.feature-list p { margin: 0 }
+.connect { padding: .9rem 0 1rem; border-bottom: 1px solid var(--line) }
+.connect:first-child { padding-top: 0 }
+.connect p { margin: 0 }
+.connect + p { padding-top: .9rem; margin: 0 }
+details { border-bottom: 1px solid var(--line) }
+summary { padding: .7rem 0; cursor: pointer; font-weight: 620 }
+details p { padding-left: 1rem }
+.footer { border-top: 1px solid var(--line); padding: 1.4rem 0 2rem; font-size: .85rem }
+.footer p { padding-top: .7rem; margin-bottom: 0 }
+.download-hero { padding-bottom: 1.7rem }
+.platform { scroll-margin-top: 1rem }
+.platform h3 { margin-top: 1.35rem }
+.links { display: grid; margin: .85rem 0 1.2rem; padding: 0; list-style: none }
+.links li { padding: .55rem 0; border-bottom: 1px solid var(--line) }
+@media (max-width: 680px) {
+  .wrap { width: calc(100% - 32px) }
+  .navigation { gap: .15rem 1rem }
+  .navigation .brand { flex-basis: 100% }
+  .navigation a:not(.brand) { padding: .4rem 0 }
+  .showcase, .split { grid-template-columns: minmax(0, 1fr); gap: 1rem }
+  .phone-shot { max-width: min(100%, 300px) }
+}
+@media (max-width: 370px) { .actions .button { width: 100% } }
+
+.platform .button + p { margin-top: .65rem }
