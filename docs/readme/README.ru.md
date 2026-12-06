@@ -24,29 +24,20 @@
   <a href="README.tr.md">Türkçe</a>
 </p>
 
-### Свежие скриншоты (v0.27.4)
+### AgentLink на Windows и Android · v0.27.8
 
-**Android (3D Cheri, Компактный чат, 4 темы и единый выбор аватара)**
+Подключите телефон к своему компьютеру и продолжайте те же рабочие сессии. OpenCode подключается напрямую, Codex, Claude Code и другие совместимые клиенты работают через ACP на вашем компьютере. В режиме LAN или Tailscale для этого не нужен облачный посредник AgentLink.
 
-<p align="center">
-  <img src="../screenshots/mobile-sessions.png" width="28%" alt="AgentLink Android v0.27.4: список сессий и 3D Cheri" />
-  <img src="../screenshots/mobile-chat.png" width="28%" alt="AgentLink Android v0.27.4: чат с компактным режимом и 3D Cheri" />
-  <img src="../screenshots/mobile-settings.png" width="28%" alt="AgentLink Android v0.27.4: темы Cyber/Aurora/Nebula/Ember и выбор аватара Cheri/RIG/Byte/Orbit" />
-</p>
+[Установщик Windows x64](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-Desktop-0.27.8-win-x64-setup.exe) · [Android ARM64](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-0.27.8-arm64-v8a.apk) · [Все сборки и контрольные суммы](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.27.8) · [Сайт](https://jainikdroid-bit.github.io/AgentLink/)
 
-**Windows Desktop (`AgentLink-Desktop-0.27.4-win-x64-setup.exe`)**
+На Windows есть карта связей, каталог поддерживаемых удалённых MCP-серверов с сохранением настроек и авторизацией, а также прокси, доступный только на самом ПК. На Android карта из чата ACP или OpenCode показывает именно связанный с ним компьютер.
 
 <p align="center">
-  <img src="../screenshots/desktop-chats.png" width="88%" alt="AgentLink Desktop v0.27.4: чаты OpenCode, компактный режим, Review/Diff, Auto-Approve, Ctrl+K, PTY терминал и Live Preview" />
-</p>
-<p align="center">
-  <img src="../screenshots/desktop-workspace.png" width="43%" alt="AgentLink Desktop v0.27.4: Workspace, Git diff, поиск и Worktrees" />
-  <img src="../screenshots/desktop-automations.png" width="43%" alt="AgentLink Desktop v0.27.4: Автоматизации, Правила проекта и Библиотека промптов" />
+  <img src="../screenshots/v0.27.8/windows-hardware.png" width="70%" alt="AgentLink на Windows: загрузка ПК и управление локальной моделью" />
+  <img src="../screenshots/v0.27.8/android-chat-map.png" width="23%" alt="AgentLink на Android: карта связей из чата OpenCode" />
 </p>
 
-Нативный клиент Android для [opencode](https://github.com/sst/opencode), а также Claude Code, Codex, Gemini CLI и других агентов через ACP. Он общается только с сервером, который запускаете **вы**, по вашей собственной сети. Никаких ретрансляторов и облачных сервисов.
-
-> Независимый клиент сообщества; не связан с командой opencode.
+На скриншотах показаны тестовые данные.
 
 ## Возможности
 
@@ -68,13 +59,13 @@
 
 **Локальный ИИ прямо на телефоне (без Termux).** Встроенный нативный модуль `llama.cpp` (`:localmodel`) запускает GGUF-модели на Android с профилями производительности, защитой от перегрева и воспроизводимыми бенчмарками.
 
-**Темы, 3D-компаньоны и автообновления.** Четыре тёмные темы (Cyber, Aurora, Nebula, Ember), плавающие 3D-компаньоны Cheri, Byte и Orbit (плюс классический RIG / RIG RUN), проверенные по SHA-256 автообновления APK по умолчанию (с подтверждением установки в Android и 24-часовым cooldown на версию) и самообновление лаунчера ПК (v13).
+**Темы, 3D-компаньоны и автообновления.** Четыре тёмные темы (Cyber, Aurora, Nebula, Ember), плавающие 3D-компаньоны Cheri, Byte и Orbit (плюс классический RIG / RIG RUN), проверенные по SHA-256 автообновления APK по умолчанию (с подтверждением установки в Android и 24-часовым cooldown на версию) и самообновление лаунчера ПК (v17).
 
 **Терминал, файлы, MCP-коннекторы,** диффы, вложения-изображения, несколько серверов, биометрическая блокировка, ключи в Android Keystore.
 
 ## Быстрый старт — выберите способ подключения
 
-[Скачать APK для Android](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Установщик Windows Desktop (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.4/AgentLink-Desktop-0.27.4-win-x64-setup.exe) · [Подробная инструкция](../INSTALL.ru.md)
+[Скачать APK для Android](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Установщик Windows Desktop (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-Desktop-0.27.8-win-x64-setup.exe) · [Подробная инструкция](../INSTALL.ru.md)
 
 | Где будете пользоваться | Что выбрать |
 |---|---|
@@ -119,18 +110,9 @@ curl -fsSL https://raw.githubusercontent.com/jainikdroid-bit/AgentLink/main/tool
 
 </details>
 
-### Актуальный релиз: v0.27.4
+### Актуальный релиз: v0.27.8
 
-В [релизе AgentLink v0.27.4](https://github.com/jainikdroid-bit/AgentLink/releases/latest) для **Android** и **Windows Desktop** (`AgentLink-Desktop-0.27.4-win-x64-setup.exe`) закрыты ключевые запросы сообщества:
-
-- **Компактный режим чата (`opencode-mobile#320`):** переключатель в настройках и шапке чата сворачивает промежуточные размышления и tool calls в аккуратную раскрываемую плашку.
-- **Пагинация без OOM на длинных сессиях (`opencode-mobile#331`):** начальная загрузка последних 50 сообщений с кнопкой «Загрузить более ранние» и безопасным усечением гигантских выводов инструментов.
-- **Markdown в вопросах агента (`opencode#67832`) и `/` слэш-команды по `Enter` (`opencode#67835`):** списки/код/переносы в вопросах и мгновенный выбор/отправка слэш-команды без лишнего переноса строки.
-- **Выбор базовой ветки `baseBranch` для Git Worktree (`opencode#67824`) + лаунчер v14 (`AgentLink-launcher-14.cjs`):** создание изолированных worktree от любой ветки репозитория.
-- **Стабильный список сессий и явные ошибки ACP `run.failed` (`cline#15926`, `#15932`):** активная сессия не прыгает при SSE-обновлениях, а ошибки ACP показываются явным баннером.
-- **Полноценный AgentLink Desktop для Windows:** Mission Control (`AttentionBar`), встроенный мульти-вкладочный xterm PTY терминал (`Ctrl+\``), Live Preview, Unified/Side-by-Side Diff, планировщик автоматизаций / редактор правил проекта / библиотека промптов, палитра `Ctrl+K`, поиск по проекту `Ctrl+Shift+F`, Auto-Approve, очередь промптов, Fork, экспорт `.md`, умные `@diff`/`@status`/`@terminal`/`@url`, голосовой ввод, менеджер MCP, трей, автозапуск, 4 темы, RU/EN.
-
-Ассеты релиза: `AgentLink-0.27.4-{arm64-v8a,armeabi-v7a,x86_64}.apk`, универсальный `AgentLink-0.27.4.apk`, `AgentLink-Desktop-0.27.4-win-x64-setup.exe`, `AgentLink-launcher-14.cjs` и `SHA256SUMS-0.27.4`.
+[Описание и файлы релиза 0.27.8](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.27.8): Windows x64, Android APK для разных архитектур, универсальный APK, лаунчер и контрольные суммы SHA-256.
 
 ### Пусть всё сделает ИИ-агент
 

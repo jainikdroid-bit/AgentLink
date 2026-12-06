@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Your coding agent, in your pocket.</b><br/>
-  A dark, minimal, neon-edged client where you can see the agent think, work and write.
+  A local-first workspace on Windows and a remote companion on Android.
 </p>
 
 <p align="center">
@@ -27,35 +27,28 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22d3ee?labelColor=07080c" />
   <img alt="Platforms: Android & Windows" src="https://img.shields.io/badge/platforms-Android%20%2B%20Windows-34f5a5?labelColor=07080c" />
-  <img alt="Version: v0.27.4" src="https://img.shields.io/badge/release-v0.27.4-ff3df0?labelColor=07080c" />
+  <img alt="Version: v0.27.8" src="https://img.shields.io/badge/release-v0.27.8-ff3df0?labelColor=07080c" />
   <img alt="UI languages" src="https://img.shields.io/badge/UI-11%20languages-8a93a8?labelColor=07080c" />
 </p>
 
-### Fresh screenshots (v0.27.4)
+## AgentLink for Windows and Android
 
-**Android (3D Cheri, Compact Chat Mode, 4 Themes & Unified Avatar Picker)**
+Pair your phone with a computer you control, then keep working in the same coding sessions. **AgentLink** is a local-first client for [OpenCode](https://github.com/sst/opencode) and compatible agents using the [Agent Client Protocol](https://agentclientprotocol.com), including Codex, Claude Code and Gemini CLI. The agents keep running on your computer with their own tools and sign-ins. On LAN or Tailscale, AgentLink does not require its own hosted relay; optional internet tunnels use a third party.
+
+[Download for Windows x64](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-Desktop-0.27.8-win-x64-setup.exe) · [Download Android ARM64](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-0.27.8-arm64-v8a.apk) · [All release files and checksums](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.27.8) · [Project website](https://jainikdroid-bit.github.io/AgentLink/)
+
+### What's new in v0.27.8
+
+- **Windows:** see how agents, the PC and MCP tools are connected. Search and save supported remote MCP servers, authorize compatible services, and optionally run a proxy that is reachable only from the same computer.
+- **Android:** open the connection map from an ACP or OpenCode chat. It shows the computer paired to that chat and does not silently substitute another one.
+- **On the PC:** monitor CPU, RAM, disk and GPU, and configure on-demand startup and idle memory release for a local model server.
 
 <p align="center">
-  <img src="docs/screenshots/mobile-sessions.png" width="28%" alt="AgentLink Android v0.27.4: Sessions list with floating 3D Cheri and grouped projects" />
-  <img src="docs/screenshots/mobile-chat.png" width="28%" alt="AgentLink Android v0.27.4: Chat screen with Compact Chat Mode, 3D Cheri, agent and model pickers" />
-  <img src="docs/screenshots/mobile-settings.png" width="28%" alt="AgentLink Android v0.27.4: Settings with Cyber/Aurora/Nebula/Ember themes and unified Cheri/RIG/Byte/Orbit avatar picker" />
+  <img src="docs/screenshots/v0.27.8/windows-hardware.png" width="70%" alt="AgentLink v0.27.8 on Windows: hardware dashboard and local model controls" />
+  <img src="docs/screenshots/v0.27.8/android-chat-map.png" width="23%" alt="AgentLink v0.27.8 on Android: the computer, OpenCode, MCP and ACP routes for a chat" />
 </p>
 
-**Windows Desktop (`AgentLink-Desktop-0.27.4-win-x64-setup.exe`)**
-
-<p align="center">
-  <img src="docs/screenshots/desktop-chats.png" width="88%" alt="AgentLink Desktop v0.27.4: OpenCode chats with Compact Mode, Review/Diff, Auto-Approve, Ctrl+K, PTY Terminal and Live Preview" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/desktop-workspace.png" width="43%" alt="AgentLink Desktop v0.27.4: Workspace, Git diff, file search and Worktrees" />
-  <img src="docs/screenshots/desktop-automations.png" width="43%" alt="AgentLink Desktop v0.27.4: Background Automations scheduler, Project Rules and Prompt Library" />
-</p>
-
-A native Android client for coding agents that run on **your own computer**: [opencode](https://github.com/sst/opencode)
-out of the box, and through the open [Agent Client Protocol](https://agentclientprotocol.com) also Claude Code, Codex,
-Gemini CLI and more (table below). It talks only to the computer **you** run, over your own network. The recommended LAN and Tailscale modes do not require an AgentLink-hosted relay. Optional public tunnels use third-party infrastructure.
-
-> Independent community client; not affiliated with the opencode team or any agent vendor. Android package id: `cc.agentlabs.opencode`.
+Screenshots are from v0.27.8 with test data. AgentLink is an independent community client, not affiliated with OpenCode or any agent vendor. Android package: `cc.agentlabs.opencode`.
 
 ## Supported agents
 
@@ -108,7 +101,7 @@ any screen, and the notification has the same buttons.
 
 **On-device local AI (no Termux required).** Run GGUF models directly on Android via the built-in native `llama.cpp` module (`:localmodel`), with hardware performance presets, thermal protection and reproducible local benchmarks.
 
-**Themes & automatic verified updates.** Switch between Cyber (default), Aurora, Nebula and Ember themes. Verified APK auto-updates (checked via SHA-256 against GitHub Releases, with 24-hour per-version cooldown and Android install confirmation) are enabled by default, and the desktop launcher (v13) updates itself automatically. See [`docs/UPDATES.md`](docs/UPDATES.md).
+**Themes & automatic verified updates.** Switch between Cyber (default), Aurora, Nebula and Ember themes. Verified APK auto-updates (checked via SHA-256 against GitHub Releases, with 24-hour per-version cooldown and Android install confirmation) are enabled by default, and the desktop launcher (v17) updates itself automatically. See [`docs/UPDATES.md`](docs/UPDATES.md).
 
 **Give the agent a phone (optional).** Ready-made tools let an agent look at and tap the screen, read the
 battery, send notifications, take photos and more, always behind per-action approval. See
@@ -142,7 +135,7 @@ license allows redistribution, modification and commercial use; see
 
 ## Get started — choose your connection
 
-[Download Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Windows Desktop Setup (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.4/AgentLink-Desktop-0.27.4-win-x64-setup.exe) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
+[Download Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Windows Desktop Setup (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-Desktop-0.27.8-win-x64-setup.exe) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
 
 | Where you connect | Setup |
 |---|---|
@@ -186,18 +179,9 @@ For trusted home Wi-Fi only, replace the final `sh` with `sh -s -- --mode lan`.
 
 </details>
 
-### Latest release: v0.27.4
+### Current release: v0.27.8
 
-[AgentLink v0.27.4](https://github.com/jainikdroid-bit/AgentLink/releases/latest) delivers community-requested fixes across both **Android** and **Windows Desktop** (`AgentLink-Desktop-0.27.4-win-x64-setup.exe`):
-
-- **Compact Chat Mode** (`opencode-mobile#320`): one-tap/one-click toggle in Settings and chat header folds intermediate reasoning & tool calls into an expandable summary.
-- **OOM-safe long session pagination** (`opencode-mobile#331`): loads the newest 50 messages first with a **Load earlier messages** button and safely truncates giant tool outputs in memory and UI.
-- **Markdown in agent questions** (`opencode#67832`) & **Slash commands on `Enter`** (`opencode#67835`): rich Markdown in interactive agent prompts and instant `/command` selection/send on `Enter` without broken newlines.
-- **Worktree `baseBranch` selector** (`opencode#67824`) + **Launcher v14** (`AgentLink-launcher-14.cjs`): create isolated Git worktrees from any chosen branch, alongside UTF-8 body safety, non-blocking ACP discovery, parallel read-only Git queries, and resilient rate limiting.
-- **Stable session list & explicit ACP `run.failed`** (`cline#15926`, `#15932`): active session stays pinned across SSE updates and ACP errors surface clearly instead of silent completion.
-- **Full AgentLink Desktop for Windows:** Mission Control `AttentionBar`, built-in multi-tab `@xterm/xterm` PTY terminal (`Ctrl+\``), sandboxed Live Preview, Unified & Side-by-Side Diff Review, background Automations scheduler / Project Rules / Prompt Library, `Ctrl+K` Command Palette, `Ctrl+Shift+F` project search, Auto-Approve, Prompt Queue, Fork, `.md` export, smart `@diff`/`@status`/`@terminal`/`@url` contexts, voice input, MCP manager, system tray, autostart, 4 themes, RU/EN.
-
-Release assets: `AgentLink-0.27.4-{arm64-v8a,armeabi-v7a,x86_64}.apk`, universal `AgentLink-0.27.4.apk`, `AgentLink-Desktop-0.27.4-win-x64-setup.exe`, `AgentLink-launcher-14.cjs`, and `SHA256SUMS-0.27.4`.
+See [0.27.8 release notes and verified downloads](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.27.8) for the Windows x64 setup, Android split and universal APKs, launcher, and SHA-256 checksums. For more about the PC-side model runner, see [PC local model setup](docs/PC-LOCAL-MODELS.md).
 
 ### Let an AI agent do it
 
