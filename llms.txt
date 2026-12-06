@@ -1,0 +1,25 @@
+# AgentLink
+
+> AgentLink is a Windows workspace and Android companion for coding agents on a computer you control.
+
+Remote sessions require a running and reachable host. Provider authentication is separate. This public site describes AgentLink; it is not a hosted agent API. For current versions, use the download and release pages rather than guessing from this file.
+
+## Product documentation
+
+- [Product reference (Markdown)](https://jainikdroid-bit.github.io/AgentLink/agentlink.md): What AgentLink does, setup boundaries, privacy links and a Russian summary.
+- [Official downloads](https://jainikdroid-bit.github.io/AgentLink/download/): Current Windows and Android builds, architecture options and checksums.
+- [Features](https://jainikdroid-bit.github.io/AgentLink/features/): Supported agents, connection maps, on-device models and MCP tools.
+- [Setup guide (English)](https://jainikdroid-bit.github.io/AgentLink/guide/): LAN and Tailscale setup.
+- [Setup guide (Russian)](https://jainikdroid-bit.github.io/AgentLink/guide/#ru): Пошаговое подключение.
+- [Troubleshooting](https://jainikdroid-bit.github.io/AgentLink/troubleshooting/): Pairing and connectivity help.
+
+## Integrations
+
+- [Product metadata (JSON)](https://jainikdroid-bit.github.io/AgentLink/agentlink.json): Stable links, platform support and public integration limits.
+- [Embedding guide](https://jainikdroid-bit.github.io/AgentLink/integrate/): Static website card, no account or scripts.
+- [Public project card](https://jainikdroid-bit.github.io/AgentLink/embed/): A read-only view suitable for an iframe.
+
+## Optional
+
+- [Privacy](https://jainikdroid-bit.github.io/AgentLink/privacy/): Data and permissions.
+- [Release notes](https://github.com/jainikdroid-bit/AgentLink/releases): Version-specific changes.
