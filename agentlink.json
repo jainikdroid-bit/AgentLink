@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "name": "AgentLink",
+  "description": "Windows workspace and Android companion for coding agents on a computer you control.",
+  "homepage": "https://jainikdroid-bit.github.io/AgentLink/",
+  "platforms": [
+    "Windows",
+    "Android"
+  ],
+  "official_downloads": "https://jainikdroid-bit.github.io/AgentLink/download/",
+  "release_notes": "https://github.com/jainikdroid-bit/AgentLink/releases",
+  "setup": {
+    "en": "https://jainikdroid-bit.github.io/AgentLink/guide/",
+    "ru": "https://jainikdroid-bit.github.io/AgentLink/guide/#ru"
+  },
+  "features": "https://jainikdroid-bit.github.io/AgentLink/features/",
+  "troubleshooting": "https://jainikdroid-bit.github.io/AgentLink/troubleshooting/",
+  "privacy": "https://jainikdroid-bit.github.io/AgentLink/privacy/",
+  "ai_index": "https://jainikdroid-bit.github.io/AgentLink/llms.txt",
+  "reference": "https://jainikdroid-bit.github.io/AgentLink/agentlink.md",
+  "integration_guide": "https://jainikdroid-bit.github.io/AgentLink/integrate/",
+  "embed": {
+    "url": "https://jainikdroid-bit.github.io/AgentLink/embed/",
+    "purpose": "Read-only project card",
+    "requires_account": false
+  },
+  "capabilities": {
+    "local_network_pairing": true,
+    "tailscale_pairing": true,
+    "on_device_android_gguf": true,
+    "provisioned_cloud_host": false,
+    "public_hosted_agent_api": false
+  },
+  "requirements": {
+    "remote_pc_sessions": "The agent host must be running and reachable. Agent/provider sign-in and permissions are separate."
+  }
+}
