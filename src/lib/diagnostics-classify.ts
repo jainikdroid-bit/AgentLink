@@ -1,6 +1,5 @@
-// Pure URL parsing + connection-failure classification, extracted from diagnostics.ts
-// so this decision logic (which produces the user-facing "why did connecting fail"
-// guidance) is unit-testable without react-native / expo-clipboard / expo-device.
+// EN: Parse connection URLs and classify probe outcomes without native dependencies.
+// RU: Разбираем адреса и определяем причину сбоя без зависимостей от нативных модулей.
 
 export type Classification =
   | "ok"
@@ -31,8 +30,8 @@ export interface ParsedUrl {
   isHostname: boolean
 }
 
-// Hermes' built-in URL is incomplete (hostname/port often unreliable), so parse
-// with a regex instead of `new URL`.
+// EN: Read only the HTTP(S) host and port; Hermes URL support is inconsistent.
+// RU: Читаем только хост и порт HTTP(S): реализация URL в Hermes работает не везде одинаково.
 export function parseUrl(url: string): ParsedUrl {
   const m = url.trim().match(/^(https?):\/\/([^/:?#]+)(?::(\d+))?/i)
   if (!m) return { valid: false, isHostname: false }
@@ -56,17 +55,8 @@ export function classify(
     return { classification: "ok", summary: "Health endpoint responded — connection actually works now." }
   }
 
-  // 401/403 means the server is up, reachable, and talking to us — it just
-  // rejected our credentials. That needs the opposite instruction from every
-  // other failure below (fix the password, not the network), so it gets its
-  // own classification rather than being folded into the generic
-  // "health-failed / likely wrong path, auth, or an old server version".
-  //
-  // This is the tail of AGE-107: one device produced 498 `API Error: 401`
-  // events over two months because v0.4.4's probe counted any HTTP response
-  // as ok:true and told the user "connection actually works now" while the
-  // password was wrong. `requireOk` (v0.4.8) stopped the lie; this makes the
-  // remaining message actionable so the user stops retrying blind.
+  // EN: 401/403 proves reachability, not success. Prompt for credentials, not network fixes.
+  // RU: Ответ 401/403 подтверждает доступность сервера, но не вход. Нужно проверить учётные данные, а не сеть.
   if (health.status === 401 || health.status === 403) {
     return {
       classification: "auth-failed",
@@ -82,19 +72,18 @@ export function classify(
   const isTimeout = /timeout|timed out/.test(txt)
 
   if (isTls) {
-    return { classification: "tls-error", summary: "TLS/certificate problem. Try http:// instead of https://, or fix the server certificate." }
+    return { classification: "tls-error", summary: "TLS verification failed. Check that the server certificate is valid, trusted by this device, and matches the HTTPS hostname. Keep using HTTPS." }
   }
-  // The user's own server responded to *something* (even a 401/403/404) —
-  // that proves the path to the server works, so a failed public-internet
-  // probe (captive portal, no WAN but Tailscale LAN still up, etc.) must not
-  // override it and misreport a reachable server as "no internet".
+  // EN: A response from the paired server outranks a failed public internet probe.
+  // RU: Ответ своего сервера важнее сбоя проверки интернета: локальная сеть может работать без внешнего доступа.
   if (root.ok) {
     return { classification: "health-failed", summary: `Server is reachable but /global/health failed (HTTP ${health.status ?? "error"}). Likely a wrong path or an old server version.` }
   }
   if (!internet.ok) {
     return { classification: "no-internet", summary: "The device has no working internet/network at all (public check also failed). Check Wi-Fi/data and Tailscale (VPN) status." }
   }
-  // Internet works, server does not.
+  // EN: Only now distinguish target timeouts from other unreachable-server cases.
+  // RU: Только здесь отличаем тайм-аут целевого сервера от других причин недоступности.
   if (isTimeout) {
     return { classification: "timeout", summary: "Connection to the server timed out (dropped, not refused). Likely a firewall, wrong port, or Tailscale ACL blocking the device." }
   }

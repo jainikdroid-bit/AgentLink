@@ -11,7 +11,8 @@ type peerInfo struct {
 	IP   string `json:"ip"`
 }
 
-// peersJSON lists the online devices of the tailnet (name and IPv4 address), as a JSON array.
+// EN: Pass only the name and first IPv4 address of online peers across the native bridge.
+// RU: Передаём через нативный мост только имя и первый IPv4-адрес устройств, которые сейчас онлайн.
 func peersJSON(st *ipnstate.Status) string {
 	out := []peerInfo{}
 	if st != nil {
@@ -34,8 +35,8 @@ func peersJSON(st *ipnstate.Status) string {
 	return string(b)
 }
 
-// Peers returns the online devices of the tailnet as JSON: [{"name":"...","ip":"100.x.y.z"}].
-// Used to find the computer when pairing with a code. Empty list until the node is connected.
+// EN: Return the last cached peer list under the bridge lock. An empty list is valid before the node is ready.
+// RU: Возвращаем последнее сохранённое состояние списка устройств под блокировкой моста. До готовности узла пустой список допустим.
 func Peers() string {
 	g.mu.Lock()
 	defer g.mu.Unlock()

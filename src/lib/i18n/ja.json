@@ -293,6 +293,11 @@
       "failedTitle": "接続できませんでした"
     }
   },
+  "network": {
+    "title": "マップ",
+    "legend": "強調表示された経路は接続可能です。状態は自動で更新されます。",
+    "launcher": "AgentLink ランチャー"
+  },
   "nav": {
     "sessionsTab": "セッション",
     "connectionsTab": "接続",

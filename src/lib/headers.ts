@@ -1,21 +1,13 @@
-// Pure request-header construction for the opencode client.
-// Extracted from sdk.ts so the auth + directory-encoding rules are unit-testable
-// without pulling in expo/fetch (which has no resolver outside Metro).
-//
-// Relies only on `btoa`, which is available in both Hermes (RN) and Node >= 16.
+// EN: Build OpenCode request headers without the native fetch implementation, so header encoding can be verified in Node.
+// RU: Формируем заголовки OpenCode без нативного fetch, чтобы правила кодирования можно было проверить в Node.
 
 export interface HeaderConfig {
   directory?: string
   auth?: { username: string; password: string }
 }
 
-// `btoa` is Latin1-only and throws a range error on any character outside
-// the Latin1 byte range (e.g. a non-ASCII username/password). UTF-8-encode
-// first so arbitrary Unicode credentials survive - this is the standard
-// browser idiom for UTF-8-safe base64, and matches RFC 7617 (Basic auth
-// credentials are UTF-8 before being base64-encoded). ASCII input is
-// byte-identical to plain `btoa` since encodeURIComponent/unescape
-// round-trip it unchanged.
+// EN: Encode UTF-8 bytes before Base64 so Unicode credentials are not rejected by the Latin-1-only btoa API. ASCII values are unchanged.
+// RU: Кодируем байты UTF-8 перед Base64, чтобы btoa с ограничением Latin-1 не отклонял учётные данные с Unicode. Для ASCII результат тот же.
 function toBase64Utf8(str: string): string {
   return btoa(unescape(encodeURIComponent(str)))
 }
@@ -28,9 +20,8 @@ export function buildRequestHeaders(config: HeaderConfig): Record<string, string
   }
 
   if (config.directory) {
-    // The directory travels in an HTTP header, which is latin1-only. ASCII paths
-    // pass through untouched (so the server sees a readable path); anything with
-    // non-ASCII bytes is percent-encoded to stay header-safe.
+    // EN: Keep ordinary ASCII paths readable, but percent-encode paths with non-ASCII characters for use in a header.
+    // RU: Оставляем ASCII-пути читаемыми, а пути с символами вне ASCII кодируем через проценты для передачи в заголовке.
     const encoded = /[^\x00-\x7F]/.test(config.directory)
       ? encodeURIComponent(config.directory)
       : config.directory

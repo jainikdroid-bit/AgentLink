@@ -1,8 +1,8 @@
-// Pure URL/string scrubbing utilities — no React Native deps.
-// Extracted here so they can be unit-tested with plain `node --test`.
+// EN: Filter selected text fields without React Native dependencies.
+// RU: Очищаем отдельные текстовые поля без зависимостей от React Native.
 
-// Strip basic-auth credentials and any `?token=` style query secrets so URLs
-// can be safely sent or logged.
+// EN: Remove URL user info and known secret query fields; this is not a full privacy filter.
+// RU: Скрываем учётные данные в URL и известные секретные параметры. Это не полное обезличивание.
 export function scrubUrl(url: string): string {
   return url
     .replace(/\/\/[^@/]+@/, "//<redacted>@")
@@ -10,15 +10,13 @@ export function scrubUrl(url: string): string {
 }
 
 export function scrubString(s: string): string {
-  // Catch any embedded URL inside a free-text string (error messages often
-  // contain them, e.g. "fetch failed: https://user:pw@host/...").
+  // EN: Apply the same URL filter to links embedded in free-form text.
+  // RU: Применяем тот же фильтр к ссылкам внутри произвольного текста.
   return s.replace(/https?:\/\/\S+/g, (m) => scrubUrl(m))
 }
 
-// Harder redaction for text that leaves the device (support inbox): drop
-// every URL wholesale, erase every known server host (bare `host=…` fragments
-// and log lines carry hosts without a scheme, which the URL regex misses),
-// and blank bare IPv4 addresses as a catch-all for hosts we never parsed.
+// EN: Remove complete links, known host names and standalone IPv4 addresses.
+// RU: Удаляем целиком ссылки, известные имена хостов и отдельно записанные IPv4-адреса.
 export function redactHostAndUrls(text: string, hosts?: Array<string | undefined>): string {
   let out = text.replace(/https?:\/\/[^\s)\]}"']+/gi, "<redacted-url>")
   for (const host of hosts ?? []) {

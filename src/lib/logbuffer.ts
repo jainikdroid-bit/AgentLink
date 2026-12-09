@@ -1,5 +1,7 @@
-// In-memory ring buffer of recent log lines, for attaching to diagnostic reports.
-// Also mirrors to console so logs still show in Metro / logcat.
+// EN: Keep the newest 200 entries in memory and mirror them to the console.
+// Do not use this raw buffer in data sent outside the app.
+// RU: Храним последние 200 записей в памяти и дублируем их в консоль.
+// Исходный журнал нельзя включать в данные, отправляемые из приложения.
 
 export type LogLevel = "debug" | "info" | "warn" | "error"
 

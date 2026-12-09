@@ -24,6 +24,21 @@ export const ALLOWED_RULE_FILES: readonly ProjectRuleFileName[] = [
   ".github/copilot-instructions.md",
 ]
 
+const HANDOFF_FILE = ".agentlink-handoff.md"
+const MAX_HANDOFF_BYTES = 8 * 1024
+
+function readHandoff(file: string): string {
+  const fd = fs.openSync(file, "r")
+  try {
+    const bytes = Buffer.alloc(MAX_HANDOFF_BYTES + 1)
+    const size = fs.readSync(fd, bytes, 0, bytes.length, 0)
+    if (size > MAX_HANDOFF_BYTES) throw new Error("Handoff note exceeds 8 KiB")
+    return bytes.toString("utf8", 0, size)
+  } finally {
+    fs.closeSync(fd)
+  }
+}
+
 const IGNORED_DIRS = new Set([
   ".git",
   "node_modules",
@@ -66,7 +81,7 @@ function isSubPath(rootReal: string, candidate: string): boolean {
 }
 
 /**
- * Validates that `fileName` is strictly one of the 4 allowlisted project rule files
+ * Validates that `fileName` is strictly one of the allowlisted project rule files
  * and resolves strictly inside `dir` (blocking path traversal and symlink escapes).
  */
 export function resolveRuleFilePath(
@@ -115,20 +130,21 @@ export function resolveRuleFilePath(
 
 export function readProjectRules(options: ReadProjectRulesOptions): ReadProjectRulesResult {
   const dir = String(options?.dir || "").trim()
+  const names = options?.fileName ? [options.fileName] : ALLOWED_RULE_FILES
   if (!dir || !fs.existsSync(dir)) {
     return {
       ok: false,
       dir,
-      files: ALLOWED_RULE_FILES.map((fileName) => ({ fileName, exists: false, text: "" })),
+      files: names.map((fileName) => ({ fileName, exists: false, text: "" })),
       error: "Project directory not found",
     }
   }
   try {
     const files: ProjectRuleFile[] = []
-    for (const fileName of ALLOWED_RULE_FILES) {
+    for (const fileName of names) {
       const { targetPath } = resolveRuleFilePath(dir, fileName)
       if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) {
-        const text = fs.readFileSync(targetPath, "utf8")
+        const text = options.fileName === HANDOFF_FILE ? readHandoff(targetPath) : fs.readFileSync(targetPath, "utf8")
         files.push({ fileName, exists: true, text })
       } else {
         files.push({ fileName, exists: false, text: "" })
@@ -139,7 +155,7 @@ export function readProjectRules(options: ReadProjectRulesOptions): ReadProjectR
     return {
       ok: false,
       dir,
-      files: ALLOWED_RULE_FILES.map((fileName) => ({ fileName, exists: false, text: "" })),
+      files: names.map((fileName) => ({ fileName, exists: false, text: "" })),
       error: sanitizeText(error instanceof Error ? error.message : String(error)),
     }
   }

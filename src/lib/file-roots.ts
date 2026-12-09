@@ -1,10 +1,5 @@
-// Pure helpers for normalizing GET /file/roots responses from opencode
-// servers. No React Native imports — unit-testable with node --test.
-//
-// Older servers don't expose the endpoint (404), which the SDK client turns
-// into `null`; newer servers may still send malformed, empty-path, or
-// duplicate entries, so this module defends against all of that before the
-// directory browser renders anything.
+// EN: Normalize an optional OpenCode endpoint before the directory browser displays pinned roots. Old servers may not implement the endpoint.
+// RU: Подготавливаем ответ необязательного метода OpenCode перед показом закреплённых папок. На старых серверах этого метода может не быть.
 
 export interface FileRoot {
   path: string
@@ -17,14 +12,8 @@ function isPlausibleRoot(value: unknown): value is { path: string; label: unknow
   return typeof candidate.path === "string" && candidate.path.length > 0
 }
 
-/**
- * Validate and dedupe a raw /file/roots response into pinned entries for
- * the directory browser. Drops entries missing a non-empty `path`, falls
- * back to the path itself when `label` is missing/blank, and drops later
- * duplicates by path (keeping first-seen order). Non-array input (including
- * `null`, which the SDK returns for servers that don't support the
- * endpoint) normalizes to an empty list rather than throwing.
- */
+// EN: Reject entries without a path, keep the first occurrence of each path, and use the path when no display label was supplied. No response means an empty list.
+// RU: Отбрасываем записи без пути, сохраняем первое вхождение каждого пути и используем путь вместо отсутствующей подписи. Если ответа нет, возвращаем пустой список.
 export function normalizeRoots(raw: unknown): FileRoot[] {
   if (!Array.isArray(raw)) return []
   const seen = new Set<string>()

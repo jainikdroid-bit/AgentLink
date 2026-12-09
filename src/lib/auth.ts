@@ -1,18 +1,15 @@
-// Pure Basic-auth credential construction for opencode connections.
-// Extracted from stores/connections.ts so the username-defaulting rule is unit-testable
-// without pulling in zustand/expo (which have no resolver outside Metro).
+// EN: Build OpenCode credentials separately from the connection store so the default can be tested without Expo or Metro.
+// RU: Собираем учётные данные OpenCode отдельно от хранилища подключений, чтобы проверить значения по умолчанию без Expo и Metro.
 
 export interface BasicAuth {
   username: string
   password: string
 }
 
-// The opencode server's default Basic-auth username is "opencode"
-// (OPENCODE_SERVER_USERNAME ?? "opencode"). Quick Connect collects only a password
-// (it has no username field), so when a password is set but no username, default the
-// username to "opencode". Without this, an empty username made auth undefined entirely —
-// no Authorization header was sent — and a password-protected server returned 401,
-// i.e. the common "I set a password and now it won't connect" failure.
+// EN: Quick Connect asks only for a password. Use OpenCode's default username when none is supplied, so the caller still sends Basic auth.
+// RU: Быстрое подключение запрашивает только пароль. Если имя не введено, берём стандартное имя OpenCode, чтобы клиент всё равно отправил заголовок Basic.
+// EN: Do not trim the password; spaces may be intentional.
+// RU: Не убираем пробелы из пароля: они могут быть его частью.
 export function buildAuth(
   username: string | null | undefined,
   password: string | null | undefined,

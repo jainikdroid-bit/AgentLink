@@ -44,6 +44,7 @@ import {
 interface AcpViewProps {
   lang: Lang
   workspaceDir: string
+  localConnection: boolean
   launcherOnline: boolean
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
 }
@@ -142,7 +143,7 @@ const AcpThoughtCard: React.FC<{ text: string; lang: Lang }> = ({ text, lang }) 
   )
 }
 
-export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOnline, onNotify }) => {
+export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, localConnection, launcherOnline, onNotify }) => {
   const [agents, setAgents] = useState<AcpAgentInfo[]>([])
   const [running, setRunning] = useState<AcpRunningAgent[]>([])
   const [loading, setLoading] = useState(false)
@@ -150,11 +151,17 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
   const [activeId, setActiveId] = useState<string | null>(null)
   const [acpState, setAcpState] = useState<AcpState>(initialAcpState)
   const [draft, setDraft] = useState("")
+  const [handoff, setHandoff] = useState<{ key: string; text: string } | null>(null)
+  const [loadingHandoff, setLoadingHandoff] = useState(false)
 
   const handshakeSentRef = useRef<string>("")
   const endRef = useRef<HTMLDivElement | null>(null)
 
   const activeAgent = useMemo(() => running.find((r) => r.id === activeId) ?? null, [running, activeId])
+  const handoffKey = localConnection && activeAgent && workspaceDir && activeAgent.cwd === workspaceDir
+    ? JSON.stringify([activeAgent.id, workspaceDir])
+    : null
+  const attachedHandoff = handoffKey && handoff?.key === handoffKey ? handoff.text : null
 
   const loadAgents = useCallback(async () => {
     if (!launcherOnline) return
@@ -249,12 +256,35 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
     }
   }
 
+  const attachHandoff = async () => {
+    if (!handoffKey || loadingHandoff) return
+    setLoadingHandoff(true)
+    try {
+      const result = await window.agentLink.readProjectRules({ dir: workspaceDir, fileName: ".agentlink-handoff.md" })
+      if (!result.ok) throw new Error(t(lang, "acpHandoffUnavailable"))
+      const text = result.files[0]?.text.trim()
+      if (!text) {
+        onNotify(t(lang, "acpHandoffEmpty"), "info")
+        return
+      }
+      setHandoff({ key: handoffKey, text })
+    } catch {
+      onNotify(t(lang, "acpHandoffUnavailable"), "error")
+    } finally {
+      setLoadingHandoff(false)
+    }
+  }
+
   const handleSend = async () => {
     const text = draft.trim()
     if (!text || !activeId || !acpState.sessionId || acpState.busy) return
     setDraft("")
     try {
-      await sendAcpMessage(activeId, promptRequest(acpState.nextId, acpState.sessionId, text))
+      const prompt = attachedHandoff
+        ? `${text}\n\n--- .agentlink-handoff.md ---\n${attachedHandoff}\n---`
+        : text
+      await sendAcpMessage(activeId, promptRequest(acpState.nextId, acpState.sessionId, prompt))
+      if (attachedHandoff) setHandoff((previous) => previous?.key === handoffKey ? null : previous)
     } catch (err) {
       onNotify(err instanceof Error ? err.message : t(lang, "unknownError"), "error")
     }
@@ -634,6 +664,25 @@ export const AcpView: React.FC<AcpViewProps> = ({ lang, workspaceDir, launcherOn
                 </div>
               )}
 
+              {handoffKey && !acpState.exit && (
+                <div className="acp-handoff">
+                  {attachedHandoff ? (
+                    <>
+                      <div className="acp-handoff-heading">
+                        <strong>{t(lang, "acpHandoffPreview")}</strong>
+                        <button type="button" className="btn btn-sm" onClick={() => setHandoff(null)}>
+                          {t(lang, "acpHandoffRemove")}
+                        </button>
+                      </div>
+                      <pre tabIndex={0}>{attachedHandoff}</pre>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-sm" disabled={loadingHandoff || acpState.busy || acpState.handshake !== "done"} onClick={() => void attachHandoff()}>
+                      {t(lang, "acpHandoffAttach")}
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="composer-box">
                 <textarea
                   className="composer-textarea"

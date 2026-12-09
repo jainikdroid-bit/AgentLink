@@ -293,6 +293,11 @@
       "failedTitle": "연결할 수 없음"
     }
   },
+  "network": {
+    "title": "지도",
+    "legend": "강조된 경로에 연결할 수 있습니다. 상태는 자동으로 업데이트됩니다.",
+    "launcher": "AgentLink 실행기"
+  },
   "nav": {
     "sessionsTab": "세션",
     "connectionsTab": "연결",

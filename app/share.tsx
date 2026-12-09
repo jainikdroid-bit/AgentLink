@@ -13,6 +13,8 @@ import { fenceFile, hasShareContent, planShare, type SharePlan } from "../src/li
 
 const MAX_DIMENSION = 1568
 
+// EN: Prepare usable content even if individual attachments fail. The caller reports skipped files without discarding the rest.
+// RU: Готовим доступные материалы, даже если отдельные вложения не прочитались. Экран сообщает о пропущенных файлах, не отбрасывая остальные.
 async function prepare(plan: SharePlan): Promise<{ text: string; attachments: Attachment[]; failed: string[] }> {
   const failed: string[] = [...plan.skipped]
   const attachments: Attachment[] = []
@@ -39,7 +41,8 @@ async function prepare(plan: SharePlan): Promise<{ text: string; attachments: At
   return { text: [plan.text, ...blocks].filter(Boolean).join("\n\n"), attachments, failed }
 }
 
-// "Share → OpenCode" lands here: choose which conversation gets the shared content.
+// EN: Receive a system share intent and let the user pick a conversation; transfer the prepared content as a draft.
+// RU: Принимаем материалы из системного меню и даём выбрать беседу. Подготовленные материалы передаются как черновик.
 export default function ShareScreen() {
   const { t } = useTranslation()
   const { shareIntent, resetShareIntent } = useShareIntentContext()
@@ -54,6 +57,8 @@ export default function ShareScreen() {
     void loadSessions()
   }, [loadSessions])
 
+  // EN: Reset the source intent when leaving, so returning to the app cannot reopen the same payload.
+  // RU: При выходе сбрасываем исходный запрос на передачу, чтобы при возврате в приложение он не открылся снова.
   const finish = (goTo?: { id: string; directory?: string }) => {
     resetShareIntent()
     if (goTo) router.replace({ pathname: "/session/[id]", params: { id: goTo.id, ...(goTo.directory ? { directory: goTo.directory } : {}) } })

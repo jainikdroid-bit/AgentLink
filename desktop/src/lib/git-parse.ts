@@ -1,3 +1,5 @@
+// EN: Convert Git's machine-readable output into display rows without running commands or opening files.
+// RU: Преобразуем машиночитаемый вывод Git в строки интерфейса, не запуская команды и не открывая файлы.
 export interface GitChange {
   status: string
   indexStatus: string
@@ -8,6 +10,8 @@ export interface GitChange {
   unstaged: boolean
 }
 
+// EN: Read porcelain v1 with NUL separators; rename and copy consume an additional original-path record.
+// RU: Читаем формат porcelain v1 с нулевыми разделителями. У переименования и копирования исходный путь занимает дополнительную запись.
 export function parseGitStatus(raw: string): GitChange[] {
   const rows = raw.split("\0")
   const out: GitChange[] = []
@@ -34,6 +38,8 @@ export function parseGitStatus(raw: string): GitChange[] {
   return out
 }
 
+// EN: The branch header may include upstream information or describe an empty repository. Return only the branch label.
+// RU: Заголовок может содержать имя удалённой ветки или описывать пустой репозиторий. Возвращаем только имя текущей ветки.
 export function parseCurrentBranch(raw: string): string {
   const first = raw.split("\0")[0] || ""
   if (!first.startsWith("## ")) return ""
@@ -50,6 +56,8 @@ export interface FileTreeNode {
   children?: FileTreeNode[]
 }
 
+// EN: Group repository-relative paths by directory, then sort directories before files at each level.
+// RU: Группируем пути относительно репозитория по каталогам. На каждом уровне каталоги идут перед файлами.
 export function buildFileTree(files: string[]): FileTreeNode[] {
   const root: FileTreeNode[] = []
   const dirMap = new Map<string, FileTreeNode>()
@@ -98,6 +106,8 @@ export interface DiffLine {
   newNum?: number
 }
 
+// EN: Initialize line counters at every hunk. Additions advance only the new side, deletions only the old side.
+// RU: В каждом блоке заново задаём номера строк. Добавление меняет номер только в новой версии, удаление только в старой.
 export function parseUnifiedDiff(diffText: string): DiffLine[] {
   if (!diffText.trim()) return []
   const lines = diffText.replace(/\r\n/g, "\n").split("\n")

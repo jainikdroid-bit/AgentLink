@@ -16,6 +16,7 @@ interface Props {
   onLoadAll: () => void
   onScrollToTop: () => void
   onClose: () => void
+  onOpenNetwork?: () => void
 }
 
 function compact(n: number): string {
@@ -51,6 +52,7 @@ export function SessionInfo({
   onLoadAll,
   onScrollToTop,
   onClose,
+  onOpenNetwork,
 }: Props) {
   const { t } = useTranslation()
   // Match TUI: last assistant message tokens (context window), cumulative cost
@@ -179,6 +181,11 @@ export function SessionInfo({
 
       {/* Navigation actions */}
       <View style={s.actions}>
+        {onOpenNetwork && <TouchableOpacity style={[s.action, isDark && s.actionDark, { minHeight: 44 }]} onPress={onOpenNetwork}
+          accessibilityRole="button" testID="session-bound-network">
+          <Ionicons name="git-network-outline" size={16} color={isDark ? "#a3a3a3" : "#525252"} />
+          <Text style={[s.actionText, isDark && s.dimDark]}>{t("network.title")}</Text>
+        </TouchableOpacity>}
         {hasMore && (
           <TouchableOpacity style={[s.action, isDark && s.actionDark]} onPress={onLoadAll} disabled={loadingAll}>
             {loadingAll ? (

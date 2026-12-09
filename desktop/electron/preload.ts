@@ -180,6 +180,15 @@ const apiBridge: AgentLinkBridge = {
     return ipcRenderer.invoke("agentlink:config:save", patch)
   },
 
+  network: {
+    list: () => ipcRenderer.invoke("agentlink:network:list"),
+    searchRegistry: (options) => ipcRenderer.invoke("agentlink:network:search", options),
+    install: (input) => ipcRenderer.invoke("agentlink:network:install", input),
+    remove: (id) => ipcRenderer.invoke("agentlink:network:remove", id),
+    authorize: (id) => ipcRenderer.invoke("agentlink:network:authorize", id),
+    setProxyEnabled: (enabled) => ipcRenderer.invoke("agentlink:network:proxy", enabled),
+    connection: (id) => ipcRenderer.invoke("agentlink:network:connection", id),
+  },
   localServer: {
     probe(): Promise<LocalProbeResult> {
       return ipcRenderer.invoke("agentlink:local:probe")

@@ -293,6 +293,11 @@
       "failedTitle": "Could not connect"
     }
   },
+  "network": {
+    "title": "Map",
+    "legend": "Highlighted routes are reachable. Status updates automatically.",
+    "launcher": "AgentLink launcher"
+  },
   "nav": {
     "sessionsTab": "Sessions",
     "connectionsTab": "Connections",

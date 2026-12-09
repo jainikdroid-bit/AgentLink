@@ -1,3 +1,5 @@
+// EN: Own the active mobile connection and directory clients. Credentials belong to a saved connection, not to the app globally.
+// RU: Управляем активным подключением и клиентами для каталогов. Учётные данные привязаны к сохранённому подключению, а не ко всему приложению.
 import { create } from "zustand"
 import * as SecureStore from "expo-secure-store"
 import * as Crypto from "expo-crypto"
@@ -13,6 +15,8 @@ import { setLanRoutes } from "../lib/tailnet"
 // Where a connection test was started from (onboarding form, edit screen Test button, SSE).
 export type ConnectionTestSource = "onboarding" | "edit_test" | "sse"
 
+// EN: Persist connection metadata separately from each password. Never put the in-memory auth object in the metadata record.
+// RU: Храним настройки подключений отдельно от паролей. Объект авторизации из памяти не должен попадать в запись настроек.
 const CONNECTIONS_KEY = "opencode_connections"
 const PASSWORDS_PREFIX = "opencode_password_"
 const RECENT_DIRS_KEY = "opencode_recent_dirs"
@@ -26,6 +30,8 @@ const CONNECTION_TEST_TIMEOUT_MS = 12_000
 
 // The edit form intentionally never displays the saved password. Testing the
 // unchanged endpoint must still use it; never send it to a newly typed URL.
+// EN: Reuse the saved password only for the same record and endpoint, unless the user entered a replacement.
+// RU: Используем сохранённый пароль только для той же записи и адреса, если пользователь не ввёл другой.
 export async function getEditTestPassword(connection: ServerConnection, saved: ServerConnection | undefined, entered?: string): Promise<string | undefined> {
   if (entered) return entered
   if (!saved || saved.id !== connection.id || !sameEndpoint(saved.url, connection.url)) return undefined
@@ -35,6 +41,8 @@ export async function getEditTestPassword(connection: ServerConnection, saved: S
 
 // Explicit host selection for workspace/ACP. Never use the global active
 // client's auth for an independently selected connection.
+// EN: Read credentials for the selected connection and recheck its identity after the asynchronous lookup.
+// RU: Читаем учётные данные выбранного подключения и проверяем, что запись не сменилась за время чтения.
 export async function getConnectionTarget(id: string) {
   const saved = useConnections.getState().connections.find(c => c.id === id)
   if (!saved?.launcherPort) return null
@@ -105,6 +113,8 @@ function buildClient(
 // probed once here and the answer is written back onto the stored record. When
 // the probe cannot classify the server we keep the previous behaviour (v2)
 // instead of refusing to load a connection the user can still see and edit.
+// EN: Reuse a known API version. If discovery fails, leave it unresolved so the record remains editable.
+// RU: Используем уже известную версию API. Если определить её не удалось, оставляем запись доступной для редактирования.
 async function resolveApi(
   connection: ServerConnection,
   auth?: { username: string; password: string },
@@ -131,6 +141,8 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
   isLoading: true,
   error: null,
 
+  // EN: Restore the saved client before loading optional project and home metadata, and ignore metadata from a superseded client.
+  // RU: Восстанавливаем сохранённый клиент до загрузки сведений о проекте и домашнем каталоге. Ответы от заменённого клиента игнорируем.
   loadConnections: async () => {
     try {
       set({ isLoading: true, error: null })
@@ -189,6 +201,8 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     }
   },
 
+  // EN: Only the first saved connection activates automatically. Store its password separately before building its client.
+  // RU: Автоматически активируется только первое подключение. Пароль сохраняем отдельно до создания клиента.
   addConnection: async (connection, password) => {
     const id = generateId()
     const newConnection: ServerConnection = {
@@ -239,6 +253,8 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     set({ connections, activeConnection, client, clientBase: base, currentProject: project, serverHome })
   },
 
+  // EN: Delete this connection’s secret and switch to another saved record only if the removed connection was active.
+  // RU: Удаляем пароль этого подключения. Переключаемся на другую сохранённую запись, только если удалённая была активна.
   removeConnection: async (id) => {
     const connections = get().connections.filter((c) => c.id !== id)
 
@@ -309,6 +325,8 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     set({ connections, activeConnection: active, client, clientBase: base, currentProject: project, serverHome: home })
   },
 
+  // EN: Detect the API before checking health; a web page at an unsupported route is not proof of a working API.
+  // RU: Определяем версию API до проверки доступности. Веб-страница вместо ожидаемого ответа не доказывает, что API работает.
   testConnection: async (connection, source, password) => {
     try {
       const auth = buildAuth(connection.username, password)
@@ -331,6 +349,8 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     }
   },
 
+  // EN: On an endpoint change, delete the old password before writing the new destination; a failed write must not link the new endpoint to the old secret.
+  // RU: При смене адреса удаляем старый пароль до записи нового адреса. Сбой записи не должен привязать новый адрес к старому паролю.
   updateConnection: async (id, updates, password) => {
     const previous = get().connections.find(c => c.id === id)
     if (!previous) return
@@ -390,6 +410,8 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     }
   },
 
+  // EN: Changing directory scope reuses the active endpoint and its credentials; a directory is not a host selector.
+  // RU: При смене каталога используем тот же адрес и его учётные данные. Каталог не выбирает сервер.
   clientForDirectory: (directory) => {
     const base = get().clientBase
     if (!base) return null
@@ -424,6 +446,8 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
   },
 }))
 // Home network first: tell the router where the active computer is on its home network (see lan-route.ts).
+// EN: Publish a local route only when the active record supplies both a local host and an active password.
+// RU: Передаём локальный маршрут, только если у активного подключения есть локальный адрес и пароль.
 useConnections.subscribe((state) => {
   const active = state.activeConnection
   const password = state.clientBase?.auth?.password

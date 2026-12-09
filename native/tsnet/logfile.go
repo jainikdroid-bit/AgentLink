@@ -12,6 +12,8 @@ import (
 var logMu sync.Mutex
 var logPath string
 
+// EN: Rotate the previous log when initializing a logger; this limit is checked at startup, not on each entry.
+// RU: Проверяем размер прежнего файла при запуске журнала. Ограничение не проверяется при каждой записи.
 func logTo(dir string) func(string, ...any) {
 	logMu.Lock()
 	logPath = filepath.Join(dir, "tsnet.log")
@@ -30,6 +32,8 @@ func logTo(dir string) func(string, ...any) {
 	}
 }
 
+// EN: Return recent local diagnostic lines when available. They are raw logs, not the shareable redacted report.
+// RU: Возвращаем последние строки локальной диагностики, если журнал доступен. Это исходные записи, а не очищенный отчёт для отправки.
 func LogTail(n int) string {
 	logMu.Lock()
 	p := logPath

@@ -13,6 +13,8 @@ import { INITIAL_MESSAGE_LIMIT, nextMessageWindowLimit, sanitizeMessageParts, sa
 import { applySessionUpdated, mergeSessionListPreservingActive } from "../lib/session-list"
 
 // Helper to convert API response to our internal format
+// EN: Separate message metadata from parts for UI updates without persisting the conversation in this store.
+// RU: Разделяем метаданные сообщений и их части для обновления интерфейса. Этот стор не сохраняет переписку на диск.
 function parseMessages(response: MessageWithParts[]): { messages: Message[]; parts: Record<string, Part[]> } {
   const messages: Message[] = []
   const parts: Record<string, Part[]> = {}
@@ -26,6 +28,8 @@ function parseMessages(response: MessageWithParts[]): { messages: Message[]; par
 }
 
 /** A message that says what went wrong (unreachable, timeout, wrong password, server error) in the app's language. */
+// EN: Map errors to the app’s localized failure classes rather than displaying a raw server response.
+// RU: Показываем локализованную категорию ошибки, а не необработанный ответ сервера.
 function failureText(error: unknown, scope: "load" | "send"): string {
   const detail = error instanceof Error ? error.message : String(error)
   return i18n.t(failureMessageKey(classifyFailure(error), scope), { detail })
@@ -88,6 +92,8 @@ export const abortedSessions = new Set<string>()
 let selectSeq = 0
 
 // Get the right client for a session's directory
+// EN: A scoped client changes the directory, not the backend. Server authorization remains separate from this routing choice.
+// RU: Клиент для каталога меняет область запроса, но не сервер. Права доступа проверяются на сервере отдельно.
 function clientFor(directory?: string): Client | null {
   const connState = useConnections.getState()
   if (!directory) return connState.client
@@ -96,6 +102,8 @@ function clientFor(directory?: string): Client | null {
   return connState.client
 }
 
+// EN: Keep the current session, message window and live updates in memory. The server owns canonical session state.
+// RU: Храним текущую сессию, загруженные сообщения и обновления в памяти. Основное состояние сессии хранит сервер.
 export const useSessions = create<SessionsState>((set, get) => ({
   sessions: [],
   currentSession: null,
@@ -107,6 +115,8 @@ export const useSessions = create<SessionsState>((set, get) => ({
   hasMore: false,
   error: null,
 
+  // EN: List across projects on the active server. Per-session requests use the directory carried by the selected row.
+  // RU: Получаем список проектов активного сервера. Запрос к конкретной сессии использует её каталог из списка.
   loadSessions: async () => {
     const connState = useConnections.getState()
     // Use a directory-less client so the server returns sessions from ALL projects,
@@ -131,6 +141,8 @@ export const useSessions = create<SessionsState>((set, get) => ({
     }
   },
 
+  // EN: Stamp each selection so a slower request from an earlier selection cannot overwrite the latest view.
+  // RU: Помечаем каждый выбор сессии, чтобы запоздавший ответ по предыдущей сессии не перезаписал текущий экран.
   selectSession: async (sessionID, directory) => {
     // Use directory-specific client if the session belongs to a different project
     const connState = useConnections.getState()
@@ -185,11 +197,13 @@ export const useSessions = create<SessionsState>((set, get) => ({
       })
     } catch (err) {
       if (seq !== selectSeq) return
-      console.error("Failed to load session:", err)
+      console.error("Failed to load session")
       set({ error: "Failed to load session", isLoading: false })
     }
   },
 
+  // EN: Grow the recent-message window in bounded steps and preserve temporary user messages until the server catches up.
+  // RU: Расширяем окно сообщений порциями и сохраняем временные сообщения пользователя, пока сервер их не подтвердит.
   loadOlderMessages: async () => {
     const client = clientFor(get().currentSession?.directory)
     const session = get().currentSession
@@ -223,7 +237,7 @@ export const useSessions = create<SessionsState>((set, get) => ({
         hasMore: response.length >= nextLimit && response.length > loadedServerCount,
       })
     } catch (error) {
-      console.error("Failed to load older messages:", error)
+      console.error("Failed to load older messages")
       set({ loadingMore: false })
     }
   },
@@ -254,6 +268,8 @@ export const useSessions = create<SessionsState>((set, get) => ({
     }
   },
 
+  // EN: Remove local state only after the server confirms the deletion. Clear the message pane if that session was selected.
+  // RU: Удаляем запись из интерфейса после подтверждения сервера. Если сессия была выбрана, очищаем окно сообщений.
   deleteSession: async (sessionID) => {
     const session = get().sessions.find((s) => s.id === sessionID)
     const client = clientFor(session?.directory)
@@ -275,6 +291,8 @@ export const useSessions = create<SessionsState>((set, get) => ({
     }
   },
 
+  // EN: Show a temporary copy immediately, then let server events reconcile delivery and sending state.
+  // RU: Сразу показываем временную копию. Доставку и состояние отправки затем сверяем с событиями сервера.
   sendMessage: async (text, model, agent, files, variant) => {
     const client = clientFor(get().currentSession?.directory)
     const session = get().currentSession
@@ -346,7 +364,7 @@ export const useSessions = create<SessionsState>((set, get) => ({
       const system = replyLanguageInstruction(resolveLocale(settings.locale, deviceLocaleTags()), settings.replyInMyLanguage)
       await client.session.prompt(session.id, { parts: promptParts, model, agent, variant, ...(system ? { system } : {}) })
     } catch (err) {
-      console.error("[sendMessage] error:", err)
+      console.error("[sendMessage] error")
       const stillCurrent = get().currentSession?.id === session.id
       set((state) => ({
         ...(stillCurrent ? { error: failureText(err, "send") } : {}),
@@ -395,6 +413,8 @@ export const useSessions = create<SessionsState>((set, get) => ({
   // undoes it — so this only flips session.revert, it doesn't delete
   // anything itself. Returns the reverted message's text/files so the
   // caller can prefill the composer.
+  // EN: Stage a server-side revert and restore editable content for the composer; this step does not delete history.
+  // RU: Отмечаем откат на сервере и возвращаем редактируемое содержимое в поле ввода. На этом шаге история не удаляется.
   revertToMessage: async (messageID) => {
     const client = clientFor(get().currentSession?.directory)
     const session = get().currentSession
@@ -415,7 +435,7 @@ export const useSessions = create<SessionsState>((set, get) => ({
         // the caller can point the user at reconnecting rather than "retry".
         if (err.status === 401 || err.status === 403) return { ok: false, reason: "auth" }
       }
-      console.error("Failed to revert message:", err)
+      console.error("Failed to revert message")
       set({ error: "Failed to revert message" })
       return { ok: false, reason: "error" }
     }
@@ -432,11 +452,13 @@ export const useSessions = create<SessionsState>((set, get) => ({
         currentSession: state.currentSession?.id === session.id ? updated : state.currentSession,
       }))
     } catch (err) {
-      console.error("Failed to unrevert session:", err)
+      console.error("Failed to unrevert session")
       set({ error: "Failed to restore reverted messages" })
     }
   },
 
+  // EN: Apply live session events to the in-memory view without making them a new storage source.
+  // RU: Применяем события сессии к интерфейсу в памяти, не делая их отдельным источником хранения.
   handleEvent: (event) => {
     const { currentSession } = get()
     const props = (event as any).properties || {}

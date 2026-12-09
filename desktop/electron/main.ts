@@ -1,12 +1,17 @@
+// EN: Own the desktop process lifecycle and the window hosting the privileged IPC bridge.
+// RU: Управляем жизненным циклом настольного процесса и окном, через которое интерфейс обращается к IPC.
 import fs from "node:fs"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { app, BrowserWindow, Menu, nativeImage, shell, Tray } from "electron"
 import type { ThemeId } from "../shared/ipc-types.ts"
 import { DesktopConfigStore, registerIpcHandlers } from "./ipc-handlers.ts"
 import { runLocalServerAction } from "./local-control.ts"
 import { getTitleBarOverlay, isAllowedExternalUrl } from "./security.ts"
+import { developmentRendererUrl, isTrustedRendererNavigation } from "./renderer-navigation.ts"
 
-// Single-instance lock: focus existing window if a second instance is launched.
+// EN: Keep one application instance; later launches activate its existing window.
+// RU: Оставляем один экземпляр приложения. Повторный запуск активирует существующее окно.
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
@@ -20,6 +25,8 @@ let cleanupAllSse: (() => void) | null = null
 let cleanupAllPty: (() => void) | null = null
 let stopScheduler: (() => void) | null = null
 
+// EN: Check development and packaged resource layouts, which do not place assets in the same folder.
+// RU: Проверяем расположение ресурсов как при разработке, так и в установленной сборке: пути у них разные.
 function resolveBuildAsset(filename: string): string {
   const candidates = [
     path.join(app.getAppPath(), "build", filename),
@@ -44,7 +51,8 @@ function applyTitleBarTheme(win: BrowserWindow | null, theme: ThemeId): void {
         height: overlay.height,
       })
     } catch {
-      // Non-Windows or unsupported shell
+      // EN: Title-bar customization is optional; unsupported window managers can keep their default.
+      // RU: Оформление заголовка необязательно. Если оконная система его не поддерживает, оставляем системный вариант.
     }
   }
 }
@@ -58,7 +66,8 @@ function applyAutostart(enabled: boolean): void {
       })
     }
   } catch {
-    // Ignore login-item errors in dev/portable environments
+    // EN: Portable and development builds may not support registration at login.
+    // RU: Переносная сборка и сборка для разработки могут не поддерживать автозапуск при входе.
   }
 }
 
@@ -114,6 +123,10 @@ function createMainWindow(): void {
   const overlay = getTitleBarOverlay(theme)
   const iconPath = resolveBuildAsset("icon.ico")
   const startHidden = process.argv.includes("--hidden")
+  const devUrl = developmentRendererUrl(process.env.VITE_DEV_SERVER_URL, app.isPackaged)
+  const indexHtml = path.join(app.getAppPath(), "dist", "index.html")
+  const packagedEntry = pathToFileURL(indexHtml)
+  const trusted = (url: string) => isTrustedRendererNavigation(url, packagedEntry, devUrl)
 
   mainWindow = new BrowserWindow({
     width: 1360,
@@ -131,6 +144,8 @@ function createMainWindow(): void {
       height: overlay.height,
     },
     autoHideMenuBar: true,
+    // EN: Keep Node out of the web page and expose only the preload bridge through an isolated context.
+    // RU: Не подключаем Node к веб-странице. Передаём интерфейсу только мост preload через изолированный контекст.
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -140,7 +155,8 @@ function createMainWindow(): void {
     },
   })
 
-  // Prevent navigation to external origins; open http/https links in default browser.
+  // EN: Never create app-controlled popups. Open permitted web links in the system browser instead.
+  // RU: Не создаём всплывающие окна внутри приложения. Разрешённые веб-ссылки открываем в системном браузере.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isAllowedExternalUrl(url)) {
       void shell.openExternal(url)
@@ -149,13 +165,19 @@ function createMainWindow(): void {
   })
 
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    const devServer = process.env.VITE_DEV_SERVER_URL
-    if (devServer && url.startsWith(devServer)) return
-    if (url.startsWith("file://")) return
+    if (trusted(url)) return
     event.preventDefault()
     if (isAllowedExternalUrl(url)) {
       void shell.openExternal(url)
     }
+  })
+
+  // EN: Closing may hide the window instead of quitting. Explicit quit still disposes of streams and background work.
+  // RU: Закрытие окна может свернуть приложение в трей. При явном выходе закрываем потоки и завершаем фоновые задачи.
+  // EN: A redirect from an allowed page must still stay inside the trusted renderer boundary.
+  // RU: Даже перенаправление с разрешённой страницы не должно выводить интерфейс за доверенную границу.
+  mainWindow.webContents.on("will-redirect", (event, url) => {
+    if (!trusted(url)) event.preventDefault()
   })
 
   mainWindow.on("close", (event) => {
@@ -170,11 +192,9 @@ function createMainWindow(): void {
     mainWindow = null
   })
 
-  const devUrl = process.env.VITE_DEV_SERVER_URL
   if (devUrl) {
     void mainWindow.loadURL(devUrl)
   } else {
-    const indexHtml = path.join(app.getAppPath(), "dist", "index.html")
     void mainWindow.loadFile(indexHtml)
   }
 }

@@ -1,3 +1,5 @@
+// EN: Build a bounded context draft from selected sessions; this module does not send it.
+// RU: Собираем черновик контекста из выбранных сессий с ограничением размера. Этот модуль его не отправляет.
 export interface MergePart {
   type: string
   text?: string
@@ -26,6 +28,8 @@ function formatDate(ms: number | undefined): string {
   return new Date(ms).toISOString().slice(0, 16).replace("T", " ")
 }
 
+// EN: Include user-visible text parts only; ignore generated helper parts and non-text content.
+// RU: Используем только текст, видимый пользователю. Добавленные приложением служебные части и нетекстовые данные пропускаем.
 export function messageText(parts: readonly MergePart[]): string {
   return parts
     .filter((p) => p.type === "text" && !p.synthetic && !p.ignored && typeof p.text === "string")
@@ -88,6 +92,8 @@ export function buildMergePrompt(
     return size
   }
 
+  // EN: When the budget is exceeded, discard the oldest entries first while preserving the order of the remaining context.
+  // RU: При превышении лимита сначала удаляем самые старые сообщения. Порядок оставшегося контекста сохраняем.
   let start = 0
   while (start < entries.length && sizeFrom(start) > maxChars) start++
 

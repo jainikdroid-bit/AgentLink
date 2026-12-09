@@ -13,13 +13,8 @@ import { setLanRoutes } from "../src/lib/tailnet"
 
 const TAILNET_SIGN_IN_WAIT_MS = 5 * 60_000
 
-// Landing screen for OpenCode Connect pairing links
-// (opencode://connect?url=...&password=...&name=...), opened by scanning the QR
-// code from tools/opencode-connect.ps1 with the phone camera, or via the
-// "Paste pairing link" button on the Add Connection screen.
-//
-// A deep link can be triggered by any web page or app, so nothing is added
-// until the user explicitly confirms the server shown here.
+// EN: Pairing links may come from any app or page. Preview the destination and wait for confirmation before contacting or saving it.
+// RU: Ссылку привязки может открыть любое приложение или страница. Показываем адрес и ждём подтверждения перед подключением или сохранением.
 export default function ConnectScreen() {
   const palette = useTheme()
   const styles = useThemedStyles(baseStyles)
@@ -37,8 +32,8 @@ export default function ConnectScreen() {
   const handleConnect = async () => {
     if (!pairing || busy) return
     setBusy(true)
-    // At home the computer answers on its home-network address: test there first (no Tailscale or VPN needed).
-    // Kept in its own slot until the end of this attempt; once saved, the connection carries it.
+    // EN: Use a temporary routing slot while testing this pairing. Its cleanup must not remove routes for the saved connection.
+    // RU: На время проверки используем отдельный временный маршрут. Его очистка не должна затрагивать сохранённое подключение.
     const remote = /^http:\/\/([^/:?#\s]+)(?::(\d+))?/i.exec(pairing.url)
     if (pairing.lanHost && pairing.password && remote) {
       setLanRoutes(
@@ -71,7 +66,8 @@ export default function ConnectScreen() {
         return
       }
       const tailnet = useTailnet.getState()
-      // A tailnet address the phone cannot reach: usually the Tailscale app is off because another VPN is on.
+      // EN: Offer the built-in Tailscale client only for a tailnet address when that client is available but not ready.
+      // RU: Предлагаем встроенный Tailscale только для адреса в tailnet, если встроенный клиент доступен, но ещё не готов.
       if (tailnetTarget(pairing.url) && tailnet.available && !tailnet.status?.ready) {
         Alert.alert(t("connection.pair.failedTitle"), `${pairing.url}\n${t("tailnet.offer")}`, [
           { text: t("common.cancel"), style: "cancel" },
@@ -94,11 +90,13 @@ export default function ConnectScreen() {
         tunnelTopic: pairing.tunnelTopic,
         lanHost: pairing.lanHost,
       }
-      // The same computer paired again (a newer link, say with its home-network address): update it, no twin.
+      // EN: Refresh an existing record for the same URL instead of creating a duplicate.
+      // RU: Обновляем существующую запись с тем же адресом вместо создания дубликата.
       const existing = useConnections.getState().connections.find((c) => c.url.replace(/\/+$/, "") === pairing.url)
       if (existing) await useConnections.getState().updateConnection(existing.id, details, pairing.password)
       else await addConnection(details, pairing.password)
-      // Pairing means "use this computer now": switch to it (addConnection only activates the very first one).
+      // EN: Activate the newly paired destination explicitly: adding a connection only activates it when it is the first.
+      // RU: Явно переключаемся на привязанный компьютер: добавление само активирует только первое подключение.
       const target = existing ?? useConnections.getState().connections.at(-1)
       if (target) await setActiveConnection(target.id)
       router.replace("/")

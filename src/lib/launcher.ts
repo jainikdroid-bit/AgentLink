@@ -1,7 +1,8 @@
-// Start the opencode server on the computer from the phone, through the tiny launcher that
-// tools/opencode-connect.* keeps running there (see tools/launcher.js). Pure helpers, no React/Expo imports.
+// EN: Translate server addresses and launcher replies for the phone's remote-start UI. Network requests live in launcher-api.ts.
+// RU: Преобразуем адреса и ответы лаунчера для экрана удалённого запуска с телефона. Сетевые запросы выполняет launcher-api.ts.
 
-/** http://100.1.2.3:4096 + 4095 -> http://100.1.2.3:4095 (same host, launcher port). */
+// EN: Use the launcher port for a direct connection and the designated launcher path for a tunnel. Invalid inputs return null.
+// RU: При прямом подключении используем порт лаунчера, а в туннеле его выделенный путь. Для некорректных входных данных возвращаем null.
 export function launcherUrl(serverUrl: string, launcherPort: number, tunnel = false): string | null {
   const m = /^(https?:\/\/)(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(?::\d{1,5})?\/?$/.exec(serverUrl.trim())
   if (!m || !Number.isInteger(launcherPort) || launcherPort < 1 || launcherPort > 65535) return null
@@ -9,10 +10,11 @@ export function launcherUrl(serverUrl: string, launcherPort: number, tunnel = fa
 }
 
 export type StartOutcome =
-  | { kind: "started" } // the server is up and healthy
+  | { kind: "started" }
   | { kind: "failed"; reason: "unreachable" | "unauthorized" | "no-server" | "timeout" | "error"; detail?: string }
 
-/** Interpret an HTTP status + JSON body from POST /start. */
+// EN: A successful HTTP response alone is not enough: report success only once the launcher confirms server health.
+// RU: Успешного HTTP-ответа недостаточно: сообщаем об успешном запуске только после подтверждения работоспособности сервера.
 export function interpretStart(status: number, body: unknown): StartOutcome {
   const b = (body ?? {}) as { ok?: boolean; error?: string; server?: { running?: boolean; healthy?: boolean } }
   if (status === 401 || status === 403) return { kind: "failed", reason: "unauthorized" }
@@ -23,12 +25,14 @@ export function interpretStart(status: number, body: unknown): StartOutcome {
   return { kind: "failed", reason: "error", detail: typeof b.error === "string" ? b.error : `HTTP ${status}` }
 }
 
-/** Does the connection have what it needs to offer "start from the phone"? */
+// EN: Decide whether to show the action based on a configured port, not on whether the launcher is currently reachable.
+// RU: Показываем действие по наличию настроенного порта, а не по текущей доступности лаунчера.
 export function canStartFromPhone(conn: { launcherPort?: number } | null | undefined): boolean {
   return !!conn && Number.isInteger(conn.launcherPort) && (conn.launcherPort as number) > 0
 }
 
-/** What GET /status on the launcher said: does the launcher answer, and is the opencode server up behind it? */
+// EN: Distinguish a responsive launcher from a healthy OpenCode server behind it: the two can be in different states.
+// RU: Отличаем доступность лаунчера от работоспособности OpenCode: их состояние может различаться.
 export type LauncherProbe =
   | { kind: "answers"; serverUp: boolean }
   | { kind: "unauthorized" }

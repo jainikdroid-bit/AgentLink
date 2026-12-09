@@ -293,6 +293,11 @@
       "failedTitle": "No se pudo conectar"
     }
   },
+  "network": {
+    "title": "Mapa",
+    "legend": "Las rutas resaltadas están disponibles. El estado se actualiza automáticamente.",
+    "launcher": "Iniciador de AgentLink"
+  },
   "nav": {
     "sessionsTab": "Sesiones",
     "connectionsTab": "Conexiones",

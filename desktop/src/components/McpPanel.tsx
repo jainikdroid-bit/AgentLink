@@ -1,15 +1,21 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { Loader2, Plug, Power, RefreshCw, Unplug } from "lucide-react"
+import { McpNetworkView } from "./McpNetworkView"
+import "./AgentNetwork.css"
 import { t, type Lang } from "../i18n"
 import { connectMcp, disconnectMcp, listMcp, type McpServerRow } from "../lib/opencode-client"
 
+export type McpPanelTab = "opencode" | "agentlink"
+
 interface McpPanelProps {
+  initialTab?: McpPanelTab
   lang: Lang
   directory?: string
   onNotify: (text: string, tone?: "info" | "success" | "error") => void
 }
 
-export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify }) => {
+export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify, initialTab = "opencode" }) => {
+  const [tab, setTab] = useState(initialTab)
   const [rows, setRows] = useState<McpServerRow[]>([])
   const [loading, setLoading] = useState(false)
   const [busyName, setBusyName] = useState<string | null>(null)
@@ -27,8 +33,8 @@ export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify })
   }, [directory, lang, onNotify])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (tab === "opencode") void load()
+  }, [load, tab])
 
   const handleToggle = async (row: McpServerRow) => {
     setBusyName(row.name)
@@ -64,19 +70,24 @@ export const McpPanel: React.FC<McpPanelProps> = ({ lang, directory, onNotify })
   }
 
   return (
-    <div className="card">
+    <div className="mcp-panel">
       <div className="card-title">
         <span className="card-title-left">
           <Plug size={16} color="var(--cyan)" />
           {t(lang, "mcpTitle")}
-          <span className="badge">{rows.length}</span>
+          {tab === "opencode" && <span className="badge">{rows.length}</span>}
         </span>
-        <button type="button" className="btn btn-icon btn-ghost" onClick={() => void load()} title={t(lang, "refresh")}>
+        {tab === "opencode" && <button type="button" className="btn btn-icon btn-ghost" onClick={() => void load()} title={t(lang, "refresh")} aria-label={t(lang, "refresh")}>
           <RefreshCw size={13} className={loading ? "spin" : ""} />
-        </button>
+        </button>}
       </div>
-
-      {rows.length === 0 ? (
+      <div className="mcp-panel-tabs" role="group" aria-label="MCP">
+        <button type="button" aria-pressed={tab === "agentlink"} onClick={() => setTab("agentlink")} className="btn btn-sm">
+          {lang === "ru" ? "AgentLink и каталог" : "AgentLink & catalog"}
+        </button>
+        <button type="button" aria-pressed={tab === "opencode"} onClick={() => setTab("opencode")} className="btn btn-sm">OpenCode</button>
+      </div>
+      {tab === "agentlink" ? <McpNetworkView lang={lang} /> : rows.length === 0 ? (
         <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t(lang, "mcpEmpty")}</div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

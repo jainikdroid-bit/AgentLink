@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, useColorScheme } from "react-
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
 import { useAuth } from "../stores/auth"
+import { localAuthAction } from "../lib/local-auth-policy"
 
 interface Props {
   children: ReactNode
@@ -13,33 +14,29 @@ export function AuthGate({ children }: Props) {
   const isDark = colorScheme === "dark"
   const { t } = useTranslation()
 
-  const { isAuthenticated, settings, hasBiometrics, biometricType, authenticate, error } = useAuth()
+  const { preferencesLoaded, isAuthenticated, settings, hasBiometrics, biometricType, authenticate, error } = useAuth()
+  const access = localAuthAction(preferencesLoaded ? settings : null, isAuthenticated, "app")
 
-  // Auto-prompt the OS biometric dialog once when the lock screen appears, so users
-  // aren't forced to tap "Unlock" on every cold start. If they cancel/fail, the
-  // manual "Unlock" button below is the fallback.
+  // EN: Prompt once on mount when biometrics are available; the manual button can request OS fallback or retry settings.
+  // RU: При открытии запускаем биометрию один раз. Кнопка позволяет выбрать системный запасной способ или перечитать настройки.
   useEffect(() => {
-    if (settings.requireBiometric && hasBiometrics && !isAuthenticated) {
+    if (access === "prompt" && hasBiometrics) {
       authenticate()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // If biometric not required, or no biometrics available, show children
-  if (!settings.requireBiometric || !hasBiometrics) {
+
+  // EN: Do not mount session and workspace screens until the local access policy allows it.
+  // RU: Не открываем экраны сессий и проектов, пока политика локального доступа этого не разрешит.
+  if (access === "allow") {
     return <>{children}</>
   }
 
-  // If authenticated, show children
-  if (isAuthenticated) {
-    return <>{children}</>
-  }
-
-  // Show auth screen
   const iconName =
-    biometricType === 1 // FINGERPRINT
+    biometricType === 1
       ? "finger-print"
-      : biometricType === 2 // FACIAL_RECOGNITION
+      : biometricType === 2
         ? "scan"
         : "lock-closed"
 

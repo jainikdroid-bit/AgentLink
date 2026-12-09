@@ -1,3 +1,5 @@
+// EN: Keep renderer-facing config, credentials, proxy requests and untrusted text at explicit desktop boundaries.
+// RU: Явно отделяем настройки интерфейса, учётные данные, прокси-запросы и недоверенный текст в настольном приложении.
 import crypto from "node:crypto"
 import path from "node:path"
 import type {
@@ -12,6 +14,8 @@ import type {
 export const VALID_THEMES: readonly ThemeId[] = ["cyber", "aurora", "nebula", "ember"]
 export const VALID_LANGUAGES: readonly LanguageId[] = ["ru", "en"]
 
+// EN: Permissions default to manual approval; theme and language defaults are independent.
+// RU: По умолчанию действия нужно подтверждать вручную. Тема и язык на разрешения не влияют.
 export const DEFAULT_AUTO_APPROVE: AutoApproveConfig = {
   read: false,
   edit: false,
@@ -89,6 +93,8 @@ export function getTitleBarOverlay(theme: ThemeId): TitleBarOverlayTheme {
  * Projects stored main-process config into a safe DTO for the renderer.
  * Plaintext or encrypted passwords are NEVER included.
  */
+// EN: Build the renderer payload field by field; expose only the presence of a saved password, not its value or ciphertext.
+// RU: Собираем данные для интерфейса по полям: передаём только признак сохранённого пароля, не его значение и не шифротекст.
 export function redactConfigForRenderer(
   stored: Partial<StoredDesktopConfig> | null | undefined,
   appVersion: string,
@@ -134,6 +140,8 @@ function escapeRegExp(value: string): string {
  * Redacts passwords, Basic/Bearer Authorization headers, pairing query secrets,
  * env credentials, GitHub tokens, and any explicitly known runtime secrets.
  */
+// EN: Scrub known secret representations first, then apply pattern-based redaction. This is not a guarantee that arbitrary text is safe to share.
+// RU: Сначала закрываем известные представления секретов, затем применяем шаблоны. Это не гарантия, что произвольным текстом можно делиться.
 export function sanitizeText(input: string, knownSecrets: readonly string[] = []): string {
   let out = String(input ?? "")
 
@@ -181,12 +189,16 @@ export function sanitizeLogs(lines: readonly string[], knownSecrets: readonly st
   return lines.map((line) => sanitizeText(line, knownSecrets))
 }
 
+// EN: Basic encodes credentials but does not encrypt them; transport protection is separate.
+// RU: Basic кодирует учётные данные, но не шифрует их. Защита транспорта настраивается отдельно.
 export function buildBasicAuthHeader(username: string, password: string): string {
   const user = username || "opencode"
   return `Basic ${Buffer.from(`${user}:${password}`, "utf8").toString("base64")}`
 }
 
 /** Matches tools/launcher.js: sha256("<nonce>:<password>") in hex. */
+// EN: Validate the nonce before computing the launcher's proof from the shared password.
+// RU: Проверяем формат одноразового значения перед расчётом подтверждения для лаунчера из общего пароля.
 export function computeHelloProof(nonce: string, password: string): string {
   if (!/^[A-Za-z0-9]{16,64}$/.test(nonce)) {
     throw new Error("Invalid nonce format")
@@ -198,6 +210,8 @@ export function computeHelloProof(nonce: string, password: string): string {
 }
 
 /** Matches tools/connect.js opencode://connect pairing link format. */
+// EN: The pairing link contains credentials. Treat the whole link as private, including optional network hints.
+// RU: Ссылка привязки содержит учётные данные. Считаем приватной всю ссылку, включая необязательные сетевые подсказки.
 export function buildPairingLink(params: {
   url: string
   password: string
@@ -213,6 +227,8 @@ export function buildPairingLink(params: {
   return `opencode://connect?url=${e(params.url)}&password=${e(params.password)}&name=${e(params.name)}${launcherPart}${topicPart}${lanPart}`
 }
 
+// EN: Only HTTP(S) links can leave the app through this helper; protocol checks alone do not make a site trusted.
+// RU: Эта проверка разрешает открывать вне приложения только HTTP(S). Допустимый протокол не делает сайт доверенным.
 export function isAllowedExternalUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(String(rawUrl || "").trim())
@@ -222,14 +238,28 @@ export function isAllowedExternalUrl(rawUrl: string): boolean {
   }
 }
 
+// EN: Accept a path under the configured service, not an absolute destination supplied by the renderer.
+// RU: Принимаем путь внутри настроенного сервиса, а не абсолютный адрес от интерфейса.
 export function normalizeProxyPath(rawPath: string): string {
   const cleaned = String(rawPath || "").replace(/[\r\n]/g, "").trim()
   if (!cleaned || !cleaned.startsWith("/") || cleaned.startsWith("//")) {
-    throw new Error(`Invalid proxy path: ${rawPath}`)
+    throw new Error("Invalid proxy path")
   }
   return cleaned
 }
 
+// EN: Parser errors must not carry the supplied URL or a raw error cause across IPC.
+// RU: Ошибки разбора не должны передавать через IPC исходный адрес или необработанную причину.
+function parseDesktopUrl(value: string, message: string): URL {
+  try {
+    return new URL(value)
+  } catch {
+    throw new Error(message)
+  }
+}
+
+// EN: Build the request from the configured base and proxy path, then encode query values with URLSearchParams.
+// RU: Строим запрос из настроенного адреса и прокси-пути, затем кодируем параметры через URLSearchParams.
 export function buildTargetUrl(
   baseUrl: string,
   rawPath: string,
@@ -237,10 +267,10 @@ export function buildTargetUrl(
 ): string {
   const base = String(baseUrl || "").trim().replace(/\/+$/, "")
   if (!/^https?:\/\//i.test(base)) {
-    throw new Error(`Invalid target base URL: ${baseUrl}`)
+    throw new Error("Invalid target base URL")
   }
   const normalizedPath = normalizeProxyPath(rawPath)
-  const url = new URL(`${base}${normalizedPath}`)
+  const url = parseDesktopUrl(`${base}${normalizedPath}`, "Invalid target base URL")
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value === undefined || value === null) continue
@@ -250,6 +280,8 @@ export function buildTargetUrl(
   return url.toString()
 }
 
+// EN: An explicit launcher overrides the derived one. The derived URL keeps the server host and drops its resource path.
+// RU: Явный адрес лаунчера имеет приоритет. Производный адрес сохраняет хост сервера, но не путь к ресурсу.
 export function deriveLauncherUrl(
   serverUrl: string,
   launcherPort = 4095,
@@ -258,15 +290,15 @@ export function deriveLauncherUrl(
   const explicit = String(overrideUrl || "").trim().replace(/\/+$/, "")
   if (explicit) {
     if (!/^https?:\/\//i.test(explicit)) {
-      throw new Error(`Invalid launcher URL: ${overrideUrl}`)
+      throw new Error("Invalid launcher URL")
     }
     return explicit
   }
   const cleanServer = String(serverUrl || "").trim().replace(/\/+$/, "")
   if (!/^https?:\/\//i.test(cleanServer)) {
-    throw new Error(`Invalid server URL: ${serverUrl}`)
+    throw new Error("Invalid server URL")
   }
-  const parsed = new URL(cleanServer)
+  const parsed = parseDesktopUrl(cleanServer, "Invalid server URL")
   parsed.port = String(launcherPort)
   parsed.pathname = ""
   parsed.search = ""
@@ -274,6 +306,8 @@ export function deriveLauncherUrl(
   return parsed.toString().replace(/\/+$/, "")
 }
 
+// EN: The renderer must not choose the upstream identity or HTTP framing; these headers are controlled in the main process.
+// RU: Интерфейс не должен задавать учётные данные сервера или параметры передачи HTTP. Эти заголовки формирует главный процесс.
 const BLOCKED_CALLER_HEADERS = new Set([
   "authorization",
   "host",
@@ -334,6 +368,8 @@ export function compareSemver(a: string, b: string): number {
 }
 
 /** Converts http(s):// base URL to ws(s):// PTY WebSocket URL with optional apiPrefix and directory query. */
+// EN: Map HTTP(S) to WebSocket transport and encode the terminal ID as one path segment.
+// RU: Преобразуем HTTP(S) в транспорт WebSocket и кодируем идентификатор терминала как один сегмент пути.
 export function buildPtyWebSocketUrl(
   baseUrl: string,
   ptyId: string,
@@ -341,7 +377,7 @@ export function buildPtyWebSocketUrl(
 ): string {
   const cleanBase = String(baseUrl || "").trim().replace(/\/+$/, "")
   if (!/^https?:\/\//i.test(cleanBase) && !/^wss?:\/\//i.test(cleanBase)) {
-    throw new Error(`Invalid PTY base URL: ${baseUrl}`)
+    throw new Error("Invalid PTY base URL")
   }
   const cleanId = String(ptyId || "").replace(/[\r\n]/g, "").trim()
   if (!cleanId) {
@@ -352,13 +388,13 @@ export function buildPtyWebSocketUrl(
   if (options?.apiPrefix && options.apiPrefix.trim()) {
     const rawPrefix = options.apiPrefix.trim().replace(/\/+$/, "")
     if (!rawPrefix.startsWith("/") || rawPrefix.startsWith("//") || /[\r\n?#]/.test(rawPrefix)) {
-      throw new Error(`Invalid PTY apiPrefix: ${options.apiPrefix}`)
+      throw new Error("Invalid PTY apiPrefix")
     }
     prefix = rawPrefix
   }
 
   const wsBase = cleanBase.replace(/^http/i, "ws")
-  const url = new URL(`${wsBase}${prefix}/pty/${encodeURIComponent(cleanId)}/connect`)
+  const url = parseDesktopUrl(`${wsBase}${prefix}/pty/${encodeURIComponent(cleanId)}/connect`, "Invalid PTY base URL")
   const dir = options?.directory?.replace(/[\r\n]/g, "").trim()
   if (dir) {
     url.searchParams.set("directory", dir)
@@ -440,6 +476,8 @@ export function detectAttachmentMime(filePath: string): string {
   return ATTACHMENT_MIME_MAP[ext] || "application/octet-stream"
 }
 
+// EN: Enforce the raw byte limit before Base64 conversion; use the basename in the renderer payload.
+// RU: Проверяем размер исходных байтов до преобразования в Base64. В интерфейс передаём только имя файла без пути.
 export function buildAttachmentFromBuffer(
   fileName: string,
   buffer: Buffer,
@@ -458,6 +496,8 @@ export function buildAttachmentFromBuffer(
   }
 }
 
+// EN: Bound text displayed by the operating system and scrub known credentials, while preserving the optional click destination.
+// RU: Ограничиваем текст для системного уведомления и скрываем известные учётные данные, сохраняя необязательный адрес перехода.
 export function sanitizeNotificationPayload(
   options: Partial<NotifyOptions> | null | undefined,
   knownSecrets: readonly string[] = [],

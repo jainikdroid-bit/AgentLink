@@ -155,7 +155,13 @@ export default function AgentChatScreen() {
         options={{
           title: agentName,
           headerRight: () => (
-            <View style={{flexDirection:"row",gap:16}}><TouchableOpacity onPress={transfer} accessibilityLabel={t("workspace.handoffFrom")}><Ionicons name="swap-horizontal-outline" size={22} color={palette.cyan}/></TouchableOpacity>
+            <View style={{flexDirection:"row",alignItems:"center",gap:10}}>
+            {!!originalConnectionId.current && <TouchableOpacity onPress={() => router.push({ pathname: "/(tabs)/network", params: { connectionId: originalConnectionId.current } })}
+              style={{minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center"}} accessibilityRole="button"
+              accessibilityLabel={t("network.title")} testID="acp-bound-network">
+              <Ionicons name="git-network-outline" size={22} color={palette.cyan} />
+            </TouchableOpacity>}
+            <TouchableOpacity onPress={transfer} accessibilityLabel={t("workspace.handoffFrom")}><Ionicons name="swap-horizontal-outline" size={22} color={palette.cyan}/></TouchableOpacity>
             <TouchableOpacity onPress={confirmStop} hitSlop={12} testID="acp-stop-agent">
               <Ionicons name="power-outline" size={22} color={palette.red} />
             </TouchableOpacity></View>

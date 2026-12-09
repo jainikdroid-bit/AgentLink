@@ -1,5 +1,5 @@
-// Sorts a caught error into something a person can act on. Duck-typed on purpose (sdk.ts is RN-only,
-// so this file cannot import its error classes): the SDK errors carry `status`, network errors only a message.
+// EN: Map failures to recovery categories without importing the React Native SDK. Prefer a structured status; only then read known message formats.
+// RU: Классифицируем ошибки, не импортируя SDK React Native. Сначала берём статус из объекта и только затем распознаём известные форматы сообщений.
 
 export type FailureKind = "unauthorized" | "timeout" | "unreachable" | "server-error" | "unknown"
 
@@ -17,7 +17,8 @@ export function classifyFailure(error: unknown): FailureKind {
   return "unknown"
 }
 
-/** i18n key for the message shown for this kind of failure; `scope` is what was being done. */
+// EN: Keep separate translation keys for loading and sending so the UI can explain which action failed.
+// RU: Ключи переводов для загрузки и отправки раздельные, чтобы интерфейс пояснял, какое действие не удалось.
 export function failureMessageKey(kind: FailureKind, scope: "load" | "send"): string {
   return `errors.${scope}.${kind}`
 }

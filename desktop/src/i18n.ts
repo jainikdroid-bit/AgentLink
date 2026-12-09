@@ -17,6 +17,14 @@ const ru = {
 
   // Navigation
   navChats: "Чаты",
+  navNetwork: "Карта связей",
+  mapLegend: "Подсветка показывает доступность маршрута. Статусы обновляются автоматически.",
+  mapOffline: "Недоступно",
+  mapThisDevice: "Это устройство",
+  mapUnknown: "Статус неизвестен",
+  mapRunning: "Запущен",
+  mapInstalled: "Установлен",
+  mapNoAgents: "Нет установленных ACP-агентов.",
   navAcp: "ACP Агенты",
   navWorkspace: "Workspace и Git",
   navServer: "Сервер и ПК",
@@ -223,6 +231,11 @@ const ru = {
   acpPromptPlaceholder: "Команда для ACP-агента... (Enter — отправить)",
   acpNoRunning: "Нет запущенных агентов",
   acpCwdHint: "Папка запуска",
+  acpHandoffAttach: "Добавить заметку проекта",
+  acpHandoffPreview: "Заметка к следующему сообщению",
+  acpHandoffRemove: "Убрать заметку",
+  acpHandoffEmpty: "Сохраните .agentlink-handoff.md в правилах проекта.",
+  acpHandoffUnavailable: "Не удалось прочитать заметку проекта. Проверьте файл и его размер (до 8 КБ).",
 
   // Workspace & Git
   workspaceTitle: "Workspace и Git",
@@ -338,6 +351,14 @@ const en: Record<TranslationKey, string> = {
   toggleSidebar: "Toggle sidebar (Ctrl+B)",
 
   navChats: "Chats",
+  navNetwork: "Connections map",
+  mapLegend: "Highlighted routes are reachable. Status updates automatically.",
+  mapOffline: "Unreachable",
+  mapThisDevice: "This device",
+  mapUnknown: "Status unknown",
+  mapRunning: "Running",
+  mapInstalled: "Installed",
+  mapNoAgents: "No ACP agents installed.",
   navAcp: "ACP Agents",
   navWorkspace: "Workspace & Git",
   navServer: "Server & PC",
@@ -537,6 +558,11 @@ const en: Record<TranslationKey, string> = {
   acpPromptPlaceholder: "Send a prompt to the ACP agent... (Enter to send)",
   acpNoRunning: "No running agents",
   acpCwdHint: "Working directory",
+  acpHandoffAttach: "Attach project note",
+  acpHandoffPreview: "Note for the next message",
+  acpHandoffRemove: "Remove note",
+  acpHandoffEmpty: "Save .agentlink-handoff.md in Project Rules first.",
+  acpHandoffUnavailable: "Could not read the project note. Check the file and its size (up to 8 KiB).",
 
   workspaceTitle: "Workspace & Git",
   repoPath: "Repository",

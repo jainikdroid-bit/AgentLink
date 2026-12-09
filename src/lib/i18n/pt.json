@@ -293,6 +293,11 @@
       "failedTitle": "Não foi possível conectar"
     }
   },
+  "network": {
+    "title": "Mapa",
+    "legend": "As rotas destacadas estão acessíveis. O estado é atualizado automaticamente.",
+    "launcher": "Inicializador AgentLink"
+  },
   "nav": {
     "sessionsTab": "Sessões",
     "connectionsTab": "Conexões",

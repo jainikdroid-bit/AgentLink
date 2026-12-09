@@ -10,6 +10,7 @@ import { BottomSheetModalProvider } from "@gorhom/bottom-sheet"
 import { I18nextProvider, useTranslation } from "react-i18next"
 import i18n from "../src/lib/i18n/config"
 import { useAuth } from "../src/stores/auth"
+import { localAuthAction } from "../src/lib/local-auth-policy"
 import { useConnections } from "../src/stores/connections"
 import { useEvents } from "../src/stores/events"
 import { useCatalog } from "../src/stores/catalog"
@@ -40,7 +41,8 @@ function RootLayout() {
   const isDark = colorScheme === "dark"
   const { t } = useTranslation()
 
-  const { initialize: initAuth, isLoading: authLoading } = useAuth()
+  const { initialize: initAuth, isLoading: authLoading, preferencesLoaded, settings: lockSettings, isAuthenticated } = useAuth()
+  const canNavigate = localAuthAction(preferencesLoaded ? lockSettings : null, isAuthenticated, "app") === "allow"
   const { loadConnections, isLoading: connectionsLoading, client } = useConnections()
   const sseStarted = useRef(false)
   const notifPermissionRequested = useRef(false)
@@ -137,12 +139,14 @@ function RootLayout() {
   const isLoading = authLoading || connectionsLoading
 
   useEffect(() => {
-    if (isLoading || notificationSession === null) return
+    // EN: Keep the pending route until the authentication gate mounts the protected navigator.
+    // RU: Храним отложенный маршрут, пока проверка доступа не откроет защищённые экраны.
+    if (isLoading || !canNavigate || notificationSession === null) return
     setNotificationSession(null)
     if(notificationSession.workspace)router.push("/workspace")
     else if (notificationSession.sessionId) router.push({ pathname: "/session/[id]", params: { id: notificationSession.sessionId } })
     else router.push("/")
-  }, [isLoading, notificationSession, router])
+  }, [isLoading, canNavigate, notificationSession, router])
   usePhoneBridge()
   useTailnetLifecycle()
   useTunnelDiscovery()
@@ -150,8 +154,8 @@ function RootLayout() {
   const { hasShareIntent } = useShareIntentContext()
   useEffect(() => {
     // Another app shared something with us: let the user pick the conversation.
-    if (hasShareIntent && !isLoading) router.push("/share")
-  }, [hasShareIntent, isLoading])
+    if (hasShareIntent && !isLoading && canNavigate) router.push("/share")
+  }, [hasShareIntent, isLoading, canNavigate])
 
   if (isLoading) {
     return (

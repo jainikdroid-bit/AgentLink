@@ -1,10 +1,11 @@
-// One overall status for "can I work right now?", derived from what the app already knows:
-// the event stream (SSE), the periodic health check and the launcher. Pure: no React/Expo imports.
+// EN: Turn stream, server, and launcher observations into a single UI status without React or native dependencies.
+// RU: Превращаем сигналы потока событий, сервера и лаунчера в единый статус интерфейса без React и нативных зависимостей.
 
 import type { FailureKind } from "./failure-kind.ts"
 import type { LauncherProbe } from "./launcher.ts"
 
-/** Result of the periodic check of the server (and, when there is a launcher, of the computer). */
+// EN: The periodic check reports server health and, when available, launcher reachability.
+// RU: Периодическая проверка оценивает состояние сервера и, если возможно, доступность лаунчера.
 export type HealthResult = "ok" | "unreachable" | "unauthorized" | "timeout" | "server-down"
 
 export type OverallStatus =
@@ -33,7 +34,8 @@ export interface HealthInputs {
 
 export interface StatusInfo {
   status: OverallStatus
-  /** i18n keys */
+  // EN: Return translation keys so callers can render the status in the current locale.
+  // RU: Возвращаем ключи переводов, чтобы интерфейс показывал статус на выбранном языке.
   titleKey: string
   explanationKey: string
   action: SuggestedAction
@@ -62,7 +64,8 @@ export function deriveStatus(input: HealthInputs): OverallStatus {
   if (!input.hasConnection) return "no-connection"
   if (input.authError || input.lastHealth === "unauthorized") return "auth-failed"
   if (input.lastHealth === "server-down") return "server-stopped"
-  // A live event stream proves the whole path works, so one slow or failed check does not override it.
+  // EN: A live stream outranks a slow or unreachable probe, but not explicit authorization or server-down results.
+  // RU: Активный поток важнее тайм-аута или недоступности при проверке, но не явного отказа доступа или остановки сервера.
   if (input.sseConnected) return input.sessionBusy ? "online-busy" : "online-idle"
   if (input.lastHealth === "unreachable" || input.lastHealth === "timeout") return "computer-unreachable"
   return input.reconnectAttempts > 0 ? "reconnecting" : "checking"
@@ -95,7 +98,8 @@ export function describeStatus(input: HealthInputs): StatusInfo {
   }
 }
 
-/** The chain Phone -> Computer -> Server -> Agent, each link marked ok / fail / unknown. */
+// EN: Mark only the link known to have failed; later links stay unknown rather than being marked down without evidence.
+// RU: Отмечаем сбой только у подтверждённого звена. Состояние следующих звеньев остаётся неизвестным.
 export function chainLinks(input: HealthInputs): ChainLinks {
   const status = deriveStatus(input)
   switch (status) {
@@ -118,11 +122,8 @@ export function chainLinks(input: HealthInputs): ChainLinks {
   }
 }
 
-/**
- * Combines the two probes of one health check. `server` is null when the server answered, else why it did not;
- * `launcher` is null when the connection has no launcher. A launcher that answers while the server does not means
- * the computer is fine and the server is stopped.
- */
+// EN: A successful server check is represented by null. If only the launcher answers, the computer is reachable but the server is not ready.
+// RU: Успешная проверка сервера обозначается null. Если отвечает только лаунчер, компьютер доступен, но сервер не готов.
 export function combineProbes(server: FailureKind | null, launcher: LauncherProbe | null): HealthResult {
   if (server === null) return "ok"
   if (server === "unauthorized" || launcher?.kind === "unauthorized") return "unauthorized"

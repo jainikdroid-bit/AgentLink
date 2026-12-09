@@ -1,22 +1,23 @@
-// Active connection diagnostics: when a connect attempt fails, run a set of
-// parallel probes that classify *why* it failed, instead of swallowing the
-// opaque RN "Network request failed" string.
+// EN: Separate reachability, authentication and service health so a generic mobile network error has an actionable explanation.
+// RU: Разделяем доступность, авторизацию и состояние сервиса, чтобы за общей сетевой ошибкой было понятно, что проверить.
 import { Platform, Share } from "react-native"
 import * as Clipboard from "expo-clipboard"
 import * as Device from "expo-device"
-import * as SecureStore from "expo-secure-store"
 import appJson from "../../app.json"
-import { log, formatLogLines } from "./logbuffer"
+import { log } from "./logbuffer"
 import { type Classification, type ProbeAttempt, type ParsedUrl, parseUrl, classify } from "./diagnostics-classify"
-import { redactHostAndUrls } from "./scrub"
+import { formatReport } from "./diagnostics-share"
 import { routeUrl } from "./tailnet"
 
 export type { Classification, ProbeAttempt } from "./diagnostics-classify"
 
 const PROBE_TIMEOUT_MS = 8_000
-// Public 204 endpoints used purely as an "is the internet reachable at all" check.
+// EN: The public check measures internet reachability separately. Never pass the server's credentials to it.
+// RU: Общедоступный адрес проверяет интернет отдельно. Никогда не передаём ему учётные данные сервера.
 const INTERNET_CHECK_URL = "https://www.gstatic.com/generate_204"
 
+// EN: This is the internal report. External recipients must get the allowlisted formatter output, not this object.
+// RU: Это внутренний отчёт. За пределы приложения передаём только разрешённые поля, а не весь объект.
 export interface DiagnosticReport {
   classification: Classification
   summary: string
@@ -35,12 +36,8 @@ export interface DiagnosticReport {
   timestamp: string
 }
 
-// requireOk: whether a non-2xx HTTP response counts as a probe failure.
-// The health probe must actually succeed (2xx) to mean "the server works" —
-// otherwise a 401/403/404/500 response was being reported as ok:true, which
-// made classify() short-circuit to "connection actually works now" even when
-// auth failed or the server errored. The root probe only checks reachability
-// (any HTTP response, even an error status, proves something is listening).
+// EN: The health probe needs a successful HTTP status. The root probe may count any HTTP response as evidence of reachability, not of authorization.
+// RU: Проверка состояния требует успешного HTTP-статуса. Для корневого адреса любой HTTP-ответ может подтвердить доступность, но не авторизацию.
 async function timedFetch(name: string, target: string, init?: RequestInit, opts?: { requireOk?: boolean }): Promise<ProbeAttempt> {
   const requireOk = opts?.requireOk ?? true
   const start = Date.now()
@@ -65,15 +62,9 @@ async function timedFetch(name: string, target: string, init?: RequestInit, opts
   }
 }
 
-// Every host probed this session. Log lines mention hosts without a scheme
-// (so URL-based scrubbing misses them), and a crash report has no host of its
-// own — this set lets formatReportForSupport redact them all regardless.
-const seenHosts = new Set<string>()
-
 export async function probeConnection(url: string, auth?: { username: string; password: string }): Promise<DiagnosticReport> {
   const parsed = parseUrl(url)
-  if (parsed.host) seenHosts.add(parsed.host)
-  log.info("diag", "probe start", url, "parsed", JSON.stringify(parsed))
+  log.info("diag", "probe start", parsed.valid ? "valid URL" : "invalid URL")
 
   const headers: Record<string, string> = {}
   if (auth) headers["Authorization"] = `Basic ${btoa(`${auth.username}:${auth.password}`)}`
@@ -116,39 +107,14 @@ export async function probeConnection(url: string, auth?: { username: string; pa
     timestamp: new Date().toISOString(),
   }
 
-  log.info("diag", "probe result", classification, "-", summary)
+  // EN: The UI summary may include a private server address; log only the fixed result category.
+  // RU: Подсказка на экране может содержать частный адрес сервера. В журнал пишем только категорию результата.
+  log.info("diag", "probe result", classification)
   return report
 }
 
-export function formatReport(report: DiagnosticReport): string {
-  const lines: string[] = []
-  lines.push("=== AgentLink — Connection Diagnostic ===")
-  lines.push(`Time:        ${report.timestamp}`)
-  lines.push(`Result:      ${report.classification.toUpperCase()}`)
-  lines.push(`Summary:     ${report.summary}`)
-  lines.push("")
-  lines.push(`Target URL:  ${report.url}`)
-  lines.push(`  scheme=${report.scheme} host=${report.host} port=${report.port} hostname=${report.isHostname}`)
-  lines.push("")
-  lines.push("Probes:")
-  for (const a of report.attempts) {
-    const status = a.ok ? `OK ${a.status ?? ""}`.trim() : `FAIL ${a.error ?? ""}`.trim()
-    lines.push(`  - ${a.name.padEnd(12)} ${a.target}`)
-    lines.push(`      ${status} (${a.durationMs}ms)${a.errorCause ? ` cause=${a.errorCause}` : ""}`)
-  }
-  lines.push("")
-  lines.push("Device:")
-  lines.push(`  ${report.device.platform} ${report.device.osVersion} | ${report.device.model} | app ${report.device.appVersion}`)
-  lines.push("")
-  lines.push("Recent logs:")
-  lines.push(formatLogLines())
-  return lines.join("\n")
-}
-
-// Build a synthetic DiagnosticReport from an unexpected runtime error (e.g.
-// a React render crash or an unhandled promise rejection). Reuses the same
-// formatting / share pipeline as connection diagnostics so users only ever
-// see one kind of "Share report" UI.
+// EN: Represent a runtime failure with the same report type as a connection failure. The UI can use the same sharing flow without exporting the error or stack.
+// RU: Представляем сбой выполнения тем же типом отчёта, что и сбой подключения. Интерфейс использует то же меню отправки, не раскрывая ошибку или стек.
 export function buildCrashReport(error: unknown, source: "react-boundary" | "global" = "global"): DiagnosticReport {
   const err = error instanceof Error ? error : new Error(typeof error === "string" ? error : JSON.stringify(error))
   const stackHead = (err.stack ?? "").split("\n").slice(0, 3).join(" | ")
@@ -176,18 +142,21 @@ export function buildCrashReport(error: unknown, source: "react-boundary" | "glo
   }
 }
 
-// Copy the report to the clipboard and open the native share sheet. Nothing is
-// sent anywhere automatically: the user decides where the report goes.
+// EN: Copy the filtered report and open the system share sheet. The user
+// chooses the recipient; this function sends nothing automatically.
+// RU: Копируем отчёт без личных данных и открываем системное меню отправки.
+// Получателя выбирает пользователь: автоматически ничего не отправляем.
 export async function shareReport(report: DiagnosticReport): Promise<void> {
   const text = formatReport(report)
   try {
     await Clipboard.setStringAsync(text)
   } catch {
-    // clipboard optional
+    // EN: Clipboard access is optional and must not prevent the share sheet from opening.
+    // RU: Доступ к буферу обмена необязателен: его сбой не должен мешать открыть меню отправки.
   }
   try {
     await Share.share({ title: "OpenCode connection diagnostic", message: text })
-  } catch (e) {
-    log.warn("diag", "share failed", String(e))
+  } catch {
+    log.warn("diag", "share failed")
   }
 }

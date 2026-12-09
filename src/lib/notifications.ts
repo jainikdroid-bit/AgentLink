@@ -4,6 +4,8 @@ import { ACTION_ALLOW, ACTION_DENY, PERMISSION_CATEGORY_ID, replyFromAction, typ
 import * as Device from "expo-device"
 import { Platform, AppState } from "react-native"
 import { useConnections } from "../stores/connections"
+import { useAuth } from "../stores/auth"
+import { notificationDetailsAllowed, privateNotificationFields } from "./notification-privacy"
 
 // ---------------------------------------------------------------------------
 // Categories — every notification belongs to exactly one
@@ -75,6 +77,7 @@ interface NotificationData {
   requestId?: string
   eventId?: string
   connectionId?: string
+  privateNotice?: true
 }
 
 // ---------------------------------------------------------------------------
@@ -171,17 +174,23 @@ export async function send(payload: Payload) {
     dedupeSentAt.set(payload.dedupeKey, now)
   }
 
+  const detailed = notificationDetailsAllowed(useAuth.getState())
+  const fields = detailed
+    ? {
+        title: payload.title,
+        body: payload.body,
+        data: {
+          category: payload.category,
+          sessionId: payload.sessionId,
+          connectionId: host?.id,
+          ...(payload.requestId ? { requestId: payload.requestId } : {}),
+        },
+        ...(payload.requestId ? { categoryIdentifier: PERMISSION_CATEGORY_ID } : {}),
+      }
+    : privateNotificationFields(payload.category, i18n.t(categoryMeta[payload.category].labelKey))
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: payload.title,
-      body: payload.body,
-      data: {
-        category: payload.category,
-        sessionId: payload.sessionId,
-        connectionId: host?.id,
-        ...(payload.requestId ? { requestId: payload.requestId } : {}),
-      } satisfies NotificationData as Record<string, unknown>,
-      ...(payload.requestId ? { categoryIdentifier: PERMISSION_CATEGORY_ID } : {}),
+      ...fields,
       sound: "default",
       ...(Platform.OS === "android" ? { channelId: "prompts" } : {}),
     },
@@ -202,6 +211,13 @@ export function onTap(handler: (data: NotificationData) => void) {
     const data = raw as unknown as NotificationData | undefined
     if (!data) return
     const sessionId = typeof data.sessionId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(data.sessionId)
+    // EN: A generic notice opens the app without exposing a session route to the operating system.
+    // RU: Общее уведомление открывает приложение, не передавая системе маршрут конкретной сессии.
+    if (data.privateNotice === true && categories.includes(data.category)) {
+      void Notifications.clearLastNotificationResponseAsync().catch(() => {})
+      handler({ category: data.category, sessionId: "" })
+      return
+    }
     if (sessionId || data.category === "connection" || typeof data.eventId === "string") {
       void Notifications.clearLastNotificationResponseAsync().catch(() => {})
       const sameHost=!!data.connectionId&&data.connectionId===useConnections.getState().activeConnection?.id
@@ -220,6 +236,9 @@ export function onTap(handler: (data: NotificationData) => void) {
 /** Allow / Deny pressed on a permission notification (the app stays in the background). */
 export function onAction(handler: (reply: PermissionReply, sessionId: string, requestId: string) => void) {
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+    // EN: Old notifications can remain visible after the app lock has been enabled.
+    // RU: Старые уведомления могут остаться видимыми после включения блокировки приложения.
+    if (!notificationDetailsAllowed(useAuth.getState())) return
     const reply = replyFromAction(response.actionIdentifier)
     const data = response.notification.request.content.data as unknown as NotificationData | undefined
     if (reply && data?.sessionId && data.requestId && data.connectionId && data.connectionId === useConnections.getState().activeConnection?.id) handler(reply, data.sessionId, data.requestId)

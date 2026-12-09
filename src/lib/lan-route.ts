@@ -1,24 +1,22 @@
-// Home network first: a computer paired over Tailscale also listens on its home-network address (the launcher
-// mirrors the ports there, see tools/launcher.js). When the phone is on that network, requests go there directly,
-// with no Tailscale and no VPN needed; anywhere else they keep going over Tailscale.
-//
-// Before anything is sent to the home-network address, the computer must prove it is the one paired with:
-// another network may have a different device on the same address, and every request carries the password.
-// The proof is sha256("<phone nonce>:<password>") from the launcher's GET /hello (no secrets travel).
-// Pure (no React Native imports): the side effects are injected, so this runs under `node --test`.
+// EN: Prefer a confirmed home-network route for the paired computer; otherwise keep the original address. Dependencies are injected for offline tests.
+// RU: Предпочитаем подтверждённый домашний маршрут к привязанному компьютеру. Если он не подтверждён, сохраняем исходный адрес. Зависимости передаются извне для офлайн-тестов.
 
 export interface LanRoute {
-  /** Host of the saved server address (usually the computer's Tailscale address). */
+  // EN: Host from the saved server address, usually the computer's Tailscale address.
+  // RU: Хост сохранённого адреса сервера, обычно адрес компьютера в Tailscale.
   remoteHost: string
-  /** The same computer on the home network. */
+  // EN: Address of the same computer on the home network.
+  // RU: Адрес того же компьютера в домашней сети.
   lanHost: string
-  /** Launcher port on that computer: it answers the identity check. */
+  // EN: The launcher answers the route's identity check on this port.
+  // RU: На этом порте лаунчер отвечает на проверку подлинности маршрута.
   launcherPort: number
   password: string
 }
 
 export interface LanRouterDeps {
-  /** GET a URL; null when nothing answers in time. */
+  // EN: Return null when the check does not get a reply in time.
+  // RU: Возвращаем null, если проверка не получила ответа вовремя.
   fetchJson(url: string, timeoutMs: number): Promise<{ status: number; body: unknown } | null>
   sha256Hex(text: string): Promise<string>
   nonce(): string
@@ -26,20 +24,23 @@ export interface LanRouterDeps {
 }
 
 const PROBE_TIMEOUT_MS = 1_200
-// A confirmed home network is re-checked after this long (the phone may have left it); a miss sooner.
+// EN: Recheck a confirmed route sooner than an unavailable one: moving between networks can quickly invalidate a positive result.
+// RU: Подтверждённый маршрут перепроверяем раньше недоступного: при смене сети положительный результат может быстро устареть.
 const REACHABLE_TTL_MS = 30_000
 const UNREACHABLE_TTL_MS = 60_000
 
 const PRIVATE_V4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/
 
-/** A private IPv4 address (10/8, 172.16/12, 192.168/16) in plain dotted form. */
+// EN: Accept only private IPv4 ranges in dotted notation; validate all four octets before accepting the prefix.
+// RU: Принимаем только частные диапазоны IPv4 в записи через точки. Прежде чем проверить префикс, проверяем все четыре октета.
 export function isPrivateV4(host: string): boolean {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
   if (!m || m.slice(1).some((part) => Number(part) > 255)) return false
   return PRIVATE_V4.test(host)
 }
 
-/** The home-network form of a URL, when one of the routes covers its host (plain http only). */
+// EN: Rewrite only plain HTTP, keeping the original port and suffix. Leave HTTPS hostnames alone so their certificates still match.
+// RU: Заменяем хост только для HTTP, сохраняя исходный порт и остаток адреса. Хосты HTTPS не меняем, чтобы сохранить соответствие сертификату.
 export function lanRouteFor(url: string, routes: LanRoute[]): { route: LanRoute; url: string } | null {
   const m = /^http:\/\/([^/:?#\s]+)(:\d+)?(.*)$/i.exec(url)
   if (!m) return null
@@ -57,6 +58,8 @@ export function createLanRouter(deps: LanRouterDeps) {
   const known = new Map<string, { ok: boolean; at: number }>()
   const pending = new Map<string, Promise<boolean>>()
 
+  // EN: An IP alone does not identify the paired computer. The launcher must prove it knows the pairing secret without sending it.
+  // RU: Сам IP не подтверждает, что это привязанный компьютер. Лаунчер должен подтвердить знание секрета привязки, не передавая его.
   async function verify(route: LanRoute): Promise<boolean> {
     const nonce = deps.nonce()
     const reply = await deps.fetchJson(`http://${route.lanHost}:${route.launcherPort}/hello?n=${nonce}`, PROBE_TIMEOUT_MS)
@@ -83,7 +86,8 @@ export function createLanRouter(deps: LanRouterDeps) {
   }
 
   return {
-    /** Replace the routes (the active connection's). Forgets earlier checks when they change. */
+    // EN: Install the active connection's valid routes and clear cached checks when the route key changes.
+    // RU: Устанавливаем допустимые маршруты активного подключения и очищаем кэш проверок при изменении ключа маршрута.
     setRoutes(list: LanRoute[]) {
       const next = list.filter(validRoute)
       const key = JSON.stringify(next.map((r) => [r.remoteHost, r.lanHost, r.launcherPort, r.password.length]))
@@ -91,11 +95,13 @@ export function createLanRouter(deps: LanRouterDeps) {
       routes = next
       routesKey = key
     },
-    /** The phone changed network (or came back to the front): check again before the next request. */
+    // EN: Clear cached checks when the network changes or the app returns to the foreground.
+    // RU: Очищаем кэш проверок при смене сети или когда приложение возвращается на передний план.
     networkChanged() {
       known.clear()
     },
-    /** The URL to use on the home network, or null to keep the usual one. */
+    // EN: Return a local URL only after a successful check; null keeps the original address.
+    // RU: Возвращаем локальный адрес только после успешной проверки. Значение null оставляет исходный адрес.
     async rewrite(url: string): Promise<string | null> {
       const match = lanRouteFor(url, routes)
       if (!match) return null

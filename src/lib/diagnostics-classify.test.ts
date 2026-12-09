@@ -69,6 +69,19 @@ test("TLS-flavored error wins even when internet is down", () => {
   assert.equal(r.classification, "tls-error")
 })
 
+test("TLS guidance keeps HTTPS and points to certificate and hostname repair", () => {
+  const result = classify(
+    parseUrl("https://server.example.test"),
+    probe({ error: "TLS certificate validation failed" }),
+    probe({ ok: true }),
+    probe(),
+  )
+  assert.equal(result.classification, "tls-error")
+  assert.match(result.summary, /certificate.*hostname/i)
+  assert.match(result.summary, /keep.*HTTPS/i)
+  assert.doesNotMatch(result.summary, /http:\/\//i)
+})
+
 test("detects TLS keywords from errorCause too", () => {
   const r = classify(okUrl, probe({ errorCause: "certificate has expired" }), probe({ ok: true }), probe())
   assert.equal(r.classification, "tls-error")

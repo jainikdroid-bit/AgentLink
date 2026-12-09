@@ -839,7 +839,8 @@ export async function listMcp(directory?: string): Promise<McpServerRow[]> {
     directory,
     timeoutMs: 8000,
   })
-  if (!res.ok || !res.data || typeof res.data !== "object") return []
+  if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`)
+  if (!res.data || typeof res.data !== "object" || Array.isArray(res.data)) throw new Error("Invalid MCP status response")
   return Object.entries(res.data)
     .map(([name, info]) => ({
       name,

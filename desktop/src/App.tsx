@@ -9,8 +9,10 @@ import {
   FolderOpen,
   Globe,
   MessageSquare,
+  Network,
   PanelLeft,
   Plus,
+  Plug,
   Server,
   Settings,
   Terminal,
@@ -22,7 +24,7 @@ import { t, type Lang } from "./i18n"
 import { ToastStack, type ToastItem } from "./components/Toast"
 import { TerminalDrawer } from "./components/TerminalDrawer"
 import { CommandPalette } from "./components/CommandPalette"
-import { McpPanel } from "./components/McpPanel"
+import { McpPanel, type McpPanelTab } from "./components/McpPanel"
 import { AttentionBar, type AttentionSessionItem } from "./components/AttentionBar"
 import { PreviewPanel } from "./components/PreviewPanel"
 import { ChatsView } from "./views/ChatsView"
@@ -31,6 +33,7 @@ import { WorkspaceView } from "./views/WorkspaceView"
 import { ServerView } from "./views/ServerView"
 import { PcRuntimeView } from "./views/PcRuntimeView"
 import { AutomationsView } from "./views/AutomationsView"
+import { NetworkView } from "./views/NetworkView"
 import { SettingsView } from "./views/SettingsView"
 import {
   listProjects,
@@ -40,7 +43,7 @@ import {
   type SlashCommand,
 } from "./lib/opencode-client"
 
-type NavSection = "chats" | "acp" | "workspace" | "server" | "runtime" | "automations" | "settings"
+type NavSection = "chats" | "acp" | "workspace" | "server" | "runtime" | "network" | "automations" | "settings"
 
 const DEFAULT_CONFIG: DesktopConfig = {
   theme: "cyber",
@@ -58,15 +61,15 @@ const DEFAULT_CONFIG: DesktopConfig = {
   launchAtLogin: false,
   autoApprove: { read: false, edit: false, safeCommands: false },
   compactChatMode: false,
-  appVersion: "0.27.5",
+  appVersion: "0.27.6",
 }
 
 export const App: React.FC = () => {
   const [config, setConfig] = useState<DesktopConfig>(DEFAULT_CONFIG)
   const [nav, setNav] = useState<NavSection>("chats")
   const [probe, setProbe] = useState<LocalProbeResult | null>(null)
-  const [remoteServerOnline, setRemoteServerOnline] = useState(false)
-  const [remoteLauncherOnline, setRemoteLauncherOnline] = useState(false)
+  const [remoteServerOnline, setRemoteServerOnline] = useState<boolean | null>(null)
+  const [remoteLauncherOnline, setRemoteLauncherOnline] = useState<boolean | null>(null)
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const toastIdRef = useRef(1)
 
@@ -76,6 +79,29 @@ export const App: React.FC = () => {
   const [previewOpen, setPreviewOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [mcpModalOpen, setMcpModalOpen] = useState(false)
+  const [mcpTab, setMcpTab] = useState<McpPanelTab>("agentlink")
+  const mcpDialog = useRef<HTMLDialogElement>(null)
+  const mcpEntry = useRef<HTMLButtonElement>(null)
+  const mcpClose = useRef<HTMLButtonElement>(null)
+  const mcpReturnFocus = useRef<HTMLElement | null>(null)
+  const openMcp = useCallback((tab: McpPanelTab = "agentlink") => {
+    mcpReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setMcpTab(tab)
+    setMcpModalOpen(true)
+  }, [])
+  const closeMcp = useCallback(() => {
+    mcpDialog.current?.close()
+    setMcpModalOpen(false)
+    const previous = mcpReturnFocus.current
+    if (previous?.isConnected) previous.focus()
+    else mcpEntry.current?.focus()
+  }, [])
+  useEffect(() => {
+    if (mcpModalOpen && mcpDialog.current && !mcpDialog.current.open) {
+      mcpDialog.current.showModal()
+      mcpClose.current?.focus()
+    }
+  }, [mcpModalOpen])
 
   // Cross-view sync for CommandPalette, AttentionBar, @terminal & notifications
   const [sessions, setSessions] = useState<SessionInfo[]>([])
@@ -168,8 +194,10 @@ export const App: React.FC = () => {
     return () => clearInterval(timer)
   }, [refreshProbe])
 
-  const serverOnline = config.mode === "local" ? Boolean(probe?.serverHealthy) : remoteServerOnline
-  const launcherOnline = config.mode === "local" ? Boolean(probe?.launcherHealthy) : remoteLauncherOnline
+  const serverReachable = config.mode === "local" ? probe?.serverHealthy ?? null : remoteServerOnline
+  const launcherReachable = config.mode === "local" ? probe?.launcherHealthy ?? null : remoteLauncherOnline
+  const serverOnline = serverReachable === true
+  const launcherOnline = launcherReachable === true
 
   useEffect(() => {
     if (!serverOnline) return
@@ -246,6 +274,7 @@ export const App: React.FC = () => {
     { id: "acp", label: t(lang, "navAcp"), icon: <Bot size={17} /> },
     { id: "workspace", label: t(lang, "navWorkspace"), icon: <FolderGit2 size={17} /> },
     { id: "automations", label: t(lang, "navAutomations"), icon: <Clock size={17} /> },
+    { id: "network", label: t(lang, "navNetwork"), icon: <Network size={17} /> },
     { id: "server", label: t(lang, "navServer"), icon: <Server size={17} /> },
     { id: "runtime", label: lang === "ru" ? "Модели и нагрузка" : "Models & hardware", icon: <Activity size={17} /> },
     { id: "settings", label: t(lang, "navSettings"), icon: <Settings size={17} /> },
@@ -342,6 +371,11 @@ export const App: React.FC = () => {
                 <Terminal size={16} />
                 <span>{t(lang, "terminalBtn")}</span>
               </button>
+              <button ref={mcpEntry} type="button" className="context-icon" onClick={() => openMcp()} title={t(lang, "mcpTitle")}
+                aria-label={t(lang, "mcpTitle")} aria-haspopup="dialog">
+                <Plug size={16} aria-hidden="true" />
+                <span>MCP</span>
+              </button>
               <button type="button" className="context-icon" onClick={() => setPreviewOpen((v) => !v)} title={t(lang, "livePreview")} aria-label={t(lang, "livePreview")} aria-pressed={previewOpen}>
                 <Globe size={16} />
                 <span>{t(lang, "livePreview")}</span>
@@ -377,6 +411,7 @@ export const App: React.FC = () => {
                 <AcpView
                   lang={lang}
                   workspaceDir={config.workspaceDir}
+                  localConnection={config.mode === "local"}
                   launcherOnline={launcherOnline}
                   onNotify={notify}
                 />
@@ -391,6 +426,21 @@ export const App: React.FC = () => {
                   onSelectWorkspace={(dir) => void handleSelectWorkspace(dir)}
                   onPickWorkspace={() => void handlePickWorkspace()}
                   onNotify={notify}
+                />
+              )}
+              {nav === "network" && (
+                <NetworkView
+                  key={JSON.stringify([config.mode, config.remoteServerUrl, config.remoteLauncherUrl, config.workspaceDir])}
+                  lang={lang}
+                  directory={config.workspaceDir || undefined}
+                  server={serverReachable}
+                  launcher={launcherReachable}
+                  onServer={() => setNav("server")}
+                  onAgents={() => setNav("acp")}
+                  onConnectors={openMcp}
+                  scopeLabel={config.mode === "local" ? t(lang, "mapThisDevice") : (() => {
+                    try { return new URL(config.remoteLauncherUrl || config.remoteServerUrl).host } catch { return undefined }
+                  })()}
                 />
               )}
               {nav === "server" && (
@@ -483,21 +533,23 @@ export const App: React.FC = () => {
           setSidebarVisible(true)
           setGlobalSearchTick((n) => n + 1)
         }}
-        onOpenMcpModal={() => setMcpModalOpen(true)}
+        onOpenMcpModal={() => openMcp()}
       />
 
-      {/* MCP Servers Modal (invoked from Command Palette) */}
       {mcpModalOpen && (
-        <div className="modal-backdrop" onClick={() => setMcpModalOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-              <button type="button" className="btn btn-icon btn-ghost" onClick={() => setMcpModalOpen(false)}>
-                <X size={15} />
+        <dialog ref={mcpDialog} className="modal-card network-mcp-dialog" aria-label={t(lang, "mcpTitle")}
+          onCancel={event => {event.preventDefault(); closeMcp()}}
+          onClick={event => {if (event.target === event.currentTarget) closeMcp()}}
+          onKeyDown={event => {if (event.ctrlKey || event.metaKey) event.stopPropagation()}}>
+          <div className="network-dialog-content">
+            <div className="network-dialog-close">
+              <button type="button" ref={mcpClose} className="btn btn-icon btn-ghost" aria-label={t(lang, "close")} onClick={closeMcp}>
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
-            <McpPanel lang={lang} directory={config.workspaceDir || undefined} onNotify={notify} />
+            <McpPanel lang={lang} directory={config.workspaceDir || undefined} onNotify={notify} initialTab={mcpTab} />
           </div>
-        </div>
+        </dialog>
       )}
 
       <ToastStack toasts={toasts} />

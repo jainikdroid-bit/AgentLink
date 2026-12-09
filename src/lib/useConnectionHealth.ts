@@ -5,11 +5,13 @@ import { useHealth } from "../stores/health"
 
 const CHECK_EVERY_MS = 15_000
 
-// Checks the server (and the launcher, when the server does not answer) every ~15 s while the app is in the
-// front and a connection exists. Mounted once, in the root layout.
+// EN: The root layout polls only in the foreground and only with a selected connection; resuming starts with an immediate check.
+// RU: Корневой экран запускает проверки только на переднем плане и при выбранном подключении. При возврате в приложение первая проверка идёт сразу.
 export function useConnectionHealth() {
   const connectionId = useConnections((s) => s.activeConnection?.id ?? null)
   useEffect(() => {
+    // EN: Clear the previous connection's status before starting checks for the new selection.
+    // RU: Сбрасываем статус прежнего подключения, прежде чем проверять новое.
     useHealth.getState().reset()
     if (!connectionId) return
     let timer: ReturnType<typeof setInterval> | null = null
