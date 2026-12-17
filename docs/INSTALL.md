@@ -2,9 +2,20 @@
 
 **Languages:** English · [Русский](INSTALL.ru.md) · [中文](INSTALL.zh-Hans.md) · [Español](INSTALL.es.md) · [Deutsch](INSTALL.de.md) · [Français](INSTALL.fr.md) · [Português](INSTALL.pt.md) · [日本語](INSTALL.ja.md) · [한국어](INSTALL.ko.md) · [Українська](INSTALL.uk.md) · [Türkçe](INSTALL.tr.md)
 
-AgentLink is an Android app that controls the coding agent running on **your own computer**. Setup takes about
-two minutes and three steps. Nothing goes through a cloud service of ours: the phone talks to your computer over a
-private connection.
+AgentLink lets you continue an agent session on your Android phone while the agent runs on a computer you control.
+
+## Start with the setup guide on your phone
+
+Install the [Android APK](https://github.com/jainikdroid-bit/AgentLink/releases/latest), then open **Connections → + → Setup guide**.
+
+| Where you'll use AgentLink | Choose |
+|---|---|
+| Phone and computer on the same trusted Wi-Fi | **LAN**. No Tailscale account is needed. |
+| Phone and computer on different networks | **Tailscale**. Sign in with the same account on both devices. |
+
+Select the computer's operating system, run the command shown in the guide, then scan the **pairing QR** in AgentLink. If you can't scan it, enter the six-digit pairing code. In both cases, check the computer name before connecting. Don't share the pairing QR, code, link or password.
+
+If you'd rather run the setup from your computer first, use the commands below.
 
 ## What you need
 
@@ -50,7 +61,7 @@ the computer by itself, you type the digits. The code works once, for 10 minutes
 
 **At home, no Tailscale or VPN needed.** The computer also answers on its home-network address, and the app goes there
 directly whenever the phone is on the same Wi-Fi (it first checks that it is really your computer). Away from home it uses
-Tailscale as before. If Windows asks whether Node.js may use the network, allow private networks. Turn it off: `--no-lan`.
+Tailscale as before. If Windows asks whether Node.js may use the network, allow private networks only on a network you trust. Turn it off: `--no-lan`.
 
 **Other coding agents.** Besides opencode, the app can chat with Claude Code, Codex, Gemini CLI, Cursor, Kimi Code, Mistral Vibe,
 Augment (Auggie), Factory Droid, Kiro, Goose, Qwen Code and
