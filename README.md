@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Your coding agent, in your pocket.</b><br/>
-  A local-first workspace on Windows and a remote companion on Android.
+  A local-first workspace for Windows and Linux, with an Android companion.
 </p>
 
 <p align="center">
@@ -26,9 +26,19 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22d3ee?labelColor=07080c" />
-  <img alt="Platforms: Android & Windows" src="https://img.shields.io/badge/platforms-Android%20%2B%20Windows-34f5a5?labelColor=07080c" />
+  <img alt="Platforms: Android, Windows and Linux" src="https://img.shields.io/badge/platforms-Android%20%2B%20Windows%20%2B%20Linux-34f5a5?labelColor=07080c" />
   <img alt="UI languages" src="https://img.shields.io/badge/UI-11%20languages-8a93a8?labelColor=07080c" />
 </p>
+
+## Connect your phone for the first time
+
+1. **Install the Android app** from [GitHub Releases](https://github.com/jainikdroid-bit/AgentLink/releases/latest).
+2. In AgentLink, open **Connections → + → Setup guide**. Choose **LAN** if both devices are on the same trusted Wi-Fi (no Tailscale account needed), or **Tailscale** if you'll connect from another network. In Tailscale mode, sign in with the same account on both devices.
+3. **Run the setup command on your computer.** In AgentLink, scan the computer's **pairing QR** (not the download QR) or enter the six-digit pairing code. Check the computer name before tapping **Connect**.
+
+Already have a server? Scan its pairing QR, paste its pairing link or enter the server address manually. Keep pairing codes, links and passwords private. If the phone connects but the model doesn't answer, check the agent or model provider sign-in on your computer separately.
+
+[Full setup guide and commands](docs/INSTALL.md) · [Инструкция на русском](docs/INSTALL.ru.md)
 
 ## Release v0.29.1 · Windows, Linux and Android
 
@@ -50,11 +60,11 @@
 
 [![Android chat showing the Unload model action for a paired computer](docs/screenshots/v0.29.1/android-local-chat.png)](docs/screenshots/v0.29.1/android-local-chat.png)
 
-## AgentLink for Windows and Android
+## AgentLink for Windows, Linux and Android
 
 Pair your phone with a computer you control, then keep working in the same coding sessions. **AgentLink** is a local-first client for [OpenCode](https://github.com/sst/opencode) and compatible agents using the [Agent Client Protocol](https://agentclientprotocol.com), including Codex, Claude Code and Gemini CLI. The agents keep running on your computer with their own tools and sign-ins. On LAN or Tailscale, AgentLink does not require its own hosted relay; optional internet tunnels use a third party.
 
-[Windows and Android downloads](https://jainikdroid-bit.github.io/AgentLink/download/) · [GitHub Releases](https://github.com/jainikdroid-bit/AgentLink/releases) · [GitLab website](https://jainikdroid.gitlab.io/agentlink-site/)
+[Download AgentLink](https://jainikdroid-bit.github.io/AgentLink/download/) · [GitHub Releases](https://github.com/jainikdroid-bit/AgentLink/releases) · [GitLab website](https://jainikdroid.gitlab.io/agentlink-site/)
 
 ### What's new in v0.27.8
 
@@ -152,55 +162,9 @@ Design: dark themes — Cyber (default neon cyan/magenta), Aurora, Nebula and Em
 license allows redistribution, modification and commercial use; see
 [`web/cheri3d/model/LICENSE.md`](web/cheri3d/model/LICENSE.md).
 
-## Get started — choose your connection
+## More setup options
 
-[Windows and Android downloads](https://jainikdroid-bit.github.io/AgentLink/download/) · [GitHub Releases](https://github.com/jainikdroid-bit/AgentLink/releases) · [GitLab website](https://jainikdroid.gitlab.io/agentlink-site/) · [Full setup guide](docs/INSTALL.md) · [Русская инструкция](docs/INSTALL.ru.md)
-
-| Where you connect | Setup |
-|---|---|
-| From home or away | Tailscale — private network, same account on both devices |
-| Same trusted Wi-Fi | LAN — no Tailscale account required |
-
-**1. Prepare your computer.** Open PowerShell on Windows or Terminal on macOS/Linux. Run the command for your platform.
-
-<details open>
-<summary>Windows (PowerShell)</summary>
-
-```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/jainikdroid-bit/AgentLink/main/tools/opencode-connect.ps1)))
-```
-
-For trusted home Wi-Fi only, add `-Mode lan` at the end.
-
-</details>
-
-<details>
-<summary>Linux / macOS (Terminal)</summary>
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/jainikdroid-bit/AgentLink/main/tools/opencode-connect.sh | sh
-```
-
-For trusted home Wi-Fi only, replace the final `sh` with `sh -s -- --mode lan`.
-
-</details>
-
-**2. Install AgentLink on Android.** Get the APK from this project's [GitHub Releases](https://github.com/jainikdroid-bit/AgentLink/releases/latest). In Tailscale mode, sign into the same account on both devices; LAN skips this step.
-
-**3. Pair.** Scan the pairing QR (not the APK QR), enter the six-digit code, or paste the pairing link. Verify the computer name and tap Connect. The installer creates the server password; no manual password entry is needed for pairing.
-
-<details>
-<summary>HTTP 401, no computer found, or no model response?</summary>
-
-- HTTP 401: the server rejected credentials. Run the installer again and pair using fresh details. Installer-managed username: `opencode`.
-- Computer not found: check that it is awake and on the same trusted LAN or Tailscale network; enter the address printed next to the code if necessary.
-- Session error or retries: server access and AI provider login are separate. Configure the provider or sign into the agent on the computer. Never publish passwords, API keys or pairing links.
-
-</details>
-
-### Current release: v0.27.8
-
-See the [download page](https://jainikdroid-bit.github.io/AgentLink/download/) for current installers, release notes and SHA-256 checksums. For more about the PC-side model runner, see [PC local model setup](docs/PC-LOCAL-MODELS.md).
+For manual commands or connection troubleshooting, see the [full setup guide](docs/INSTALL.md). To run a model on your computer, see [PC local model setup](docs/PC-LOCAL-MODELS.md).
 
 ### Let an AI agent do it
 
