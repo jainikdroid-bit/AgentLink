@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Ваш кодинг-агент в кармане.</b><br/>
-  Тёмный минималистичный клиент с неоновыми акцентами, где видно, как агент думает, работает и пишет.
+  Рабочая среда для Windows и Linux и приложение-компаньон для Android.
 </p>
 
 <p align="center">
@@ -24,11 +24,21 @@
   <a href="README.tr.md">Türkçe</a>
 </p>
 
-### AgentLink на Windows и Android · v0.27.8
+## Подключите телефон к компьютеру
 
-Подключите телефон к своему компьютеру и продолжайте те же рабочие сессии. OpenCode подключается напрямую, Codex, Claude Code и другие совместимые клиенты работают через ACP на вашем компьютере. В режиме LAN или Tailscale для этого не нужен облачный посредник AgentLink.
+1. **Установите AgentLink на Android** со [страницы релизов](https://github.com/jainikdroid-bit/AgentLink/releases/latest).
+2. Откройте **«Подключения → + → Руководство по установке»**. Выберите **LAN**, если оба устройства в одной доверенной сети Wi‑Fi, или **Tailscale**, если будете подключаться из другой сети. Для Tailscale войдите в один аккаунт на обоих устройствах.
+3. **Выполните предложенную команду на компьютере.** В AgentLink отсканируйте **QR подключения**, а не QR скачивания APK, или введите шестизначный код. Проверьте имя компьютера и нажмите **«Подключиться»**.
 
-[Установщик Windows x64](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-Desktop-0.27.8-win-x64-setup.exe) · [Android ARM64](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-0.27.8-arm64-v8a.apk) · [Все сборки и контрольные суммы](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.27.8) · [Сайт](https://jainikdroid-bit.github.io/AgentLink/)
+Уже настроили сервер? Используйте QR, ссылку сопряжения или введите адрес сервера вручную. Не публикуйте QR, ссылки и пароли. Если телефон подключился, а модель не отвечает, проверьте вход в агент или настройки провайдера модели на компьютере.
+
+[Подробная инструкция и команды](../INSTALL.ru.md)
+
+## Сборки для Windows, Linux и Android
+
+[Последний релиз, установщики и SHA‑256](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Сайт проекта](https://jainikdroid-bit.github.io/AgentLink/)
+
+Агенты работают на вашем компьютере: OpenCode подключается напрямую, Codex, Claude Code и другие совместимые агенты работают через ACP. В режиме LAN или Tailscale свой облачный посредник AgentLink не нужен.
 
 На Windows есть карта связей, каталог поддерживаемых удалённых MCP-серверов с сохранением настроек и авторизацией, а также прокси, доступный только на самом ПК. На Android карта из чата ACP или OpenCode показывает именно связанный с ним компьютер.
 
@@ -63,56 +73,9 @@
 
 **Терминал, файлы, MCP-коннекторы,** диффы, вложения-изображения, несколько серверов, биометрическая блокировка, ключи в Android Keystore.
 
-## Быстрый старт — выберите способ подключения
+## Дополнительная настройка
 
-[Скачать APK для Android](https://github.com/jainikdroid-bit/AgentLink/releases/latest) · [Установщик Windows Desktop (.exe)](https://github.com/jainikdroid-bit/AgentLink/releases/download/v0.27.8/AgentLink-Desktop-0.27.8-win-x64-setup.exe) · [Подробная инструкция](../INSTALL.ru.md)
-
-| Где будете пользоваться | Что выбрать |
-|---|---|
-| Дома и из других сетей | Tailscale — один аккаунт на двух устройствах |
-| Только в одной доверенной Wi-Fi сети | LAN — без аккаунта Tailscale |
-
-**1. Подготовьте компьютер.** Откройте PowerShell или Терминал и выполните команду.
-
-<details open>
-<summary>Windows — PowerShell</summary>
-
-```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/jainikdroid-bit/AgentLink/main/tools/opencode-connect.ps1)))
-```
-
-Для домашней сети добавьте в конце `-Mode lan`.
-
-</details>
-
-<details>
-<summary>Linux / macOS — Терминал</summary>
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/jainikdroid-bit/AgentLink/main/tools/opencode-connect.sh | sh
-```
-
-Для домашней сети замените последний `sh` на `sh -s -- --mode lan`.
-
-</details>
-
-**2. Установите приложение** из [Releases](https://github.com/jainikdroid-bit/AgentLink/releases/latest). В режиме Tailscale войдите в один аккаунт на компьютере и телефоне. В режиме LAN вход не нужен.
-
-**3. Подключитесь.** Сканируйте QR подключения (не QR скачивания APK), введите 6 цифр или вставьте ссылку сопряжения. Проверьте имя компьютера и подтвердите. Пароль создаётся автоматически.
-
-<details>
-<summary>Если что-то не получается</summary>
-
-- **401:** сервер не принял учётные данные. Повторите установку и сопряжение. Имя пользователя установщика — `opencode`.
-- **Компьютер не найден:** проверьте сеть, питание и адрес рядом с кодом.
-- **Модель не отвечает:** вход в AgentLink и вход в OpenCode/Codex/Claude Code — разные вещи. Настройте агента на компьютере.
-- Не публикуйте ссылки сопряжения, пароли и токены.
-
-</details>
-
-### Актуальный релиз: v0.27.8
-
-[Описание и файлы релиза 0.27.8](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.27.8): Windows x64, Android APK для разных архитектур, универсальный APK, лаунчер и контрольные суммы SHA-256.
+[Команды, ручное подключение и решение проблем](../INSTALL.ru.md) · [Локальные модели на ПК (англ.)](../PC-LOCAL-MODELS.md)
 
 ### Пусть всё сделает ИИ-агент
 
