@@ -228,7 +228,8 @@
       "quick": {
         "title": "Conectar a OpenCode",
         "subtitle": "Ingresa la dirección IP de tu computadora para conectar",
-        "ipAddressLabel": "Dirección IP",
+        "addressLabel": "Dirección del ordenador",
+        "addressError": "Introduce una dirección IP, un nombre de host o una URL HTTP(S) completa. Ejemplo: 192.168.1.100:4096.",
         "nameOptionalLabel": "Nombre (opcional)",
         "namePlaceholder": "Mi Mac",
         "passwordIfSetLabel": "Contraseña (si está configurada en el servidor)",

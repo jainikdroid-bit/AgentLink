@@ -228,7 +228,8 @@
       "quick": {
         "title": "OpenCode에 연결",
         "subtitle": "컴퓨터의 IP 주소를 입력하여 연결",
-        "ipAddressLabel": "IP 주소",
+        "addressLabel": "컴퓨터 주소",
+        "addressError": "IP 주소, 호스트 이름 또는 전체 HTTP(S) URL을 입력하세요. 예: 192.168.1.100:4096.",
         "nameOptionalLabel": "이름 (선택)",
         "namePlaceholder": "내 Mac",
         "passwordIfSetLabel": "비밀번호 (서버에 설정된 경우)",

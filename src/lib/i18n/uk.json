@@ -228,7 +228,8 @@
       "quick": {
         "title": "Підключитися до OpenCode",
         "subtitle": "Введіть IP-адресу вашого комп'ютера",
-        "ipAddressLabel": "IP-адреса",
+        "addressLabel": "Адреса комп’ютера",
+        "addressError": "Введіть IP-адресу, ім’я хоста або повне посилання HTTP(S). Наприклад: 192.168.1.100:4096.",
         "nameOptionalLabel": "Назва (необов'язково)",
         "namePlaceholder": "Мій Mac",
         "passwordIfSetLabel": "Пароль (якщо встановлено на сервері)",

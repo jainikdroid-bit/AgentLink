@@ -23,6 +23,7 @@ import { probeConnection, shareReport } from "../../src/lib/diagnostics"
 import { parseUrl } from "../../src/lib/diagnostics-classify"
 import { buildAuth } from "../../src/lib/auth"
 import { parsePairingLink } from "../../src/lib/pairing"
+import { parseQuickConnectionAddress } from "../../src/lib/quick-connection-address"
 
 
 export default function AddConnectionScreen() {
@@ -39,40 +40,16 @@ export default function AddConnectionScreen() {
   const [mode, setMode] = useState<"quick" | "advanced">("quick")
   const [type, setType] = useState<ConnectionType>("local")
   const [name, setName] = useState("")
-  const [ip, setIp] = useState("")
-  const [port, setPort] = useState("4096")
+  const [address, setAddress] = useState("")
   const [url, setUrl] = useState("")
   const [directory, setDirectory] = useState("")
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [isConnecting, setIsConnecting] = useState(false)
-  const buildUrl = () => {
-    if (mode === "advanced") return url.trim()
-    const raw = ip.trim()
-    if (!raw) return ""
-    // Be forgiving about pasted values: a full URL, a host:port, or a
-    // host with a trailing path. Extract scheme, host, and port so we
-    // never produce "http://http://host:4096:4096".
-    const schemeMatch = raw.match(/^(https?):\/\//i)
-    const scheme = schemeMatch ? schemeMatch[1].toLowerCase() : "http"
-    let rest = raw.replace(/^https?:\/\//i, "")
-    rest = rest.split("/")[0] // drop any path/query
-    let host = rest
-    let pastedPort = ""
-    const lastColon = rest.lastIndexOf(":")
-    // Only treat trailing ":NNNN" as a port (ignore IPv6 colons / bare host)
-    if (lastColon > -1 && /^\d+$/.test(rest.slice(lastColon + 1))) {
-      host = rest.slice(0, lastColon)
-      pastedPort = rest.slice(lastColon + 1)
-    }
-    const finalPort = pastedPort || port.trim() || "4096"
-    return `${scheme}://${host}:${finalPort}`
-  }
-
   const handleQuickConnect = async () => {
-    const serverUrl = buildUrl()
+    const serverUrl = parseQuickConnectionAddress(address)
     if (!serverUrl) {
-      Alert.alert(t("common.error"), t("connection.add.alerts.enterIp"))
+      Alert.alert(t("common.error"), t("connection.add.quick.addressError"))
       return
     }
 
@@ -287,31 +264,19 @@ export default function AddConnectionScreen() {
           <Ionicons name={showManual ? "chevron-up" : "chevron-down"} size={20} color={palette.cyan} />
         </TouchableOpacity>
         {showManual && <>
-        {/* IP Address */}
-        <Text style={[styles.label, isDark && styles.labelDark]}>{t("connection.add.quick.ipAddressLabel")}</Text>
-        <View style={styles.ipRow}>
-          <TextInput
-            style={[styles.input, styles.ipInput, isDark && styles.inputDark]}
-            placeholder="192.168.1.100"
-            placeholderTextColor={isDark ? palette.muted : palette.muted}
-            value={ip}
-            onChangeText={setIp}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            testID="connect-ip-input"
-          />
-          <Text style={[styles.ipColon, isDark && styles.textDark]}>:</Text>
-          <TextInput
-            style={[styles.input, styles.portInput, isDark && styles.inputDark]}
-            placeholder="4096"
-            placeholderTextColor={isDark ? palette.muted : palette.muted}
-            value={port}
-            onChangeText={setPort}
-            keyboardType="number-pad"
-            testID="connect-port-input"
-          />
-        </View>
+        <Text style={[styles.label, isDark && styles.labelDark]}>{t("connection.add.quick.addressLabel")}</Text>
+        <TextInput
+          style={[styles.input, isDark && styles.inputDark]}
+          placeholder="192.168.1.100:4096"
+          placeholderTextColor={palette.muted}
+          accessibilityLabel={t("connection.add.quick.addressLabel")}
+          value={address}
+          onChangeText={setAddress}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          testID="connect-ip-input"
+        />
 
         {/* Optional name */}
         <Text style={[styles.label, isDark && styles.labelDark]}>{t("connection.add.quick.nameOptionalLabel")}</Text>
@@ -587,22 +552,6 @@ const baseStyles = StyleSheet.create({
     color: "#8a93a8",
     marginTop: 8,
     textAlign: "center",
-  },
-  ipRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  ipInput: {
-    flex: 1,
-  },
-  ipColon: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#07080c",
-  },
-  portInput: {
-    width: 80,
   },
   connectButton: {
     flexDirection: "row",

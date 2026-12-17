@@ -228,7 +228,8 @@
       "quick": {
         "title": "OpenCode に接続",
         "subtitle": "パソコンの IP アドレスを入力して接続",
-        "ipAddressLabel": "IP アドレス",
+        "addressLabel": "パソコンのアドレス",
+        "addressError": "IPアドレス、ホスト名、または完全なHTTP(S) URLを入力してください。例: 192.168.1.100:4096。",
         "nameOptionalLabel": "名前（任意）",
         "namePlaceholder": "マイ Mac",
         "passwordIfSetLabel": "パスワード（サーバーで設定されている場合）",

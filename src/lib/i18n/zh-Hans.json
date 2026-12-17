@@ -228,7 +228,8 @@
       "quick": {
         "title": "连接到 OpenCode",
         "subtitle": "输入您电脑的 IP 地址进行连接",
-        "ipAddressLabel": "IP 地址",
+        "addressLabel": "电脑地址",
+        "addressError": "请输入 IP 地址、主机名或完整的 HTTP(S) 链接。例如：192.168.1.100:4096。",
         "nameOptionalLabel": "名称（可选）",
         "namePlaceholder": "我的 Mac",
         "passwordIfSetLabel": "密码（如服务器已设置）",

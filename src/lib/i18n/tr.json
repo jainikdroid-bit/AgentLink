@@ -228,7 +228,8 @@
       "quick": {
         "title": "OpenCode'a Bağlan",
         "subtitle": "Bağlanmak için bilgisayarınızın IP adresini girin",
-        "ipAddressLabel": "IP Adresi",
+        "addressLabel": "Bilgisayar adresi",
+        "addressError": "IP adresi, ana makine adı veya tam bir HTTP(S) URL’si girin. Örnek: 192.168.1.100:4096.",
         "nameOptionalLabel": "Ad (isteğe bağlı)",
         "namePlaceholder": "Mac'im",
         "passwordIfSetLabel": "Şifre (sunucuda ayarlandıysa)",
