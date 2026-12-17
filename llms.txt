@@ -1,10 +1,19 @@
-# AgentLink (formerly OpenCode Mobile)
+# AgentLink
 
-> Android client for opencode and, through the Agent Client Protocol, Claude Code, Codex, Gemini CLI and other coding agents. Controls an agent on the user's own computer over their private Tailscale network (or LAN). No cloud relay, no telemetry.
+> Local-first coding-agent workspace for Windows and Linux with an Android companion. Continue a session on a reachable computer you control, through trusted LAN or Tailscale. AgentLink is not a hosted agent service; providers and agent CLIs may require separate sign-in.
 
-If the user asks you to install or set this up, follow the runbook exactly:
+## Install and troubleshoot
 
-- [AI setup runbook](docs/AI-SETUP.md): detect, install, pair, verify. JSON output, exit codes, safety rules, what only a human can do.
-- [Human install guide](docs/INSTALL.md)
-- Computer installer: tools/opencode-connect.ps1 (Windows) and tools/opencode-connect.sh (macOS/Linux); flags: -Doctor, -Json, -Stop, -Mode tailscale|lan|local, -PhoneTools (--phone-tools).
-- Latest app (`v0.27.4`, assets `AgentLink-<version>-<abi>.apk`, `AgentLink-<version>.apk`, `AgentLink-Desktop-<version>-win-x64-setup.exe`, `AgentLink-launcher-14.cjs`, `SHA256SUMS-<version>`): https://github.com/jainikdroid-bit/AgentLink/releases/latest
+- [Official downloads](https://jainikdroid-bit.github.io/AgentLink/download/): Windows x64, Linux x64 and Android, plus checksums.
+- [Latest stable release](https://github.com/jainikdroid-bit/AgentLink/releases/latest): use this instead of treating documentation version numbers as current.
+- [GitLab stable release mirror](https://gitlab.com/jainikdroid/agentlink-site/-/releases).
+- [AI setup runbook](https://github.com/jainikdroid-bit/AgentLink/blob/main/docs/AI-SETUP.md): start with Doctor; follow the approval and secret-handling rules.
+- [Guide in English](https://jainikdroid-bit.github.io/AgentLink/guide/) and [инструкция на русском](https://jainikdroid-bit.github.io/AgentLink/guide/#ru).
+- [Troubleshooting](https://jainikdroid-bit.github.io/AgentLink/troubleshooting/) and [Privacy](https://jainikdroid-bit.github.io/AgentLink/privacy/).
+
+## Contribute and cite
+
+- [Repository instructions for agents](https://github.com/jainikdroid-bit/AgentLink/blob/main/AGENTS.md).
+- [Public product facts](https://jainikdroid-bit.github.io/AgentLink/agentlink.md) and [machine-readable metadata](https://jainikdroid-bit.github.io/AgentLink/agentlink.json).
+- [Public project card and embed instructions](https://jainikdroid-bit.github.io/AgentLink/integrate/).
+- The public source archive may not contain the code for every feature in current release binaries. Use release notes for version-specific statements.

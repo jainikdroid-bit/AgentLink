@@ -168,8 +168,7 @@ For manual commands or connection troubleshooting, see the [full setup guide](do
 ### Let an AI agent do it
 
 Tell your AI agent (Claude Code, opencode, Codex, ...): *"Set up AgentLink for me following
-https://github.com/jainikdroid-bit/AgentLink/blob/main/docs/AI-SETUP.md"*. The runbook is written for agents: JSON output,
-exit codes, exact commands, safety rules. You only click **Yes** on a Windows prompt, sign in to Tailscale once and tap **Connect** on the phone.
+https://github.com/jainikdroid-bit/AgentLink/blob/main/docs/AI-SETUP.md"*. The runbook starts with a read-only check, explains which steps need approval and keeps pairing credentials out of logs. For contributions, see [AGENTS.md](AGENTS.md). For catalogs or AI assistants, use the [public product reference](https://jainikdroid-bit.github.io/AgentLink/integrate/).
 
 ## Agent phone tools
 
