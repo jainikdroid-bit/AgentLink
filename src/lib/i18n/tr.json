@@ -249,7 +249,15 @@
         "connectCardTitle": "OpenCode Connect",
         "connectCardBadge": "Kendi barındırma",
         "connectCardDesc": "Telefonunuzu bilgisayarınızla bir dokunuşla eşleştirin: orada tools/opencode-connect.ps1 çalıştırın, kameranızla QR kodunu tarayın, tamam. Sadece özel ağ — internete hiçbir şey açılmaz.",
-        "advancedLink": "Gelişmiş seçenekler (tüneller, bulut, kimlik doğrulama)"
+        "advancedLink": "Gelişmiş seçenekler (tüneller, bulut, kimlik doğrulama)",
+        "targetPreview": "Bağlanılacak adres: {{url}}",
+        "reason": {
+          "spaces": "Adresten boşlukları, satır sonlarını veya ters eğik çizgileri kaldırın.",
+          "scheme": "Yalnızca http:// veya https:// kullanın ya da IP / ana bilgisayar adı girin.",
+          "credentials": "Adres içine kullanıcı@şifre eklemeyin.",
+          "port": "Bağlantı noktası 1 ile 65535 arasında olmalıdır.",
+          "host": "Geçerli bir IPv4 adresi (örn. 192.168.1.10) veya ana bilgisayar adı girin."
+        }
       },
       "advanced": {
         "backToQuick": "Basit mod",
@@ -263,6 +271,40 @@
       "alerts": {
         "enterIp": "Lütfen bilgisayarınızın IP adresini girin",
         "connectionFailedMessage": "{{summary}}\n\nHedef: {{target}}\nHata: {{error}}"
+      },
+      "failure": {
+        "authFailed": {
+          "title": "Parola veya kullanıcı reddedildi",
+          "body": "Gelişmiş seçeneklerde {{target}} için parolayı veya OpenCode kullanıcısını kontrol edin."
+        },
+        "timeout": {
+          "title": "Bilgisayar zamanında yanıt vermedi",
+          "body": "{{target}} adresinde AgentLink / OpenCode’un çalıştığından ve aynı Wi-Fi veya Tailscale ağında olduğunuzdan emin olun."
+        },
+        "unreachable": {
+          "title": "Bilgisayara ulaşılamıyor",
+          "body": "{{target}} adresine erişilemiyor. IP, 4096 portu ve güvenlik duvarını kontrol edin."
+        },
+        "noInternet": {
+          "title": "Ağ bağlantısı yok",
+          "body": "{{target}} ile bağlanmadan önce Wi-Fi, Tailscale veya mobil veriyi kontrol edin."
+        },
+        "tlsError": {
+          "title": "HTTPS sertifikası reddedildi",
+          "body": "{{target}} sertifikasını kontrol edin veya güvenilir ağda http:// kullanın."
+        },
+        "healthFailed": {
+          "title": "Beklenmeyen sunucu yanıtı",
+          "body": "{{target}} erişilebilir ancak AgentLink / OpenCode sunucusu gibi yanıt vermiyor."
+        },
+        "malformedUrl": {
+          "title": "Geçersiz sunucu adresi",
+          "body": "{{target}} biçimini düzeltin (örn. 192.168.1.10 veya http:// URL)."
+        },
+        "unknown": {
+          "title": "Bağlanılamadı",
+          "body": "{{target}} bağlantısı başarısız. Adım adım çözüm için Kurulum Kılavuzu’nu açın."
+        }
       }
     },
     "edit": {
@@ -558,7 +600,15 @@
     "body": "{{version}} sürümü çıktı. Siz {{current}} kullanıyorsunuz.",
     "action": "Al",
     "dismiss": "Şimdi değil",
-    "upToDate": "Güncel"
+    "upToDate": "Güncel",
+    "modalTitle": "AgentLink v{{version}} sürümüne güncelleniyor",
+    "verifying": "APK sağlama toplamı doğrulanıyor…",
+    "readyToInstall": "İndirme doğrulandı. Android yükleyici açılıyor…",
+    "interrupted": "İndirme {{downloaded}} noktasında duraklatıldı. Kaldığı yerden devam etmek için Devam Et’e dokunun.",
+    "progressDetail": "{{received}} / {{total}} ({{percent}}%)",
+    "progressUnknown": "{{received}} indirildi",
+    "minimize": "Küçült",
+    "resume": "Devam Et"
   },
   "files": {
     "title": "Dosyalar",

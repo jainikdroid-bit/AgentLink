@@ -249,7 +249,15 @@
         "connectCardTitle": "OpenCode Connect",
         "connectCardBadge": "Autoalojado",
         "connectCardDesc": "Vincula tu teléfono con tu computadora en un toque: ejecuta tools/opencode-connect.ps1 allí, escanea el código QR con tu cámara y listo. Solo red privada, nada expuesto a internet.",
-        "advancedLink": "Opciones avanzadas (túneles, nube, autenticación)"
+        "advancedLink": "Opciones avanzadas (túneles, nube, autenticación)",
+        "targetPreview": "Se conectará a: {{url}}",
+        "reason": {
+          "spaces": "Elimina espacios, saltos de línea o barras invertidas de la dirección.",
+          "scheme": "Usa solo http:// o https://, o escribe una IP o nombre de equipo.",
+          "credentials": "No incluyas usuario@contraseña dentro de la dirección.",
+          "port": "El puerto debe ser un número entre 1 y 65535.",
+          "host": "Introduce una IPv4 válida (ej. 192.168.1.10) o un nombre de host."
+        }
       },
       "advanced": {
         "backToQuick": "Modo simple",
@@ -263,6 +271,40 @@
       "alerts": {
         "enterIp": "Por favor ingresa la dirección IP de tu computadora",
         "connectionFailedMessage": "{{summary}}\n\nDestino: {{target}}\nError: {{error}}"
+      },
+      "failure": {
+        "authFailed": {
+          "title": "Contraseña o usuario rechazado",
+          "body": "Revisa la contraseña o el usuario de OpenCode en Opciones avanzadas para {{target}}."
+        },
+        "timeout": {
+          "title": "El equipo no respondió a tiempo",
+          "body": "Asegúrate de que AgentLink / OpenCode esté activo en {{target}} y en el mismo Wi-Fi o Tailscale."
+        },
+        "unreachable": {
+          "title": "Equipo inaccesible",
+          "body": "No se puede alcanzar {{target}}. Verifica la IP, el puerto 4096 y el cortafuegos."
+        },
+        "noInternet": {
+          "title": "Sin conexión de red",
+          "body": "Comprueba tu Wi-Fi, Tailscale o datos móviles antes de conectar con {{target}}."
+        },
+        "tlsError": {
+          "title": "Certificado HTTPS rechazado",
+          "body": "Comprueba el certificado de {{target}} o usa http:// dentro de tu red de confianza."
+        },
+        "healthFailed": {
+          "title": "Respuesta inesperada del servidor",
+          "body": "{{target}} responde, pero no como un servidor AgentLink / OpenCode."
+        },
+        "malformedUrl": {
+          "title": "Dirección de servidor inválida",
+          "body": "Revisa el formato de {{target}}. Usa una IP como 192.168.1.10 o una URL http://."
+        },
+        "unknown": {
+          "title": "No se pudo conectar",
+          "body": "Falló la conexión a {{target}}. Abre la guía de configuración para solucionarlo."
+        }
       }
     },
     "edit": {
@@ -558,7 +600,15 @@
     "body": "La versión {{version}} está disponible. Tú tienes {{current}}.",
     "action": "Obtenerla",
     "dismiss": "Ahora no",
-    "upToDate": "Actualizado"
+    "upToDate": "Actualizado",
+    "modalTitle": "Actualizando AgentLink a v{{version}}",
+    "verifying": "Verificando suma de comprobación del APK…",
+    "readyToInstall": "Descarga verificada. Abriendo el instalador de Android…",
+    "interrupted": "Descarga pausada en {{downloaded}}. Toca Reanudar para continuar desde ese punto.",
+    "progressDetail": "{{received}} de {{total}} ({{percent}}%)",
+    "progressUnknown": "Descargado {{received}}",
+    "minimize": "Minimizar",
+    "resume": "Reanudar"
   },
   "files": {
     "title": "Archivos",

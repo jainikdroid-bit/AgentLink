@@ -11,13 +11,15 @@
  */
 
 import { useCallback, useEffect, useState } from "react"
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, AppState } from "react-native"
+import { View, Text, TouchableOpacity, StyleSheet, AppState } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import { useIsFocused, useNavigation } from "@react-navigation/native"
 import { useTranslation } from "react-i18next"
 import { checkForUpdate, dismissUpdate, CURRENT_VERSION, type AvailableUpdate } from "../lib/update-check"
 
 import { tryAutomaticUpdate, useAppUpdate } from "../lib/useAppUpdate"
+import { useAppUpdateStore } from "../stores/app-update"
+import { updateProgressPercent } from "../lib/update-download-state"
 import { useSettings } from "../stores/settings"
 import { useEvents } from "../stores/events"
 import { useSessions } from "../stores/sessions"
@@ -27,6 +29,9 @@ export function UpdateBanner({ isDark }: { isDark: boolean }) {
   const [update, setUpdate] = useState<AvailableUpdate | null>(null)
 
   const { openUpdate, busy } = useAppUpdate()
+  const dlStatus = useAppUpdateStore((s) => s.status)
+  const dlReceived = useAppUpdateStore((s) => s.received)
+  const dlTotal = useAppUpdateStore((s) => s.total)
   const [autoBusy, setAutoBusy] = useState(false)
   const autoEnabled = useSettings((s) => s.loaded && s.autoUpdateApk)
   const focused = useIsFocused()
@@ -74,6 +79,14 @@ export function UpdateBanner({ isDark }: { isDark: boolean }) {
 
   if (!update) return null
 
+  const pct = updateProgressPercent(dlReceived, dlTotal)
+  const actionLabel =
+    dlStatus === "downloading" || busy || autoBusy
+      ? (pct !== null ? `${pct}%` : t("update.downloading"))
+      : dlStatus === "interrupted"
+        ? t("update.resume")
+        : t("update.install")
+
   return (
     <View style={[styles.banner, isDark && styles.bannerDark]} testID="update-banner">
       <Ionicons name="arrow-up-circle" size={20} color={isDark ? "#7dd3fc" : "#0369a1"} />
@@ -83,8 +96,8 @@ export function UpdateBanner({ isDark }: { isDark: boolean }) {
           {t("update.body", { version: update.version, current: CURRENT_VERSION })}
         </Text>
       </View>
-      <TouchableOpacity onPress={onOpen} disabled={busy || autoBusy} testID="update-banner-open" hitSlop={8}>
-        <Text style={[styles.action, isDark && styles.actionDark]}>{busy || autoBusy ? <ActivityIndicator size="small" /> : t("update.install")}</Text>
+      <TouchableOpacity onPress={onOpen} testID="update-banner-open" hitSlop={8}>
+        <Text style={[styles.action, isDark && styles.actionDark]}>{actionLabel}</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={onDismiss} testID="update-banner-dismiss" hitSlop={8}>
         <Ionicons name="close" size={18} color={isDark ? "#94a3b8" : "#64748b"} />

@@ -99,8 +99,7 @@ breathes, previews the last lines of the thought and collapses to *Thought for 0
 **Clear chat.** The agent's thinking is shown open by default and its commands and edits fold into one *Actions* line;
 both are switches in *Settings → Chat*. *Agent speaks my language* asks the agent to think and reply in the app's language.
 
-**Know what is wrong.** A status chip walks the chain phone → computer → server → agent, says which link is down,
-explains why and offers the fix. Error messages say what happened.
+**Know what is wrong.** A status chip walks the chain phone → computer → server → agent and names the failing link. Manual address entry uses one field with live normalized URL preview, early typo validation, and cause-specific recovery advice (401, timeout, unreachable computer, TLS) with a one-tap Retry. Verified APK updates download in-app with HTTP `Range` resume support, a progress bar, a minimizable pill, and Android status-bar notifications.
 
 **Pair with your computer in one scan.** Run one script on the computer, point the phone camera at the QR
 code, confirm, done (no camera? type the 6-digit code). The server stays on `127.0.0.1` and is published only inside

@@ -249,7 +249,15 @@
         "connectCardTitle": "OpenCode Connect",
         "connectCardBadge": "Selbst gehostet",
         "connectCardDesc": "Koppeln Sie Ihr Telefon mit Ihrem Computer in einem Tap: Führen Sie dort tools/opencode-connect.ps1 aus, scannen Sie den QR-Code mit Ihrer Kamera, fertig. Nur privates Netzwerk — nichts wird ins Internet freigegeben.",
-        "advancedLink": "Erweiterte Optionen (Tunnel, Cloud, Authentifizierung)"
+        "advancedLink": "Erweiterte Optionen (Tunnel, Cloud, Authentifizierung)",
+        "targetPreview": "Verbindung zu: {{url}}",
+        "reason": {
+          "spaces": "Entferne Leerzeichen, Zeilenumbrüche oder Backslashes aus der Adresse.",
+          "scheme": "Nur http://, https:// oder eine reine IP bzw. ein Hostname ist erlaubt.",
+          "credentials": "Keine Benutzer@Passwort-Angabe in der Adresse einbetten.",
+          "port": "Der Port muss eine Zahl zwischen 1 und 65535 sein.",
+          "host": "Gib eine gültige IPv4-Adresse (z. B. 192.168.1.10) oder einen Hostnamen ein."
+        }
       },
       "advanced": {
         "backToQuick": "Einfacher Modus",
@@ -263,6 +271,40 @@
       "alerts": {
         "enterIp": "Bitte geben Sie die IP-Adresse Ihres Computers ein",
         "connectionFailedMessage": "{{summary}}\n\nZiel: {{target}}\nFehler: {{error}}"
+      },
+      "failure": {
+        "authFailed": {
+          "title": "Passwort oder Login abgelehnt",
+          "body": "Prüfe Passwort oder OpenCode-Benutzername in den erweiterten Optionen für {{target}}."
+        },
+        "timeout": {
+          "title": "Computer hat nicht rechtzeitig geantwortet",
+          "body": "Stelle sicher, dass AgentLink / OpenCode auf {{target}} läuft und beide Geräte im selben WLAN oder Tailscale sind."
+        },
+        "unreachable": {
+          "title": "Computer nicht erreichbar",
+          "body": "{{target}} ist nicht erreichbar. Prüfe IP, Port 4096 und die Firewall."
+        },
+        "noInternet": {
+          "title": "Keine Netzwerkverbindung",
+          "body": "Prüfe WLAN, Tailscale oder mobile Daten vor dem Verbinden mit {{target}}."
+        },
+        "tlsError": {
+          "title": "HTTPS-Zertifikat abgelehnt",
+          "body": "Prüfe das Zertifikat für {{target}} oder nutze http:// im vertrauenswürdigen Netz."
+        },
+        "healthFailed": {
+          "title": "Unerwartete Serverantwort",
+          "body": "{{target}} ist erreichbar, antwortet aber nicht wie ein AgentLink-/OpenCode-Server."
+        },
+        "malformedUrl": {
+          "title": "Ungültige Serveradresse",
+          "body": "Prüfe das Format von {{target}} (z. B. 192.168.1.10 oder http://-URL)."
+        },
+        "unknown": {
+          "title": "Verbindung fehlgeschlagen",
+          "body": "Verbindung zu {{target}} fehlgeschlagen. Öffne die Einrichtungsanleitung zur Fehlersuche."
+        }
       }
     },
     "edit": {
@@ -558,7 +600,15 @@
     "body": "Version {{version}} ist verfügbar. Sie haben {{current}}.",
     "action": "Holen",
     "dismiss": "Nicht jetzt",
-    "upToDate": "Aktuell"
+    "upToDate": "Aktuell",
+    "modalTitle": "AgentLink wird auf v{{version}} aktualisiert",
+    "verifying": "APK-Prüfsumme wird überprüft…",
+    "readyToInstall": "Download verifiziert. Android-Installer wird geöffnet…",
+    "interrupted": "Download bei {{downloaded}} angehalten. Tippe auf Fortsetzen, um weiterzuladen.",
+    "progressDetail": "{{received}} von {{total}} ({{percent}}%)",
+    "progressUnknown": "{{received}} heruntergeladen",
+    "minimize": "Minimieren",
+    "resume": "Fortsetzen"
   },
   "files": {
     "title": "Dateien",

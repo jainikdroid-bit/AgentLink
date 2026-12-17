@@ -391,7 +391,7 @@ export default function SettingsScreen() {
               : `${CURRENT_VERSION} · ${t("update.upToDate")}`
           }
           isDark={isDark}
-          onPress={updateAvailable ? () => { if (!updatingApp) void openUpdate(updateAvailable) } : undefined}
+          onPress={updateAvailable ? () => { void openUpdate(updateAvailable) } : undefined}
           right={
             updateAvailable ? (
               <Ionicons name="arrow-up-circle" size={20} color={isDark ? "#7dd3fc" : "#0369a1"} />

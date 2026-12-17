@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert"
 import { test } from "node:test"
-import { parseQuickConnectionAddress } from "./quick-connection-address.ts"
+import { describeQuickConnectionAddress, parseQuickConnectionAddress } from "./quick-connection-address.ts"
 
 test("quick connection accepts a PC address or pasted full URL in one field", () => {
   const cases = [
@@ -23,4 +23,17 @@ test("quick connection rejects invalid ports, unintended host aliases and embedd
     "https://user:password@studio", "https://studio%40foo", "192.168.1.256", "127.1", "0x7f000001",
     "0177.0.0.1",
   ]) assert.equal(parseQuickConnectionAddress(input), null, JSON.stringify(input))
+})
+
+test("describeQuickConnectionAddress explains exact inline reason before connecting", () => {
+  assert.deepEqual(describeQuickConnectionAddress("   "), { state: "empty" })
+  assert.deepEqual(describeQuickConnectionAddress("192.168.1.50"), {
+    state: "valid",
+    normalizedUrl: "http://192.168.1.50:4096",
+  })
+  assert.deepEqual(describeQuickConnectionAddress("studio :4096"), { state: "invalid", reason: "spaces" })
+  assert.deepEqual(describeQuickConnectionAddress("ftp://studio"), { state: "invalid", reason: "scheme" })
+  assert.deepEqual(describeQuickConnectionAddress("https://user:pass@studio"), { state: "invalid", reason: "credentials" })
+  assert.deepEqual(describeQuickConnectionAddress("studio:70000"), { state: "invalid", reason: "port" })
+  assert.deepEqual(describeQuickConnectionAddress("127.1"), { state: "invalid", reason: "host" })
 })

@@ -130,6 +130,7 @@ You only click **Yes** on a Windows prompt, sign in to Tailscale once and tap **
 
 | Problem | Fix |
 |---|---|
+| Manual address error or timeout | Enter a bare host/IP (e.g. `192.168.1.10`) or full `http://` URL without spaces or embedded credentials; verify AgentLink / OpenCode is running on `:4096` and use the on-screen **Retry** + **Setup Guide** hints. |
 | The app cannot connect | Phone and computer must use the **same** Tailscale account. Open Tailscale on the phone and check it is on. |
 | Nothing opens after pasting the command | Run it again with `-NoOpen` and use the pairing link it prints instead of the page. |
 | "Running scripts is disabled" | Paste the command exactly as shown (it needs no script permission); do not save it as a `.ps1` file. |

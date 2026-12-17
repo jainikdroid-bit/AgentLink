@@ -249,7 +249,15 @@
         "connectCardTitle": "OpenCode Connect",
         "connectCardBadge": "Self-hosted",
         "connectCardDesc": "Pair your phone with your computer in one tap: run tools/opencode-connect.ps1 there, scan the QR code with your camera, done. Private network only — nothing is exposed to the internet.",
-        "advancedLink": "Advanced options (tunnels, cloud, auth)"
+        "advancedLink": "Advanced options (tunnels, cloud, auth)",
+        "targetPreview": "Will connect to: {{url}}",
+        "reason": {
+          "spaces": "Remove spaces, line breaks, or backslashes from the address.",
+          "scheme": "Use only http:// or https://, or enter a bare IP or hostname.",
+          "credentials": "Do not embed username@password inside the address.",
+          "port": "Port must be a number between 1 and 65535.",
+          "host": "Enter a valid IPv4 address (e.g. 192.168.1.10) or hostname."
+        }
       },
       "advanced": {
         "backToQuick": "Simple mode",
@@ -263,6 +271,40 @@
       "alerts": {
         "enterIp": "Please enter your computer's IP address",
         "connectionFailedMessage": "{{summary}}\n\nTarget: {{target}}\nError: {{error}}"
+      },
+      "failure": {
+        "authFailed": {
+          "title": "Password or login rejected",
+          "body": "Check the password or OpenCode username in Advanced options for {{target}}."
+        },
+        "timeout": {
+          "title": "Computer did not reply in time",
+          "body": "Make sure AgentLink / OpenCode is running at {{target}} and both devices share Wi-Fi or Tailscale."
+        },
+        "unreachable": {
+          "title": "Computer unreachable",
+          "body": "Cannot reach {{target}}. Verify IP address, port 4096, and Windows/macOS firewall rules."
+        },
+        "noInternet": {
+          "title": "No network connection",
+          "body": "Check Wi-Fi, Tailscale, or mobile data before connecting to {{target}}."
+        },
+        "tlsError": {
+          "title": "HTTPS certificate rejected",
+          "body": "Check the HTTPS certificate on {{target}} or connect using http:// inside your trusted network."
+        },
+        "healthFailed": {
+          "title": "Server responded unexpectedly",
+          "body": "{{target}} is reachable, but did not answer like an AgentLink / OpenCode server."
+        },
+        "malformedUrl": {
+          "title": "Invalid server address",
+          "body": "Check the address syntax for {{target}}. Use an IP like 192.168.1.10 or a full http:// URL."
+        },
+        "unknown": {
+          "title": "Could not connect",
+          "body": "Connection to {{target}} failed. Open Setup Guide for step-by-step troubleshooting."
+        }
       }
     },
     "edit": {
@@ -558,7 +600,15 @@
     "body": "Version {{version}} is out. You're on {{current}}.",
     "action": "Get it",
     "dismiss": "Not now",
-    "upToDate": "Up to date"
+    "upToDate": "Up to date",
+    "modalTitle": "Updating AgentLink to v{{version}}",
+    "verifying": "Verifying APK checksum…",
+    "readyToInstall": "Download verified. Opening Android installer…",
+    "interrupted": "Download paused at {{downloaded}}. Tap Resume to continue without losing progress.",
+    "progressDetail": "{{received}} of {{total}} ({{percent}}%)",
+    "progressUnknown": "Downloaded {{received}}",
+    "minimize": "Minimize",
+    "resume": "Resume"
   },
   "files": {
     "title": "Files",

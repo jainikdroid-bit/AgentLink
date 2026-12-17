@@ -249,7 +249,15 @@
         "connectCardTitle": "OpenCode Connect",
         "connectCardBadge": "셀프 호스팅",
         "connectCardDesc": "한 번 탭으로 전화기와 컴퓨터 페어링: 컴퓨터에서 tools/opencode-connect.ps1을 실행하고 카메라로 QR 코드를 스캔하면 끝. 사설 네트워크 전용 — 인터넷에 노출되지 않음.",
-        "advancedLink": "고급 옵션 (터널, 클라우드, 인증)"
+        "advancedLink": "고급 옵션 (터널, 클라우드, 인증)",
+        "targetPreview": "연결 대상: {{url}}",
+        "reason": {
+          "spaces": "주소에서 공백, 줄바꿈, 백슬래시를 제거하세요.",
+          "scheme": "http:// 또는 https://만 사용하거나 IP/호스트 이름만 입력하세요.",
+          "credentials": "주소 안에 사용자@비밀번호를 넣지 마세요.",
+          "port": "포트는 1에서 65535 사이의 숫자여야 합니다.",
+          "host": "올바른 IPv4 주소(예: 192.168.1.10) 또는 호스트 이름을 입력하세요."
+        }
       },
       "advanced": {
         "backToQuick": "간단 모드",
@@ -263,6 +271,40 @@
       "alerts": {
         "enterIp": "컴퓨터의 IP 주소를 입력하세요",
         "connectionFailedMessage": "{{summary}}\n\n대상: {{target}}\n오류: {{error}}"
+      },
+      "failure": {
+        "authFailed": {
+          "title": "비밀번호 또는 사용자 이름 거부됨",
+          "body": "고급 설정에서 {{target}}의 비밀번호 또는 OpenCode 사용자 이름을 확인하세요."
+        },
+        "timeout": {
+          "title": "컴퓨터가 제때 응답하지 않음",
+          "body": "{{target}}에서 AgentLink / OpenCode가 실행 중인지, 같은 Wi-Fi 또는 Tailscale인지 확인하세요."
+        },
+        "unreachable": {
+          "title": "컴퓨터에 연결할 수 없음",
+          "body": "{{target}}에 연결할 수 없습니다. IP, 4096 포트, 방화벽 설정을 확인하세요."
+        },
+        "noInternet": {
+          "title": "네트워크 연결 없음",
+          "body": "{{target}}에 연결하기 전에 Wi-Fi, Tailscale 또는 모바일 데이터를 확인하세요."
+        },
+        "tlsError": {
+          "title": "HTTPS 인증서 오류",
+          "body": "{{target}} 인증서를 확인하거나 신뢰할 수 있는 네트워크에서 http://를 사용하세요."
+        },
+        "healthFailed": {
+          "title": "예상치 못한 서버 응답",
+          "body": "{{target}}에 닿았지만 AgentLink / OpenCode 서버처럼 응답하지 않습니다."
+        },
+        "malformedUrl": {
+          "title": "잘못된 서버 주소",
+          "body": "{{target}} 형식을 확인하세요. 192.168.1.10 또는 http:// 주소를 입력하세요."
+        },
+        "unknown": {
+          "title": "연결할 수 없음",
+          "body": "{{target}} 연결에 실패했습니다. 설정 가이드를 열어 확인하세요."
+        }
       }
     },
     "edit": {
@@ -558,7 +600,15 @@
     "body": "버전 {{version}}이(가) 출시되었습니다. 현재 버전: {{current}}.",
     "action": "받기",
     "dismiss": "취소",
-    "upToDate": "최신 버전"
+    "upToDate": "최신 버전",
+    "modalTitle": "AgentLink v{{version}}(으)로 업데이트 중",
+    "verifying": "APK 체크섬 확인 중…",
+    "readyToInstall": "파일 검증 완료. Android 설치 화면을 여는 중…",
+    "interrupted": "{{downloaded}}에서 일시 중지됨. 이어받기를 눌러 계속하세요.",
+    "progressDetail": "{{received}} / {{total}} ({{percent}}%)",
+    "progressUnknown": "{{received}} 다운로드됨",
+    "minimize": "최소화",
+    "resume": "이어받기"
   },
   "files": {
     "title": "파일",

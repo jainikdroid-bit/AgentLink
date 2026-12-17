@@ -249,7 +249,15 @@
         "connectCardTitle": "OpenCode Connect",
         "connectCardBadge": "セルフホスト",
         "connectCardDesc": "ワンタップで電話とパソコンをペアリング：そこで tools/opencode-connect.ps1 を実行し、カメラで QR コードをスキャン完了。プライベートネットワークのみ — インターネットに公開されません。",
-        "advancedLink": "詳細オプション（トンネル、クラウド、認証）"
+        "advancedLink": "詳細オプション（トンネル、クラウド、認証）",
+        "targetPreview": "接続先: {{url}}",
+        "reason": {
+          "spaces": "アドレスから空白、改行、バックスラッシュを取り除いてください。",
+          "scheme": "http:// または https://、あるいは IP / ホスト名のみを入力してください。",
+          "credentials": "アドレス内に user@password を含めないでください。",
+          "port": "ポート番号は 1〜65535 の数値にしてください。",
+          "host": "有効な IPv4 アドレス（例: 192.168.1.10）またはホスト名を入力してください。"
+        }
       },
       "advanced": {
         "backToQuick": "シンプルモード",
@@ -263,6 +271,40 @@
       "alerts": {
         "enterIp": "パソコンの IP アドレスを入力してください",
         "connectionFailedMessage": "{{summary}}\n\n対象：{{target}}\nエラー：{{error}}"
+      },
+      "failure": {
+        "authFailed": {
+          "title": "パスワードまたはユーザー名が拒否されました",
+          "body": "詳細設定で {{target}} のパスワードまたは OpenCode ユーザー名を確認してください。"
+        },
+        "timeout": {
+          "title": "PC が時間内に応答しませんでした",
+          "body": "{{target}} で AgentLink / OpenCode が起動し、同じ Wi-Fi または Tailscale に接続されているか確認してください。"
+        },
+        "unreachable": {
+          "title": "PC に到達できません",
+          "body": "{{target}} に接続できません。IP、ポート 4096、ファイアウォール設定を確認してください。"
+        },
+        "noInternet": {
+          "title": "ネットワーク未接続",
+          "body": "{{target}} に接続する前に Wi-Fi、Tailscale、またはモバイル通信を確認してください。"
+        },
+        "tlsError": {
+          "title": "HTTPS 証明書エラー",
+          "body": "{{target}} の証明書を確認するか、信頼されたネットワーク内で http:// を使用してください。"
+        },
+        "healthFailed": {
+          "title": "予期しないサーバー応答",
+          "body": "{{target}} に到達できましたが、AgentLink / OpenCode サーバーとして応答しませんでした。"
+        },
+        "malformedUrl": {
+          "title": "無効なサーバーアドレス",
+          "body": "{{target}} の形式を確認してください（例: 192.168.1.10 または http:// URL）。"
+        },
+        "unknown": {
+          "title": "接続できませんでした",
+          "body": "{{target}} への接続に失敗しました。設定ガイドで手順を確認してください。"
+        }
       }
     },
     "edit": {
@@ -558,7 +600,15 @@
     "body": "バージョン {{version}} がリリースされました。現在のバージョンは {{current}} です。",
     "action": "入手",
     "dismiss": "今はしない",
-    "upToDate": "最新です"
+    "upToDate": "最新です",
+    "modalTitle": "AgentLink v{{version}} へ更新中",
+    "verifying": "APK のチェックサムを確認中…",
+    "readyToInstall": "検証完了。Android インストーラーを開いています…",
+    "interrupted": "{{downloaded}} で一時停止しました。「再開」をタップして続きをダウンロードできます。",
+    "progressDetail": "{{received}} / {{total}} ({{percent}}%)",
+    "progressUnknown": "{{received}} ダウンロード済み",
+    "minimize": "最小化",
+    "resume": "再開"
   },
   "files": {
     "title": "ファイル",

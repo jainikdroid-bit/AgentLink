@@ -23,7 +23,8 @@ import { probeConnection, shareReport } from "../../src/lib/diagnostics"
 import { parseUrl } from "../../src/lib/diagnostics-classify"
 import { buildAuth } from "../../src/lib/auth"
 import { parsePairingLink } from "../../src/lib/pairing"
-import { parseQuickConnectionAddress } from "../../src/lib/quick-connection-address"
+import { describeQuickConnectionAddress } from "../../src/lib/quick-connection-address"
+import { connectionFailureAdviceKey } from "../../src/lib/connection-failure-advice"
 
 
 export default function AddConnectionScreen() {
@@ -46,12 +47,49 @@ export default function AddConnectionScreen() {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [isConnecting, setIsConnecting] = useState(false)
+  const addressInfo = describeQuickConnectionAddress(address)
+
+  // EN: Show cause-specific beginner guidance and a 1-tap Retry alongside diagnostics.
+  // RU: Показываем понятную причину сбоя, шаги исправления и повторную попытку.
+  const showConnectionFailedAlert = (
+    target: string,
+    errorText: string | undefined,
+    report: Awaited<ReturnType<typeof probeConnection>>,
+    onRetry?: () => void,
+  ) => {
+    const adviceKey = connectionFailureAdviceKey(report.classification)
+    const buttons: Array<{ text: string; style?: "cancel" | "default" | "destructive"; onPress?: () => void }> = [
+      { text: t("guide.title"), onPress: () => router.push("/guide") },
+      { text: t("common.shareReport"), onPress: () => shareReport(report) },
+    ]
+    if (onRetry) {
+      buttons.push({ text: t("common.retry"), onPress: onRetry })
+    } else {
+      buttons.push({ text: t("common.ok"), style: "cancel" })
+    }
+    Alert.alert(
+      t(`connection.add.failure.${adviceKey}.title`),
+      t(`connection.add.failure.${adviceKey}.body`, { target }) +
+        "\n\n" +
+        t("connection.add.alerts.connectionFailedMessage", {
+          summary: report.summary,
+          target,
+          error: errorText || t("connection.shared.alerts.unknownError"),
+        }),
+      buttons,
+    )
+  }
+
   const handleQuickConnect = async () => {
-    const serverUrl = parseQuickConnectionAddress(address)
-    if (!serverUrl) {
-      Alert.alert(t("common.error"), t("connection.add.quick.addressError"))
+    if (addressInfo.state !== "valid") {
+      const msg =
+        addressInfo.state === "invalid"
+          ? t(`connection.add.quick.reason.${addressInfo.reason}`)
+          : t("connection.add.quick.addressError")
+      Alert.alert(t("common.error"), msg)
       return
     }
+    const serverUrl = addressInfo.normalizedUrl
 
     setIsConnecting(true)
 
@@ -99,18 +137,7 @@ export default function AddConnectionScreen() {
       // Failed: run active diagnostics and offer a shareable report.
       const report = await probeConnection(serverUrl, buildAuth(undefined, password))
       setIsConnecting(false)
-      Alert.alert(
-        t("connection.shared.alerts.connectionFailedTitle"),
-        t("connection.add.alerts.connectionFailedMessage", {
-          summary: report.summary,
-          target: serverUrl,
-          error: result.error || t("connection.shared.alerts.unknownError"),
-        }),
-        [
-          { text: t("common.ok"), style: "cancel" },
-          { text: t("common.shareReport"), onPress: () => shareReport(report) },
-        ],
-      )
+      showConnectionFailedAlert(serverUrl, result.error, report, () => void handleQuickConnect())
     }
   }
 
@@ -192,18 +219,7 @@ export default function AddConnectionScreen() {
     // silently persisting an unreachable/unauthorized connection.
     const report = await probeConnection(url.trim(), buildAuth(username, password))
     setIsConnecting(false)
-    Alert.alert(
-      t("connection.shared.alerts.connectionFailedTitle"),
-      t("connection.add.alerts.connectionFailedMessage", {
-        summary: report.summary,
-        target: url.trim(),
-        error: result.error || t("connection.shared.alerts.unknownError"),
-      }),
-      [
-        { text: t("common.ok"), style: "cancel" },
-        { text: t("common.shareReport"), onPress: () => shareReport(report) },
-      ],
-    )
+    showConnectionFailedAlert(url.trim(), result.error, report, () => void handleAdvancedSave())
   }
 
   // Quick connect mode - simplified
@@ -275,8 +291,20 @@ export default function AddConnectionScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
+          returnKeyType="go"
+          onSubmitEditing={() => void handleQuickConnect()}
           testID="connect-ip-input"
         />
+        {addressInfo.state === "valid" && (
+          <Text style={styles.addressPreview} testID="connect-address-preview">
+            {t("connection.add.quick.targetPreview", { url: addressInfo.normalizedUrl })}
+          </Text>
+        )}
+        {addressInfo.state === "invalid" && (
+          <Text style={styles.addressErrorInline} testID="connect-address-inline-error">
+            {t(`connection.add.quick.reason.${addressInfo.reason}`)}
+          </Text>
+        )}
 
         {/* Optional name */}
         <Text style={[styles.label, isDark && styles.labelDark]}>{t("connection.add.quick.nameOptionalLabel")}</Text>
@@ -297,6 +325,8 @@ export default function AddConnectionScreen() {
           value={password}
           onChangeText={setPassword}
           secureTextEntry
+          returnKeyType="go"
+          onSubmitEditing={() => void handleQuickConnect()}
           testID="connect-password-input"
         />
         <Text style={[styles.usernameHint, isDark && styles.hintDark]}>
@@ -688,6 +718,18 @@ const baseStyles = StyleSheet.create({
   },
   hintDark: {
     color: "#8a93a8",
+  },
+  addressPreview: {
+    fontSize: 12.5,
+    color: "#34f5a5",
+    marginTop: 6,
+    fontWeight: "600",
+  },
+  addressErrorInline: {
+    fontSize: 12.5,
+    color: "#ff4d6d",
+    marginTop: 6,
+    fontWeight: "600",
   },
   input: {
     backgroundColor: "#141926",

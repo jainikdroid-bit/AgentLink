@@ -1,11 +1,9 @@
-import { useRef, useState } from "react"
-import { Alert, Linking } from "react-native"
 import AsyncStorage from "@react-native-async-storage/async-storage"
-import { useTranslation } from "react-i18next"
-import { canInstallApps, deviceAbis, downloadVerifiedApk, installAppUpdate, installerAvailable, openInstallSettings } from "./termux-installer"
-import { runAutoUpdate, selectUpdateApk, type AvailableUpdate, type UpdateStorage } from "./update-check-policy"
+import { canInstallApps, deviceAbis, downloadVerifiedApk, installAppUpdate, installerAvailable } from "./termux-installer"
+import { runAutoUpdate, type AvailableUpdate, type UpdateStorage } from "./update-check-policy"
+import { isUpdateDownloadActive, useAppUpdateStore } from "../stores/app-update"
 
-let updateInProgress = false
+let autoUpdateRunning = false
 let fallbackAttempt: string | null = null
 
 const attemptStorage: UpdateStorage = {
@@ -28,8 +26,8 @@ const attemptStorage: UpdateStorage = {
 }
 
 export async function tryAutomaticUpdate(update: AvailableUpdate, canInstallNow: () => boolean) {
-  if (!installerAvailable || updateInProgress || !canInstallNow()) return
-  updateInProgress = true
+  if (!installerAvailable || autoUpdateRunning || isUpdateDownloadActive() || !canInstallNow()) return
+  autoUpdateRunning = true
   try {
     await runAutoUpdate({
       storage: attemptStorage,
@@ -41,41 +39,18 @@ export async function tryAutomaticUpdate(update: AvailableUpdate, canInstallNow:
       installApk: installAppUpdate,
     })
   } finally {
-    updateInProgress = false
+    autoUpdateRunning = false
   }
 }
 
+// EN: Expose unified update controls so Banner and Settings both open the resumable progress overlay.
+// RU: Единый хук для баннера и Настроек: всегда открывает окно прогресса и докачки.
 export function useAppUpdate() {
-  const { t } = useTranslation()
-  const active = useRef(false)
-  const [busy, setBusy] = useState(false)
-  async function openUpdate(update: AvailableUpdate) {
-    if (active.current || updateInProgress) return
-    active.current = true
-    updateInProgress = true
-    setBusy(true)
-    try {
-      const apk = installerAvailable ? selectUpdateApk(update, await deviceAbis()) : undefined
-      if (!apk) {
-        await Linking.openURL("https://github.com/jainikdroid-bit/AgentLink/releases/latest")
-        return
-      }
-      if (!(await canInstallApps())) {
-        Alert.alert(t("update.permission"), t("update.retry"), [
-          { text: t("common.cancel"), style: "cancel" },
-          { text: t("update.settings"), onPress: () => { void openInstallSettings().catch(() => Alert.alert(t("update.failed"))) } },
-        ])
-        return
-      }
-      const path = await downloadVerifiedApk(apk.url, apk.sha256, apk.name)
-      if (!(await installAppUpdate(path))) throw new Error("Android installer unavailable")
-    } catch {
-      Alert.alert(t("update.failed"))
-    } finally {
-      active.current = false
-      updateInProgress = false
-      setBusy(false)
-    }
+  const status = useAppUpdateStore((s) => s.status)
+  const startOrExpandUpdate = useAppUpdateStore((s) => s.startOrExpandUpdate)
+  const busy = status === "downloading" || status === "verifying"
+  return {
+    openUpdate: (update: AvailableUpdate) => startOrExpandUpdate(update),
+    busy,
   }
-  return { openUpdate, busy }
 }

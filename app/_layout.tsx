@@ -19,6 +19,7 @@ import { AuthGate } from "../src/components/AuthGate"
 import { ErrorBoundary } from "../src/components/ErrorBoundary"
 import * as notifications from "../src/lib/notifications"
 import { PermissionBanner } from "../src/components/PermissionBanner"
+import { AppUpdateOverlay } from "../src/components/AppUpdateOverlay"
 import { replyPermission } from "../src/lib/permission-actions"
 import { useTunnelDiscovery } from "../src/lib/useTunnelDiscovery"
 import { usePhoneBridge } from "../src/lib/usePhoneBridge"
@@ -230,6 +231,7 @@ function RootLayout() {
               />
             </Stack>
               <PermissionBanner />
+              <AppUpdateOverlay />
               {!isSettings && avatarCharacter && <FloatingCheri key={avatarCharacter} character={avatarCharacter} />}
               <StatusBar style="light" />
             </AuthGate>
