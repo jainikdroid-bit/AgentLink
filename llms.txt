@@ -1,17 +1,20 @@
 # AgentLink
 
-> AgentLink is a Windows workspace and Android companion for coding agents on a computer you control.
+> AgentLink is a Windows and Linux workspace with an Android companion for coding agents on a computer you control.
 
 Remote sessions require a running and reachable host. Provider authentication is separate. This public site describes AgentLink; it is not a hosted agent API. For current versions, use the download and release pages rather than guessing from this file.
 
 ## Product documentation
 
 - [Product reference (Markdown)](https://jainikdroid-bit.github.io/AgentLink/agentlink.md): What AgentLink does, setup boundaries, privacy links and a Russian summary.
-- [Official downloads](https://jainikdroid-bit.github.io/AgentLink/download/): Current Windows and Android builds, architecture options and checksums.
+- [Official downloads](https://jainikdroid-bit.github.io/AgentLink/download/): Current Windows, Linux and Android builds, architecture options and checksums.
 - [Features](https://jainikdroid-bit.github.io/AgentLink/features/): Supported agents, connection maps, on-device models and MCP tools.
 - [Setup guide (English)](https://jainikdroid-bit.github.io/AgentLink/guide/): LAN and Tailscale setup.
 - [Setup guide (Russian)](https://jainikdroid-bit.github.io/AgentLink/guide/#ru): Пошаговое подключение.
 - [Troubleshooting](https://jainikdroid-bit.github.io/AgentLink/troubleshooting/): Pairing and connectivity help.
+
+- [AI setup runbook](https://github.com/jainikdroid-bit/AgentLink/blob/main/docs/AI-SETUP.md): start with the read-only Doctor check. Do not expose pairing credentials.
+- [Repository instructions](https://github.com/jainikdroid-bit/AgentLink/blob/main/AGENTS.md): public contribution, security and release boundaries.
 
 ## Integrations
 
@@ -24,5 +27,5 @@ Remote sessions require a running and reachable host. Provider authentication is
 - [Privacy](https://jainikdroid-bit.github.io/AgentLink/privacy/): Data and permissions.
 - [Release notes](https://github.com/jainikdroid-bit/AgentLink/releases): Version-specific changes.
 
-- [Current release on GitHub](https://github.com/jainikdroid-bit/AgentLink/releases/tag/v0.29.1)
-- [Current release on GitLab](https://gitlab.com/jainikdroid/agentlink-site/-/releases/v0.29.1)
+- [Latest stable release on GitHub](https://github.com/jainikdroid-bit/AgentLink/releases/latest)
+- [Stable release mirror on GitLab](https://gitlab.com/jainikdroid/agentlink-site/-/releases)
